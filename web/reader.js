@@ -1071,7 +1071,7 @@ function editMeta(){
   const t = $('#mtitle'); t.focus(); t.select();
   const save = async () => {
     try { const r = await api('/api/docs/' + encodeURIComponent(d.id) + '/meta', { method:'PUT', body:JSON.stringify({ title:$('#mtitle').value, author:$('#mauthor').value }) });
-      d.title = r.title; d.author = r.author; C.closeModal(); const h = $('.doc h1'); if (h) h.textContent = tweetParts(d).title; const by = $('.doc .byline'); if (by) by.innerHTML = [d.author ? esc(d.author) : '', d.mins ? d.mins + ' min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · '); drawPanel(); toast('Saved'); }
+      d.title = r.title; d.author = r.author; C.closeModal(); const h = $('.doc h1'); if (h) h.textContent = tweetParts(d).title; const by = $('.doc .byline'); if (by) by.innerHTML = [d.author ? '<bdi>' + esc(d.author) + '</bdi>' : '', d.mins ? d.mins + ' min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · '); drawPanel(); toast('Saved'); }
     catch(e){ toast(e.message); }
   };
   $('#msave').onclick = save;
@@ -1101,7 +1101,7 @@ async function readView(id){
   let h = '<div class="progress"><i id="rprog"></i></div><div class="rv"><div class="top" id="rtop"></div><div class="rvgrid' + (showToc ? '' : ' notoc') + (R.panelOpen ? ' withpanel' : '') + '">' +
     '<nav class="toc" aria-label="Contents" id="toc"></nav><div class="docwrap"><article class="doc">' +
     '<div class="eyebrow"' + dirAttr(d.source) + '>' + esc([d.source, d.category].filter(Boolean).join(' · ')) + '</div><h1' + dirAttr(d.title) + '>' + esc(tweetParts(d).title) + '</h1>' +
-    '<div class="byline">' + [d.author ? esc(d.author) : '', d.mins ? d.mins + ' min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · ') + '</div>';
+    '<div class="byline">' + [d.author ? '<bdi>' + esc(d.author) + '</bdi>' : '', d.mins ? d.mins + ' min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · ') + '</div>';
   if (d.kind === 'video') h += videoHead(d);
   if (d.episode) h += podHead(d);
   if (tweetParts(d).lead) h += '<p class="tweetlead">' + esc(tweetParts(d).lead) + '</p>';
@@ -1474,10 +1474,13 @@ function getSel(){
     be--; const p = $('#docbody [data-i="' + be + '"]'); if (p) { el2 = p; e = p.textContent.length; }
   }
   const t1 = el.textContent, t2 = el2.textContent;
-  // Whole words only, as in Readwise.
-  while (s > 0 && H.isWord(t1[s - 1]) && H.isWord(t1[s])) s--;
+  // Whole words only, as in Readwise. A verse's number, Hebrew and English run together in its text,
+  // so a word never grows across from one into the next (the last Hebrew word onto the first English one).
+  const cuts = x => x.classList.contains('verse') ? [...x.children].reduce((a, c) => a.concat((a[a.length - 1] || 0) + c.textContent.length), []) : [];
+  const c1 = cuts(el), c2 = cuts(el2);
+  while (s > 0 && !c1.includes(s) && H.isWord(t1[s - 1]) && H.isWord(t1[s])) s--;
   while (s < t1.length && /\s/.test(t1[s])) s++;
-  while (e < t2.length && H.isWord(t2[e - 1]) && H.isWord(t2[e])) e++;
+  while (e < t2.length && !c2.includes(e) && H.isWord(t2[e - 1]) && H.isWord(t2[e])) e++;
   while (e > 0 && /\s/.test(t2[e - 1])) e--;
   const text = spanText(b, s, be, e);
   if (text.replace(/\s/g, '').length < 2) return null;
