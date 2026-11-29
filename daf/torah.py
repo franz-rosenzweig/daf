@@ -305,9 +305,10 @@ def shelf(conn):
     week = [card(r) for i in ids for r in conn.execute("SELECT * FROM docs WHERE id = ?", (i,))]
     par = cal.get("Parashat Hashavua") or {}
     read, listen = divrei(conn, par)
+    weekly = "where_ = 'torah' AND id LIKE 'sef:%' AND author IN ('Torah', 'Haftarah')"     # not the library's chapters (sefaria.py)
     earlier = [card(r) for r in conn.execute(
-        "SELECT * FROM docs WHERE where_ = 'torah' AND id LIKE 'sef:%%' AND id NOT IN (%s) ORDER BY published DESC LIMIT 30" % ",".join("?" * len(ids)), ids)] if ids else \
-        [card(r) for r in conn.execute("SELECT * FROM docs WHERE where_ = 'torah' AND id LIKE 'sef:%' ORDER BY published DESC LIMIT 30")]
+        f"SELECT * FROM docs WHERE {weekly} AND id NOT IN ({','.join('?' * len(ids))}) ORDER BY published DESC LIMIT 30", ids)] if ids else \
+        [card(r) for r in conn.execute(f"SELECT * FROM docs WHERE {weekly} ORDER BY published DESC LIMIT 30")]
     try:
         mine = essays(conn, par.get("name"))
     except Exception as e:  # noqa: BLE001

@@ -221,6 +221,7 @@ CREATE TABLE IF NOT EXISTS reading_notes (   -- voice and text notes filed under
 );
 CREATE TABLE IF NOT EXISTS audio_bookmarks (id TEXT PRIMARY KEY, book_id TEXT, title TEXT, at REAL, created INTEGER);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS sefaria_cache (k TEXT PRIMARY KEY, v TEXT NOT NULL, at INTEGER NOT NULL);   -- Sefaria's contents, books, links (sefaria.py)
 CREATE TABLE IF NOT EXISTS kindle_pushed (   -- Daf highlights the Kindle plugin has added to KOReader
   hl_id TEXT PRIMARY KEY, device TEXT, at INTEGER);
 CREATE TABLE IF NOT EXISTS cards (           -- flashcards made from highlights (cards.py)

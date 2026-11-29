@@ -21,8 +21,9 @@ const earlierRow = d => '<a class="nrow tr" href="#read/' + encodeURIComponent(d
 // The search in the bar: the week's readings, the divrei Torah and episodes, the essays and the earlier
 // weeks, by their titles and what's under them, on the page.
 let shelf = null;
-C.views.torah = async () => {
-  $('#main').innerHTML = '<div class="top"><h1>Torah</h1><span class="spacer"></span><span class="mute tiny" id="tsub"></span>' + C.Find.html('torah', 'Search Torah', draw) + '</div><div class="page" id="tpage"><span class="mute">Loading…</span></div>';
+C.views.torah = async (args) => {
+  if (args && (args[0] === 'library' || args[0] === 'book') && C.Sefaria) return C.Sefaria.view(args);     // Sefaria's library (sefaria.js)
+  $('#main').innerHTML = '<div class="top"><h1>Torah</h1>' + (C.Sefaria ? C.Sefaria.tabs('week') : '') + '<span class="spacer"></span><span class="mute tiny" id="tsub"></span>' + C.Find.html('torah', 'Search Torah', draw) + '</div><div class="page" id="tpage"><span class="mute">Loading…</span></div>';
   const t = shelf = await C.swr('/api/torah');
   if (t.parasha) $('#tsub').innerHTML = esc(t.parasha.name || '') + (t.parasha.he ? ' · <span lang="he">' + esc(t.parasha.he) + '</span>' : '');
   draw();

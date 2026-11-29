@@ -11,6 +11,8 @@ The Torah shelf is the week's Torah reading in Daf: the parasha and the haftarah
 
 **Torah** in the sidebar opens the shelf, with the parasha's name at the top right.
 
+**Library**, beside **This week** at the top, opens the rest of Sefaria: every book, its chapters and the commentaries on each verse. That has a page of its own, [Sefaria's library](sefaria.md).
+
 - **Parasha** and **Haftarah:** this week's readings from Sefaria's calendar (the diaspora schedule, in your home time zone), with the verses and the Shabbat they're read on.
 - **Divrei Torah this week:** the posts from the "Divrei Torah" folder of my Feed, the ones on this parasha first, then the newest from each of the others. Each site gets a few at most, so one that posts every day can't fill the week, and **In the Feed** opens the whole folder.
 - **Listen:** the podcast episodes from the same folder, this parasha's first. They play in Daf like any episode, with the transcript under them.
@@ -54,4 +56,4 @@ Select a Hebrew phrase instead and the button says **Translate**. And when a dic
 
 Basically, instead of the Chumash on one side of the table, a dictionary on the other and the essays on a third screen, it's all on one page, and the time you spend there is reading time.
 
-<sub>Next: [Recovery](recovery.md) →</sub>
+<sub>Next: [Sefaria's library](sefaria.md) →</sub>

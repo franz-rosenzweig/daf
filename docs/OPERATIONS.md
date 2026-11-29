@@ -150,6 +150,27 @@ Ezer (`.claude/scripts/signal-bot.py`, rules ahead of the router, no model call)
   Hebrew (nikud, no cantillation) beside the JPS English. Both / עברית / English toggle in the reader.
   The Feed's "Divrei Torah" folder supplies the week's divrei Torah and episodes, those naming the parasha first.
   Highlights go to `Reference/torah`, each with its verse.
+- **Sefaria's library** (`sefaria.py`, `web/sefaria.js`; `#torah/library/<category>/…`, `#torah/book/<title>`):
+  the Torah page's Library half. Every route is a GET (opening only fetches and keeps), so a test that
+  fakes non-GET calls still opens texts. `/api/sefaria/toc?path=` is one level of Sefaria's `/api/index`
+  (trimmed to names, kept as `toc`, with `recent` at the top: `sef:` docs not by Torah/Haftarah, by last
+  sitting); `/book?title=` is `/api/v2/raw/index` + `/api/shape` as a tree of nodes (`secs` labels, Talmud
+  2a/2b; `open` for a depth-1 node) with `read` (opened refs → progress); `/open?ref=` → `{id, at}`;
+  `/find?q=` is `/api/name` (`ref` to read, `book`, `go` for a node, `hits`); `/go?ref=` opens a node or
+  sends a book to its page; `/links?ref=` is `/api/links?with_text=0` by category (`ORDER`, `FIRST` then
+  oldest); `/text?ref=` one linked passage. Kept in the `sefaria_cache` table (`toc` 14 days, `book:`,
+  `links:`, `text:` 30, `name:` 7; a stale copy serves when Sefaria fails, and a 400/404 is `NotFound`).
+  A unit is a depth-1 address (a chapter, an amud, a chapter of a depth-3 commentary) or a depth-1 node;
+  it becomes doc `sef:<ref with _>` (kind and `where_` `torah`, author its Hebrew ref, category Sefaria's
+  primary category) with verse blocks `{n, ref, he, hh?, x, h}`: `x` is the English or else the Hebrew,
+  `h`/`hh` keep b/i/small/big (balanced), cantillation dropped as on the shelf. Kept for good: a second
+  open never asks Sefaria. Its meta (`ref`, `book`, `next`/`prev` as units, the versions) is
+  `sefaria_cache` `doc:<id>` and comes with `GET /api/docs/{id}` as `sefaria` (the parasha's gets its
+  book, so its verse numbers open links too). In the reader (`C.Sefaria.opened`, reader.js) the verse
+  numbers open the connections popup, the chapters on either side go under the text (`location.replace`)
+  with the versions' titles, and `.heonly`/`.enonly` verses show in every language view. Earlier weeks
+  on the shelf are `author IN ('Torah', 'Haftarah')` only; the vault note's line for a library highlight
+  is the block's `ref`.
 - **Lookup** (`lookup.py`): select one word → Define (Hebrew: Sefaria's BDB, Klein, Jastrow; English:
   Wiktionary; cached in kv). "In this sentence" and Translate (a Hebrew phrase) ask Claude, ~10 s.
 

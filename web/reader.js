@@ -875,7 +875,8 @@ const XJUNK = /^(Don’t miss what’s happening|Don't miss what's happening|Peo
 function blockHTML(b, i){
   if (R.junk && R.junk.has(i)) return '';
   if (b.t === 'pg') return '<div class="pgmark" aria-label="Page ' + esc(b.h) + '"><span>' + esc(b.h) + '</span></div>';
-  if (b.t === 'verse') return '<div class="verse' + (i === R.focus ? ' focus' : '') + '" data-i="' + i + '"><span class="vn">' + esc(b.n) + '</span><p class="vhe" dir="rtl" lang="he">' + esc(b.he || '') + '</p><p class="ven">' + b.h + '</p></div>';
+  // (a text from Sefaria's library may have only one language: it shows in every view; hh keeps its bold, sefaria.py)
+  if (b.t === 'verse') return '<div class="verse' + (i === R.focus ? ' focus' : '') + (!b.he ? ' enonly' : !b.h ? ' heonly' : '') + '" data-i="' + i + '"><span class="vn">' + esc(b.n) + '</span><p class="vhe" dir="rtl" lang="he">' + (b.hh || esc(b.he || '')) + '</p><p class="ven">' + b.h + '</p></div>';
   if (b.t === 'cue') return '<div class="tl" data-li="' + i + '"><button class="ts" data-seek="' + b.ts + '" aria-label="Play from ' + fmtT(b.ts) + '">' + fmtT(b.ts) + '</button><p data-i="' + i + '" class="cue' + (i === R.focus ? ' focus' : '') + '"' + dirAttr(b.x) + '>' + (b.spk ? '<span class="spk">' + esc(b.spk) + '</span> ' : '') + b.h + '</p></div>';
   if (b.t === 'h3' && b.ts != null) return '<h3 data-i="' + i + '" class="chap"><button class="ts" data-seek="' + b.ts + '">' + fmtT(b.ts) + '</button> ' + b.h + '</h3>';
   if (b.t === 'img' && R.avatars && R.avatars.has(b.src)) return '';
@@ -1128,6 +1129,7 @@ async function readView(id){
   if (C.Ink) C.Ink.open(d);                           // what's written on it with a pen (ink.js)
   const timed = d.kind === 'video' || !!d.episode;   // the Sketchbook beside it (sketchbook.js), a video's with its time
   if (C.Sketch) C.Sketch.attach({ item: 'doc:' + d.id, kind: 'doc', panel: { el: () => R.doc === d ? $('#rpanel') : null, draw: t => { R.panel = t; drawPanel(); } }, time: timed ? curTime : null, seek: timed ? seek : null, highlights: () => notebookHls(d), go: h => showHl(h.id) });
+  if (C.Sefaria && d.sefaria) C.Sefaria.opened(d);   // a text from Sefaria: the chapters on either side, a verse's connections (sefaria.js)
   if (C.Margin) C.Margin.attach({ item: 'doc:' + d.id, host: () => R.doc === d ? $('#main .rv .doc') : null, places: () => marginPlaces(d),
     open: id => { const h = d.highlights.find(x => x.id === id); if (h) showHlBar(h); } });   // the margin (study.js)
 }

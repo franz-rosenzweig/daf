@@ -26,6 +26,7 @@ These pages explain Daf the way I'd explain it to a friend sitting next to me: w
 - [Books and shelves](books-and-shelves.md) — the nightstand, shelves, Hardcover and a book's page
 - [Calibre in Daf](calibre.md) — All books as a spreadsheet, Calibre's search, editing one book or many, covers, files, conversions, Find details for one or many, tags/authors/series, details into the files, merging and the trash, and Edit book for the inside of a book
 - [The Torah shelf](torah.md) — the parasha, the haftarah, divrei Torah and the dictionaries
+- [Sefaria's library](sefaria.md) — all of Sefaria in the reader: Tanakh, Talmud, the commentaries and the Siddur, and a verse's connections
 - [Recovery](recovery.md) — the Big Book by its chapters, the Step 10 and 11 readings, prayers
 - [Stats](stats.md) — streaks, totals and the books that are waiting
 - [Manga](manga.md) — reading Komga's manga in Daf
