@@ -463,6 +463,86 @@ body[data-tl="both"] .doc:has(.verse){max-width:min(60rem,100%)}
 @media (max-width:760px){.tlang{display:none}.tlcycle{display:inline-flex;min-height:32px;padding:0 10px;font-size:13px}}
 button.nrow.essay{background:none;border:0;border-bottom:1px solid var(--line);text-align:left;cursor:pointer;width:100%;padding:10px 0;font:inherit;color:var(--fg)}
 button.nrow.essay:hover b{color:var(--accent)}
+/* Sefaria's library (sefaria.js) */
+.sftabs{flex:none;grid-auto-columns:max-content}
+.sftabs button{white-space:nowrap}
+.sfpage{gap:18px}
+.sffind{max-width:560px}
+.sffind .field{font-size:16px}
+.sfhe{font-family:'SBL Hebrew','Ezra SIL','Taamey Frank CLM','Noto Serif Hebrew','David',serif;color:var(--fg-2);font-size:1.06em;font-weight:500}
+.sfcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.sfcat{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:78px;padding:14px 18px;border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--fg);background:var(--bg)}
+.sfcat:hover{border-color:var(--line-2);background:var(--panel)}
+.sfcat b{font-family:var(--serif);font-size:19px;font-weight:600}
+.sfcrumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13.5px;color:var(--fg-3)}
+.sfcrumbs a{color:var(--fg-2);text-decoration:none;padding:4px 0}
+.sfcrumbs a:hover{color:var(--accent)}
+.sfh{margin:-8px 0 0;font-family:var(--serif);font-size:26px;font-weight:600;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.sflist{gap:0;padding-top:8px;padding-bottom:8px}
+.sfrow{flex-direction:row;align-items:center;gap:12px;min-height:50px;flex-wrap:wrap}
+.sfrow:last-child{border-bottom:0}
+.sfrow b{font-weight:600}
+.sfrow .mute{margin-left:auto}
+.sfrow .sfhe + .mute, .sfrow .sfhe + .sfchev{margin-left:auto}
+.sfchev{color:var(--fg-3);font-size:18px}
+.sfrow .mute + .sfchev{margin-left:0}
+button.sfrow{background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left;font:inherit;color:var(--fg);cursor:pointer}
+button.sfrow:hover b, a.sfrow:hover b{color:var(--accent)}
+.sfnode h3{margin:0;font-size:15px;font-weight:700;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.sfnode h3.sfname{color:var(--fg-3);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+.sfsub{display:flex;flex-direction:column;gap:10px;padding-top:6px}
+.sfsub h4{margin:0;font-size:14px;font-weight:600;color:var(--fg-2);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.sfsub .sfsub{padding-left:14px;border-left:2px solid var(--line)}
+.sfsecs{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+.sfsec{min-height:46px;border:1px solid var(--line-2);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer}
+.sfsec:hover{border-color:var(--accent);color:var(--accent)}
+.sfsec.read{background:var(--panel)}
+.sfsec.done{border-color:color-mix(in srgb,var(--accent) 45%,var(--line-2));color:var(--accent)}
+.sfsec:disabled, .sfrow:disabled{opacity:.5}
+/* the reader: a verse number opens its connections; the chapters on either side under the text */
+#docbody.sfvn .verse .vn{cursor:pointer;border-radius:6px;min-height:28px;padding:.45em 4px 4px;margin:-4px 0 0 -4px}
+#docbody.sfvn .verse .vn:hover{color:var(--accent);background:var(--hover)}
+.verse.sfat{background:color-mix(in srgb,var(--accent) 12%,transparent);transition:background .6s}
+.verse.heonly .ven, .verse.enonly .vhe{display:none}
+.verse.heonly, .verse.enonly{grid-template-columns:3.2em minmax(0,1fr)}
+.verse.heonly .vhe, .verse.enonly .ven{grid-column:2;grid-row:1}
+body[data-tl="en"] .verse.heonly .vhe, body[data-tl="he"] .verse.enonly .ven{display:block}
+.vhe big{font-size:1.25em} .vhe small, .ven small{font-size:.86em}
+.sfnav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:34px;padding-top:16px;border-top:1px solid var(--line)}
+.sfnav .btn{min-height:40px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.sfcredit{margin:10px 0 0;text-align:center}
+.sfpop{position:fixed;z-index:60;background:var(--bg);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow);max-height:min(70vh,560px);overflow:auto;display:flex;flex-direction:column;overscroll-behavior:contain}
+.sfpop[hidden]{display:none}
+.sfpop.sheet{top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:72vh}
+.sfph{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;padding:8px 8px 8px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+.sfph b{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sfph .ib{flex:none;width:40px;height:40px;font-size:22px}
+.sfph .ib:first-child{margin-left:-10px}
+.sfpop > .mute{margin:14px 16px}
+.sfplist{display:flex;flex-direction:column;padding:2px 0}
+.sfprow{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 16px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font:inherit;color:var(--fg);cursor:pointer;flex-wrap:wrap}
+.sfprow:last-child{border-bottom:0}
+.sfprow:hover{background:var(--hover)}
+.sfprow .mute{margin-left:auto}
+.sfprow .sfchev{color:var(--fg-3)}
+.sfptexts{display:flex;flex-direction:column;gap:0;padding:4px 0 10px}
+.sfpt{display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.sfpt:last-child{border-bottom:0}
+.sfptref{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sfpt p{margin:0;line-height:1.55;font-size:15px}
+.sfpthe{font-family:'SBL Hebrew','Ezra SIL','Taamey Frank CLM','Noto Serif Hebrew','David',serif;font-size:17px !important;text-align:right}
+.sfptexts > .mute{margin:8px 16px 0}
+@media (max-width:760px){
+  .verse.heonly, .verse.enonly{grid-template-columns:2.4em minmax(0,1fr)}
+  .sfh{font-size:22px}
+  .sfsecs{grid-template-columns:repeat(auto-fill,minmax(48px,1fr))}
+}
+@media (max-width:600px){
+  .sftabs button{padding:0 8px}
+  .sfcats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .sfcat{padding:12px 14px;min-height:70px}
+  .sfcat b{font-size:17px}
+}
 .pgmark{display:flex;align-items:center;gap:12px;color:var(--fg-3);font-family:var(--ui);font-size:12px;margin:6px 0 -4px}
 .pgmark::before,.pgmark::after{content:"";flex:1;border-top:1px solid var(--line)}
 .doc > .body .pgmark:first-child{display:none}

@@ -91,6 +91,7 @@ rounds go: **here** means the Mac app has it, **not yet** means it's still to co
 - not yet: reading along with the audiobook (readalong.py, book.js `B.along`): Prepare the audiobook on the book's page and its progress (`POST /api/abs/book/<id>/along`, `GET …/along?status=1`); once prepared, the reader's Listen plays the audiobook from the page with the sentence being read marked and the page turning with it (`GET /api/abs/book/<id>/along`: points as words of each spine section), a tap on a sentence takes the audiobook there, and Themes & Settings → Listen: Audiobook or Voice
 - here: Hardcover (link a book, its status and rating, finished)
 - here: Torah's essays from the vault (Reference/torah/<parasha>/), opened in the reader, the time counted and the highlights back in the same note
+- not yet: Sefaria's library (sefaria.js, /api/sefaria/*): the Torah page's Library with Sefaria's shelves, Recent and the search by name, a book's chapters (Talmud's 2a, 2b; a book's parts), a chapter opened with /api/sefaria/open; in the reader a verse number's connections (/api/sefaria/links, /api/sefaria/text, Open), the chapters before and after and the book under the text, and verses in only one language shown in every language view (`hh` keeps the bold)
 
 ## Preferences
 

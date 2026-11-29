@@ -58,6 +58,7 @@ Daf gathers the minutes from everywhere I read, the Kindle, Audiobookshelf, the 
 - **Sound.** A quiet bed of rain, fire, sea or a crowd under a book that changes with the scene, in Daf's reader or on a phone beside the Kindle as I turn its pages.
 - **Music.** My own quiet music under the page, from the music folder on my server: I pick a mood and narrow it with finer tags, or let the scene I'm reading pick. It plays in the reader, or from Today beside the Kindle or a paper book.
 - **The Torah shelf.** The week's parasha and haftarah from Sefaria, Hebrew beside the English, the week's divrei Torah, and the essays in the vault for that parasha.
+- **Sefaria's library.** All of Sefaria in the reader, by shelf or by name: Tanakh, Mishnah, Talmud, the commentaries, the Siddur and the rest, Hebrew beside English, and a verse's commentaries a tap away.
 - **Look it up.** Select a word for a definition (Hebrew from Sefaria's dictionaries, English from Wiktionary), or ask about the passage you're in.
 - **Keys and Undo.** Keys for every list, article, book and the review, which I can change in Preferences, and an Undo for everything I do to a list, Delete included.
 - **Offline.** The Mac and Android apps keep their own copy of Daf, so they open and work with no connection. **Keep on this device** holds on to any article or book I want with me, and a manga volume downloads with one button. In a browser, what I've opened before keeps working.
@@ -180,7 +181,7 @@ Daf is one Python process with a SQLite file, run as a systemd user service. I b
 The docs are a set of short pages, written the way I'd explain Daf to a friend.
 
 - **Getting started:** [What is Daf?](docs/what-is-daf.md), [A day with Daf](docs/how-i-use-it.md), [Install](docs/install.md)
-- **Using Daf:** [Today and goals](docs/today-and-goals.md), [Where the minutes come from](docs/reading-time.md), [Paper books](docs/paper-books.md), [The reader](docs/reader.md), [The Feed and the Library](docs/feed-and-library.md), [Videos and podcasts](docs/videos-and-podcasts.md), [Highlights and review](docs/highlights-and-review.md), [Books and shelves](docs/books-and-shelves.md), [Calibre in Daf](docs/calibre.md), [The Torah shelf](docs/torah.md), [Stats](docs/stats.md), [Manga](docs/manga.md)
+- **Using Daf:** [Today and goals](docs/today-and-goals.md), [Where the minutes come from](docs/reading-time.md), [Paper books](docs/paper-books.md), [The reader](docs/reader.md), [The Feed and the Library](docs/feed-and-library.md), [Videos and podcasts](docs/videos-and-podcasts.md), [Highlights and review](docs/highlights-and-review.md), [Books and shelves](docs/books-and-shelves.md), [Calibre in Daf](docs/calibre.md), [The Torah shelf](docs/torah.md), [Sefaria's library](docs/sefaria.md), [Stats](docs/stats.md), [Manga](docs/manga.md)
 - **Devices:** [The Kindle](docs/kindle.md), [The Mac app](docs/mac.md), [The Android app](docs/android.md), [The browser extension](docs/browser-extension.md), [Sharing, messages and the widget](docs/phone-shortcuts.md)
 - **Running your own server:** [Your own server](docs/server.md)
 - **Under the hood:** [How Daf runs](docs/OPERATIONS.md), [The plan](PLAN.md), [The native apps brief](docs/NATIVE.md), [The shell contract](docs/SHELL.md)
@@ -207,7 +208,7 @@ Start with [Getting started](docs/what-is-daf.md).
 - [KOReader](https://github.com/koreader/koreader), AGPL-3.0, which the Kindle plugin runs inside.
 - [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0, for read-aloud, [faster-whisper](https://github.com/SYSTRAN/faster-whisper), MIT, and [yt-dlp](https://github.com/yt-dlp/yt-dlp), Unlicense, for transcripts.
 - 24 typefaces from [Fontsource](https://fontsource.org), served by Daf itself from `web/fonts` (`tools/fetch-fonts.py`), all under the SIL Open Font License: Literata, Source Serif 4, Charis SIL, Merriweather, Lora, EB Garamond, Crimson Pro, Newsreader, Spectral, Libre Baskerville, Alegreya, Vollkorn, Bitter, IBM Plex Serif, Atkinson Hyperlegible, Figtree, Inter, Source Sans 3, Lexend, OpenDyslexic, Frank Ruhl Libre, Noto Serif Hebrew, David Libre and Heebo.
-- Texts and dictionaries from [Sefaria](https://www.sefaria.org)'s API, each under the license Sefaria lists for it, and English definitions from Wiktionary, CC BY-SA.
+- Texts, links between them and dictionaries from [Sefaria](https://www.sefaria.org)'s API, each text under the license Sefaria lists for it (shown under it in the reader) and the links under CC BY, and English definitions from Wiktionary, CC BY-SA.
 - The apps and services Daf reads stay their own: KoInsight, FreshRSS, Karakeep, Audiobookshelf, Calibre-Web-Automated, Komga and Hardcover.
 
 ## License

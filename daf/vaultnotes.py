@@ -530,7 +530,9 @@ def write_article(conn, settings, doc_id, backfill=False):
         p = h["p"]
         loc = _ts(p["t"]) if p.get("t") is not None else None
         bi = h["at"] if h["at"] is not None else p.get("b")
-        if m_["kind"] == "torah" and isinstance(bi, int) and 0 <= bi < len(blocks) and isinstance(blocks[bi], dict) and blocks[bi].get("n"):
+        if m_["kind"] == "torah" and isinstance(bi, int) and 0 <= bi < len(blocks) and isinstance(blocks[bi], dict) and blocks[bi].get("ref"):
+            loc = blocks[bi]["ref"]                # a text from Sefaria's library (sefaria.py): its own reference
+        elif m_["kind"] == "torah" and isinstance(bi, int) and 0 <= bi < len(blocks) and isinstance(blocks[bi], dict) and blocks[bi].get("n"):
             loc = f"{book + ' ' if book else ''}{blocks[bi]['n']}"
         quote_ = _quote(h, loc, h["at"])
         if h["user_note"]:

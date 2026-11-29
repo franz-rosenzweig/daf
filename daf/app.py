@@ -3408,6 +3408,9 @@ def get_doc(doc_id: str, prefetch: int = 0, c=Depends(conn)):
     d["kindle_sent"] = kindlesend.sent(c, doc_id)
     d["questions"] = ai.questions()
     d["in_library"] = reader.library_copy(c, d)          # saved already: the reader opens that copy
+    if doc_id.startswith("sef:"):
+        from . import sefaria
+        d["sefaria"] = sefaria.meta(c, doc_id)         # its ref, book and the chapters on either side
     if d.get("kind") in ("video", "podcast") or d.get("reel"):
         r = c.execute("SELECT v FROM kv WHERE k = ?", ("vidat:" + doc_id,)).fetchone()
         d["video_at"] = float(r[0]) if r and r[0] else 0      # where it was stopped (reader.js keepAt)
@@ -5070,6 +5073,62 @@ def search_books(q: str = "", c=Depends(conn)):
 @app.get("/api/torah", dependencies=[Depends(user)])
 def get_torah(c=Depends(conn)):
     return torah.shelf(c)
+
+
+# Sefaria's library (sefaria.py): all GETs, since opening a text only fetches and keeps it.
+def _sefaria(fn, *a):
+    from . import sefaria
+    try:
+        return fn(*a)
+    except sefaria.NotFound as e:
+        raise HTTPException(404, str(e) or "Not on Sefaria")
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        log.warning("sefaria: %s", e)
+        raise HTTPException(502, "Sefaria didn't answer")
+
+
+@app.get("/api/sefaria/toc", dependencies=[Depends(user)])
+def get_sefaria_toc(path: str = "", c=Depends(conn)):
+    from . import sefaria
+    return _sefaria(sefaria.shelf, c, [p for p in path.split("/") if p])
+
+
+@app.get("/api/sefaria/book", dependencies=[Depends(user)])
+def get_sefaria_book(title: str = "", c=Depends(conn)):
+    from . import sefaria
+    return _sefaria(sefaria.book, c, title)
+
+
+@app.get("/api/sefaria/open", dependencies=[Depends(user)])
+def get_sefaria_open(ref: str = "", c=Depends(conn)):
+    from . import sefaria
+    return _sefaria(sefaria.open_ref, c, ref)
+
+
+@app.get("/api/sefaria/find", dependencies=[Depends(user)])
+def get_sefaria_find(q: str = "", c=Depends(conn)):
+    from . import sefaria
+    return _sefaria(sefaria.find, c, q)
+
+
+@app.get("/api/sefaria/go", dependencies=[Depends(user)])
+def get_sefaria_go(ref: str = "", c=Depends(conn)):
+    from . import sefaria
+    return _sefaria(sefaria.go, c, ref)
+
+
+@app.get("/api/sefaria/links", dependencies=[Depends(user)])
+def get_sefaria_links(ref: str = "", c=Depends(conn)):
+    from . import sefaria
+    return _sefaria(sefaria.links, c, ref)
+
+
+@app.get("/api/sefaria/text", dependencies=[Depends(user)])
+def get_sefaria_text(ref: str = "", c=Depends(conn)):
+    from . import sefaria
+    return _sefaria(sefaria.snippet, c, ref)
 
 
 @app.post("/api/torah/essay", dependencies=[Depends(user)])
