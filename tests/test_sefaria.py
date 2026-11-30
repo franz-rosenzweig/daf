@@ -104,7 +104,7 @@ class Text(unittest.TestCase):
     def test_build_commentary_numbers_each_verse_once(self):
         blocks, _w, credit = sefaria.build(RASHI1, "Rashi on Genesis 1")
         self.assertEqual([b["ref"] for b in blocks], ["Rashi on Genesis 1:1:1", "Rashi on Genesis 1:1:2", "Rashi on Genesis 1:3:1"])
-        self.assertEqual([b["n"] for b in blocks], ["1", "", "3"])
+        self.assertEqual([b["n"] for b in blocks], ["1:1", "1:2", "3:1"])          # every comment its own number
         self.assertTrue(all(b["h"] == "" for b in blocks))
         self.assertEqual(len(credit), 1)
 
@@ -132,6 +132,7 @@ class Library(unittest.TestCase):
             self.assertEqual(sefaria.shelf(self.c, ["Tanakh", "Torah"])["items"][0], {"b": "Genesis", "he": "בראשית"})
             with self.assertRaises(sefaria.NotFound):
                 sefaria.shelf(self.c, ["Tanakh", "Nowhere"])
+            self.assertEqual(sefaria.shelf(self.c, ["Talmud"])["path"], [{"c": "Talmud", "he": "תלמוד"}, {"c": "Bavli", "he": None}])   # one shelf inside: shown at once
         self.assertEqual(fake.calls, ["/index"])                 # fetched once, then kept
         self.assertNotIn("long", self.c.execute("SELECT v FROM sefaria_cache WHERE k = 'toc'").fetchone()[0])
 
@@ -154,7 +155,9 @@ class Library(unittest.TestCase):
             r = sefaria.open_ref(self.c, "Genesis 1:3")
             self.assertEqual(r, {"id": "sef:Genesis_1", "at": 2})
             self.assertEqual(sefaria.open_ref(self.c, "Genesis 1"), {"id": "sef:Genesis_1", "at": None})
-        self.assertEqual(len(fake.calls), 2)                      # the verse, then its chapter; the second open is Daf's own
+            self.assertEqual(sefaria.open_ref(self.c, "Genesis 1:2"), {"id": "sef:Genesis_1", "at": 1})
+            self.assertEqual(sefaria.open_ref(self.c, "Genesis 1:2-3"), {"id": "sef:Genesis_1", "at": 1})
+        self.assertEqual(len(fake.calls), 2)                      # the verse, then its chapter; the rest are Daf's own
         d = dict(self.c.execute("SELECT * FROM docs WHERE id = 'sef:Genesis_1'").fetchone())
         self.assertEqual((d["kind"], d["where_"], d["title"], d["author"], d["source"], d["category"]), ("torah", "torah", "Genesis 1", "בראשית א׳", "Sefaria", "Tanakh"))
         m = sefaria.meta(self.c, "sef:Genesis_1")
@@ -229,6 +232,12 @@ class Library(unittest.TestCase):
         self.assertEqual([x[0] for x in com["books"][0]["refs"]], ["Rashi on Genesis 1:3:2", "Rashi on Genesis 1:3:10"])
         self.assertEqual(com["n"], 4)
 
+    def test_empty_shelves_are_left_out(self):
+        idx = [{"category": "Tanakh", "contents": [{"category": "Empty", "contents": [{"category": "Also empty", "contents": []}]},
+                                                   {"title": "Genesis"}, {"title": "Exodus"}]}]
+        with patch.object(torah, "_get", Fake({"/index": idx})):
+            self.assertEqual([x.get("c") or x.get("b") for x in sefaria.shelf(self.c, ["Tanakh"])["items"]], ["Genesis", "Exodus"])
+
     def test_find(self):
         name = {"is_ref": True, "is_section": True, "ref": "Psalms 23", "completion_objects": [
             {"title": "Psalms", "type": "ref", "key": "Psalms"}, {"title": "psalms", "type": "Topic", "key": "psalms"},
@@ -238,6 +247,10 @@ class Library(unittest.TestCase):
         self.assertEqual(r["ref"], "Psalms 23")
         self.assertEqual(r["hits"], [{"t": "Psalms", "ref": "Psalms"}, {"t": "Rashi", "path": ["Tanakh", "Rishonim on Tanakh", "Rashi"]}])
         self.assertEqual(sefaria.find(self.c, "   "), {"hits": []})
+        talmud = {"is_ref": False, "completion_objects": [{"title": "Talmud Eser HaSefirot", "type": "ref", "key": "Talmud Eser HaSefirot"},
+                  {"title": "Jerusalem Talmud", "type": "TocCategory", "key": ["Talmud", "Yerushalmi"]}, {"title": "Talmud", "type": "TocCategory", "key": ["Talmud"]}]}
+        with patch.object(torah, "_get", Fake({"/name/": talmud})):
+            self.assertEqual(sefaria.find(self.c, "talmud")["hits"][0], {"t": "Talmud", "path": ["Talmud"]})       # the exact name first
 
 
 class Vault(unittest.TestCase):

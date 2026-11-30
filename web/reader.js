@@ -853,9 +853,12 @@ function toArea(ids, title){
 // extension's Open in Daf, a Signal message), to its list.
 function leaveDoc(d){
   if ((C.S.navs || 0) > 1) history.back();
-  else location.hash = d && d.where_ === 'feed' ? 'feed' : d && d.where_ === 'podcast' ? 'podcasts' : d && d.kind && KIND[d.kind] ? 'library/' + d.kind : 'library/article';
+  else location.hash = d && d.where_ === 'feed' ? 'feed' : d && d.where_ === 'podcast' ? 'podcasts' :
+    d && d.kind === 'torah' ? (d.sefaria && d.sefaria.book && !d.sefaria.parasha ? 'torah/book/' + encodeURIComponent(d.sefaria.book) : 'torah') :
+    d && d.kind && KIND[d.kind] ? 'library/' + d.kind : 'library/article';
 }
 C.leaveDoc = leaveDoc;
+C.keepBar = () => { R.keepBar = Date.now() + 900; };   // a scroll that isn't reading on (sefaria.js)
 // For the Feeds page and its menu (feeds.js): edit a feed, the counts again, the Sources list again.
 C.FeedSrc = { edit: id => openFeedEdit(id), refresh: () => refreshCounts(), invalidate: () => { R.sources = null; } };   // the PDF's pages leave the same way (pdfview.js)
 const fmtT = t => { t = Math.max(0, Math.floor(t || 0)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), x = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -866,7 +869,10 @@ function tweetParts(d){
 }
 const TLNAME = { both: 'עב · EN', he: 'עברית', en: 'English' };
 function setTL(v){
+  const main = $('#main'), top = main.getBoundingClientRect().top + 70;
+  const at = $$('#docbody .verse').find(x => x.getBoundingClientRect().bottom > top), off = at ? at.getBoundingClientRect().top : 0;
   store.set('torahLang', v); document.body.dataset.tl = v;
+  if (at) { R.keepBar = Date.now() + 900; main.scrollTop += at.getBoundingClientRect().top - off; }
   $$('[data-tlang]').forEach(x => { x.classList.toggle('on', x.dataset.tlang === v); x.setAttribute('aria-checked', x.dataset.tlang === v); });
   const c = $('[data-tlcycle]'); if (c) c.textContent = TLNAME[v];
 }
@@ -876,7 +882,7 @@ function blockHTML(b, i){
   if (R.junk && R.junk.has(i)) return '';
   if (b.t === 'pg') return '<div class="pgmark" aria-label="Page ' + esc(b.h) + '"><span>' + esc(b.h) + '</span></div>';
   // (a text from Sefaria's library may have only one language: it shows in every view; hh keeps its bold, sefaria.py)
-  if (b.t === 'verse') return '<div class="verse' + (i === R.focus ? ' focus' : '') + (!b.he ? ' enonly' : !b.h ? ' heonly' : '') + '" data-i="' + i + '"><span class="vn">' + esc(b.n) + '</span><p class="vhe" dir="rtl" lang="he">' + (b.hh || esc(b.he || '')) + '</p><p class="ven">' + b.h + '</p></div>';
+  if (b.t === 'verse') return '<div class="verse' + (i === R.focus ? ' focus' : '') + (!b.he ? ' enonly' : !b.h ? ' heonly' : '') + (/:1$/.test(b.n || '') ? ' vgroup' : '') + '" data-i="' + i + '"><span class="vn">' + esc(b.n) + '</span><p class="vhe" dir="rtl" lang="he">' + (b.hh || esc(b.he || '')) + '</p><p class="ven">' + b.h + '</p></div>';
   if (b.t === 'cue') return '<div class="tl" data-li="' + i + '"><button class="ts" data-seek="' + b.ts + '" aria-label="Play from ' + fmtT(b.ts) + '">' + fmtT(b.ts) + '</button><p data-i="' + i + '" class="cue' + (i === R.focus ? ' focus' : '') + '"' + dirAttr(b.x) + '>' + (b.spk ? '<span class="spk">' + esc(b.spk) + '</span> ' : '') + b.h + '</p></div>';
   if (b.t === 'h3' && b.ts != null) return '<h3 data-i="' + i + '" class="chap"><button class="ts" data-seek="' + b.ts + '">' + fmtT(b.ts) + '</button> ' + b.h + '</h3>';
   if (b.t === 'img' && R.avatars && R.avatars.has(b.src)) return '';
@@ -952,10 +958,11 @@ function findPos(text, pre){
 }
 // A highlight can run over several paragraphs: pos {b, s, e} plus be, the block where it ends.
 function markHl(h){
-  const p = h.pos, b2 = p.be != null ? p.be : p.b, marks = [];
+  const p = h.pos, b2 = p.be != null ? p.be : p.b, marks = [], k = b2 !== p.b && laneAt($('#docbody [data-i="' + p.b + '"]'), p.s);
   for (let i = p.b; i <= b2; i++) {
     const el = $('#docbody [data-i="' + i + '"]'); if (!el) continue;
-    marks.push(...markRange(el, i === p.b ? p.s : 0, i === b2 ? p.e : el.textContent.length, h));
+    const L = k && laneIn(i, k); if (k && !L) continue;     // over verses: only the language it started in
+    marks.push(...markRange(el, i === p.b ? p.s : L ? L.a : 0, i === b2 ? p.e : L ? L.z : el.textContent.length, h));
   }
   if (marks.length) marks[marks.length - 1].classList.add('end');
   return marks;
@@ -1027,7 +1034,7 @@ function openMore(anchor){
     (d.where_ === 'podcast' ? it('save', 'Save to Library', K.label('article', 'save')) :
      feed ? it('save', 'Save to Library', K.label('article', 'save')) + it('seen', d.status === 'seen' ? 'Back to Unseen' : 'Mark seen', K.label('article', 'archive')) :
      lib ? it('later', d.status === 'later' ? 'Back to Inbox' : 'Read later', K.label('article', 'later')) + it('archive', d.status === 'archive' ? 'Back to Inbox' : 'Archive', K.label('article', 'archive')) : '') +
-    it('reset', 'Reset reading progress', K.label('article', 'reset')) + it('meta', 'Edit title and author', K.label('article', 'meta')) + it('delete', 'Delete', K.label('article', 'delete'), 'danger') + '<hr>' +
+    it('reset', 'Reset reading progress', K.label('article', 'reset')) + (d.id.startsWith('sef:') ? '' : it('meta', 'Edit title and author', K.label('article', 'meta')) + it('delete', 'Delete', K.label('article', 'delete'), 'danger')) + '<hr>' +
     (d.url ? it('open', 'Open the original', K.label('article', 'open')) + it('copy', 'Copy the link', K.label('article', 'copy')) : '') +
     (d.vault_path ? it('vault', 'Open the note in Obsidian', '') : '') +
     (phone ? '' : it('keys', 'Keyboard shortcuts', '?')) + '</div>';
@@ -1071,7 +1078,7 @@ function editMeta(){
   const t = $('#mtitle'); t.focus(); t.select();
   const save = async () => {
     try { const r = await api('/api/docs/' + encodeURIComponent(d.id) + '/meta', { method:'PUT', body:JSON.stringify({ title:$('#mtitle').value, author:$('#mauthor').value }) });
-      d.title = r.title; d.author = r.author; C.closeModal(); const h = $('.doc h1'); if (h) h.textContent = tweetParts(d).title; const by = $('.doc .byline'); if (by) by.innerHTML = [d.author ? '<bdi>' + esc(d.author) + '</bdi>' : '', d.mins ? d.mins + ' min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · '); drawPanel(); toast('Saved'); }
+      d.title = r.title; d.author = r.author; C.closeModal(); const h = $('.doc h1'); if (h) h.textContent = tweetParts(d).title; const by = $('.doc .byline'); if (by) by.innerHTML = [d.author ? '<bdi>' + esc(d.author) + '</bdi>' : '', d.mins ? d.mins + '\u00a0min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · '); drawPanel(); toast('Saved'); }
     catch(e){ toast(e.message); }
   };
   $('#msave').onclick = save;
@@ -1101,7 +1108,7 @@ async function readView(id){
   let h = '<div class="progress"><i id="rprog"></i></div><div class="rv"><div class="top" id="rtop"></div><div class="rvgrid' + (showToc ? '' : ' notoc') + (R.panelOpen ? ' withpanel' : '') + '">' +
     '<nav class="toc" aria-label="Contents" id="toc"></nav><div class="docwrap"><article class="doc">' +
     '<div class="eyebrow"' + dirAttr(d.source) + '>' + esc([d.source, d.category].filter(Boolean).join(' · ')) + '</div><h1' + dirAttr(d.title) + '>' + esc(tweetParts(d).title) + '</h1>' +
-    '<div class="byline">' + [d.author ? '<bdi>' + esc(d.author) + '</bdi>' : '', d.mins ? d.mins + ' min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · ') + '</div>';
+    '<div class="byline">' + [d.author ? '<bdi>' + esc(d.author) + '</bdi>' : '', d.mins ? d.mins + '\u00a0min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · ') + '</div>';
   if (d.kind === 'video') h += videoHead(d);
   if (d.episode) h += podHead(d);
   if (tweetParts(d).lead) h += '<p class="tweetlead">' + esc(tweetParts(d).lead) + '</p>';
@@ -1215,7 +1222,7 @@ function chrome(y){
   const h1 = $('.doc h1'), past = h1 ? h1.getBoundingClientRect().bottom < 60 : y > 200;
   rv.classList.toggle('titled', past);
   const dy = y - (R.lastY || 0); R.lastY = y;
-  const busy = !$('#pop').hidden || H.visible();
+  const busy = !$('#pop').hidden || H.visible() || Date.now() < (R.keepBar || 0);     // a jump isn't reading on
   if (y < 80 || dy < -6 || busy) rv.classList.remove('chromehide');
   else if (dy > 6 && y > 160) rv.classList.add('chromehide');
 }
@@ -1229,7 +1236,7 @@ function setFocus(i, scroll){
   R.focus = idx[k];
   $$('#docbody .focus').forEach(el => el.classList.remove('focus'));
   const el = $('#docbody [data-i="' + R.focus + '"]');
-  if (el){ el.classList.add('focus'); if (scroll) el.scrollIntoView({ block:'center', behavior:'smooth' }); }
+  if (el){ el.classList.add('focus'); if (scroll) { R.keepBar = Date.now() + 1200; el.scrollIntoView({ block:'center', behavior:'smooth' }); } }
 }
 
 /* ---------- video (YouTube's privacy-mode player, synced to the transcript) ---------- */
@@ -1461,6 +1468,20 @@ document.addEventListener('change', e => { if (e.target.id === 'pchap' && e.targ
 
 /* ---------- selection and highlights ---------- */
 function blockEl(n){ while (n && n.nodeType !== 1) n = n.parentNode; return n ? n.closest('#docbody [data-i]') : null; }
+// A verse holds its number, its Hebrew and its English one after another in its text. A highlight keeps
+// to the part it starts in (its lane): over several verses, only that language of each, never a number.
+function lanes(el){
+  if (!el || !el.classList || !el.classList.contains('verse')) return null;
+  let a = 0; const out = {};
+  for (const c of el.children) { const z = a + c.textContent.length; out[c.classList[0]] = { a, z }; a = z; }
+  return out;
+}
+function laneAt(el, at){
+  const L = lanes(el); if (!L) return null;
+  for (const k of ['ven', 'vhe']) if (L[k] && at >= L[k].a && at < L[k].z) return k;
+  return L.vhe && at < L.vhe.a ? (document.body.dataset.tl === 'en' && L.ven ? 'ven' : 'vhe') : 'ven';
+}
+const laneIn = (i, k) => { const L = lanes($('#docbody [data-i="' + i + '"]')); return L && L[k]; };
 function getSel(){
   const sel = window.getSelection(); if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
   const r = sel.getRangeAt(0); let el = blockEl(r.startContainer), el2 = blockEl(r.endContainer);
@@ -1472,6 +1493,15 @@ function getSel(){
   if (be < b) return null;
   while (be > b && e === 0) {                         // a triple-click ends at the start of the next paragraph
     be--; const p = $('#docbody [data-i="' + be + '"]'); if (p) { el2 = p; e = p.textContent.length; }
+  }
+  const k = laneAt(el, s);
+  if (k) {                                            // a verse: the selection kept to its lane
+    const L1 = laneIn(b, k); if (!L1) return null;
+    s = Math.max(s, L1.a);
+    let L2 = laneIn(be, k);
+    while (be > b && (!L2 || e <= L2.a)) { be--; L2 = laneIn(be, k); if (L2) e = L2.z; el2 = $('#docbody [data-i="' + be + '"]'); }
+    if (L2) e = Math.max(L2.a, Math.min(e, L2.z));
+    if (be === b && e <= s) return null;
   }
   const t1 = el.textContent, t2 = el2.textContent;
   // Whole words only, as in Readwise. A verse's number, Hebrew and English run together in its text,
@@ -1488,10 +1518,12 @@ function getSel(){
 }
 function spanText(b, s, be, e){
   if (be == null || be === b) { const el = $('#docbody [data-i="' + b + '"]'); return el ? el.textContent.slice(s, e).trim() : ''; }
-  const out = [];
+  const out = [], k = laneAt($('#docbody [data-i="' + b + '"]'), s);
   for (let i = b; i <= be; i++) {
     const el = $('#docbody [data-i="' + i + '"]'); if (!el) continue;
-    const t = el.textContent; out.push((i === b ? t.slice(s) : i === be ? t.slice(0, e) : t).trim());
+    const t = el.textContent, L = k && laneIn(i, k);
+    if (k && !L) continue;
+    out.push((L ? t.slice(i === b ? s : L.a, i === be ? e : L.z) : i === b ? t.slice(s) : i === be ? t.slice(0, e) : t).trim());
   }
   return out.filter(Boolean).join('\n\n');
 }
@@ -2138,6 +2170,7 @@ document.addEventListener('keydown', e => {
     if (k === '?') { e.preventDefault(); showKeys(); return; }
     if (is('article', 'focus') && C.Focus) { e.preventDefault(); C.Focus.toggle(); return; }
     if (k === 'Escape' && !$('#pop').hidden) { $('#pop').hidden = true; return; }
+    if (k === 'Escape' && C.Sefaria && C.Sefaria.back()) return;        // a verse's connections (sefaria.js)
     if (k === 'Escape') { if (!$('#selbar').hidden) { stopSel(); return; } leaveDoc(d); return; }
     if (is('article', 'star') && lib) { e.preventDefault(); docAct('star', d.id); }
     else if (is('article', 'more')) { e.preventDefault(); const b = $('[data-ract="more"]'); if (b) openMore(b); }

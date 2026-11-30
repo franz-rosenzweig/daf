@@ -44,10 +44,11 @@ def _get(path):
         d = torah._get(API + path)
     except urllib.error.HTTPError as e:
         if e.code in (400, 404):               # a ref Sefaria can't read, or a part of a book with parts under it
-            raise NotFound(urllib.parse.unquote(path.rsplit("/", 1)[-1].split("?")[0])) from None
+            raise NotFound("Not on Sefaria: " + urllib.parse.unquote(path.rsplit("/", 1)[-1].split("?")[0])) from None
         raise
     if isinstance(d, dict) and d.get("error"):
-        raise NotFound(d["error"])
+        e = str(d["error"])                      # "Could not find title in reference: Nothing 7"
+        raise NotFound(("Not on Sefaria: " + e.split(": ", 1)[-1]) if "reference" in e else e)
     return d
 
 
@@ -148,8 +149,6 @@ def build(r, unit):
     depth = r.get("textDepth") or 1
     blocks, words = [], 0
 
-    last = [None]
-
     def segment(h, e, path):
         nonlocal words
         hh, eh = inline(h if isinstance(h, str) else "", he=True), inline(e if isinstance(e, str) else "")
@@ -158,9 +157,8 @@ def build(r, unit):
             return
         addr = ":".join(str(p + 1) for p in path)
         ref = f"{unit}:{addr}" if depth >= 2 and sec else f"{unit} {addr}"
-        # the number beside it: the verse (or segment); a commentary's on its first comment on each verse
-        n = str(path[0] + 1) if len(path) == 1 or path[0] != last[0] else ""
-        last[0] = path[0]
+        # the number beside it: the verse (or segment); in a commentary every comment's, verse:comment
+        n = addr
         b = {"t": "verse", "n": n, "ref": ref, "he": hp, "x": ep or hp, "h": eh}
         if hh != html.escape(hp, quote=False):
             b["hh"] = hh
@@ -189,8 +187,9 @@ def open_ref(conn, ref):
     ref = re.sub(r"\s+", " ", str(ref or "")).strip()[:300]
     if not ref:
         raise NotFound("Which text?")
-    if conn.execute("SELECT 1 FROM doc_content WHERE id = ?", (doc_id(ref),)).fetchone():
-        return {"id": doc_id(ref), "at": None}
+    kept = _kept(conn, ref)                       # a chapter Daf has: no need to ask Sefaria
+    if kept:
+        return kept
     r = _get(f"/v3/texts/{_q(ref)}?version=hebrew&version=english")
     asked, unit = r.get("ref") or ref, unit_of(r)
     did = doc_id(unit)
@@ -207,6 +206,25 @@ def open_ref(conn, ref):
                 at = i
                 break
     return {"id": did, "at": at}
+
+
+def _kept(conn, ref):
+    """The kept doc a ref falls in ("Genesis 1:3" in Genesis 1, "Rashi on Genesis 1:1:2" in Rashi on
+    Genesis 1) and the block it points to, or None."""
+    want, cand = ref.split("-")[0], ref
+    while True:
+        row = conn.execute("SELECT blocks FROM doc_content WHERE id = ?", (doc_id(cand),)).fetchone()
+        if row:
+            if cand == ref:
+                return {"id": doc_id(cand), "at": None}
+            for i, b in enumerate(json.loads(row[0])):
+                if b.get("ref") == want or b.get("ref", "").startswith(want + ":"):
+                    return {"id": doc_id(cand), "at": i}
+            return None
+        m = re.match(r"^(.*\s[0-9]+[ab]?(?::[0-9]+[ab]?)*):[0-9]+[ab]?(?:-.*)?$", cand)
+        if not m:
+            return None
+        cand = m.group(1)
 
 
 def _store(conn, r, unit):
@@ -268,9 +286,13 @@ def shelf(conn, path=()):
     for name in [p for p in path if p]:
         hit = next((x for x in nodes if x.get("c") == name), None)
         if not hit:
-            raise NotFound("/".join(path))
+            raise NotFound("Not in the Library: " + " › ".join(p for p in path if p))
         trail.append({"c": hit["c"], "he": hit.get("he")})
         nodes = hit["n"]
+    nodes = [x for x in nodes if "b" in x or _count(x)]                      # a shelf with no books isn't shown
+    while trail and len(nodes) == 1 and "c" in nodes[0]:                      # nor one holding just one shelf: its shelf is
+        trail.append({"c": nodes[0]["c"], "he": nodes[0].get("he")})
+        nodes = [x for x in nodes[0]["n"] if "b" in x or _count(x)]
     items = [{"c": x["c"], "he": x.get("he"), "count": _count(x)} if "c" in x else {"b": x["b"], "he": x.get("he")} for x in nodes]
     out = {"path": trail, "items": items}
     if not trail:
@@ -278,7 +300,7 @@ def shelf(conn, path=()):
     return out
 
 
-def recent(conn, n=12):
+def recent(conn, n=8):
     """The Sefaria texts read last (not the week's parasha, which has its own shelf)."""
     rows = conn.execute(
         "SELECT * FROM (SELECT d.id, d.title, d.author, d.category, d.progress, d.opened, MAX(COALESCE(s.start, 0)) AS last "
@@ -376,8 +398,11 @@ def find(conn, q):
         out["book"] = d.get("index") or d.get("book")
     elif d.get("is_ref") and d.get("is_node"):
         out["go"] = d.get("ref")                # a part of a book, like one prayer of a Siddur
-    seen = set()
-    for o in d.get("completion_objects") or []:
+    seen, ql = set(), q.lower()
+    objs = list(enumerate(d.get("completion_objects") or []))
+    # what's typed exactly first ("Talmud" the shelf, not Talmud Eser HaSefirot), then what starts with it
+    objs.sort(key=lambda io: (0 if str(io[1].get("title") or "").lower() == ql else 1 if str(io[1].get("title") or "").lower().startswith(ql) else 2, io[0]))
+    for _i, o in objs:
         t, key = o.get("title"), o.get("key")
         if o.get("type") == "ref" and isinstance(key, str) and key not in seen:
             seen.add(key)

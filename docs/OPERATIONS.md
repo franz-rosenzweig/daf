@@ -171,6 +171,21 @@ Ezer (`.claude/scripts/signal-bot.py`, rules ahead of the router, no model call)
   with the versions' titles, and `.heonly`/`.enonly` verses show in every language view. Earlier weeks
   on the shelf are `author IN ('Torah', 'Haftarah')` only; the vault note's line for a library highlight
   is the block's `ref`.
+- **Sefaria UX round** (2026-11-30, from three UX audits): a text opens at its verse through the reader's
+  `#read/<id>/p:<i>` (setFocus; `R.keepBar` keeps the bar through a jump, as does the language switch,
+  which keeps the top verse in place); chapters before/after use `C.swap`; `leaveDoc` sends a torah doc
+  opened straight to its book (or `#torah`). Highlights on verses keep to a lane (reader.js `lanes`/`laneAt`:
+  the number, Hebrew and English are one text, so a highlight over verses marks and saves only the language
+  it starts in; offsets unchanged). The popup sits under (or over) the verse, a sheet on a phone with the
+  verse scrolled above it, follows `#main`'s scroll; Back (shell.js `closeFront`) and Esc (a window capture
+  listener, before focus.js) call `C.Sefaria.back()`: up a level, then closed. Verse numbers are
+  `role=button` (Enter/Space), taken in the capture phase so a highlight's bar doesn't open under them.
+  Commentaries number every comment `v:c` (blocks' `n`), `.vgroup` spaces each verse's first. The search
+  draws only the answer to what's in the box (`S.findN`), Enter waits for it, and it's dropped on leaving
+  except for a read and back (`S.qAt`). Shelves with no books are left out and a shelf of one shelf shows
+  that one; exact names lead `find`. Each shelf's and book's scroll is kept for Back; long books
+  (>80 parts) fold their top parts (`details.sffold`); a tractate's sides pair up (`.sfdaf`). Open looks in
+  Daf's own docs first (`_kept`: a ref's chapter by its prefixes), so it works with Sefaria down.
 - **Lookup** (`lookup.py`): select one word → Define (Hebrew: Sefaria's BDB, Klein, Jastrow; English:
   Wiktionary; cached in kv). "In this sentence" and Translate (a Hebrew phrase) ask Claude, ~10 s.
 
