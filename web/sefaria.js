@@ -34,11 +34,12 @@ document.addEventListener('scroll', e => { if (e.target.id === 'main' && libRout
 
 /* ---------- the contents ---------- */
 async function libView(path){
+  const keep = S.q && S.qAt === location.hash;       // the search you left to read something, or none
+  if (!keep) S.q = '';
   $('#main').innerHTML = top('lib') + '<div class="page sfpage" id="sfpage">' +
     '<div class="sffind"><input class="field" id="sfq" type="search" dir="auto" placeholder="Search Sefaria" aria-label="Search Sefaria" autocomplete="off" enterkeyhint="go" value="' + esc(S.q) + '"></div>' +
     '<div id="sfbody"><span class="mute">Loading…</span></div></div>';
-  if (S.q && S.qAt === location.hash) { if (S.find && S.findQ === S.q) drawFind(S.find); else runFind(S.q); return; }
-  S.q = '';
+  if (keep) { if (S.find && S.findQ === S.q) drawFind(S.find); else runFind(S.q); return; }
   await drawShelf(path);
 }
 async function drawShelf(path){
