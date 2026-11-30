@@ -143,6 +143,7 @@ function closeFront(){
   if (shown('#palette')) { $('#palette').hidden = true; if ($('#modal').hidden) $('#scrim').hidden = true; return true; }
   if (shown('#modal')) { C().closeModal(); return true; }
   if (shown('#pop')) { $('#pop').hidden = true; return true; }
+  if (C().Sefaria && C().Sefaria.back()) return true;            // a verse's connections, a level at a time (sefaria.js)
   if (C().Player && C().Player.close()) return true;        // the whole player, back to its bar (player.js)
   if (shown('#selbar') && C().HL) { C().HL.hide(); return true; }
   if (C().Focus && C().Focus.close()) return true;          // focus mode's drawer or bar (focus.js)
@@ -156,7 +157,7 @@ function closeFront(){
 // the article's side panel, when the window is narrow enough that it's a sheet over the text
 function sheetPanel(){ return innerWidth <= 1180 && view() === 'read' && !!$('.rvgrid.withpanel'); }
 const closeAll = () => { for (let i = 0; i < 6 && closeFront(); i++); };
-const front = () => shown('#palette') || shown('#modal') || shown('#pop') || shown('#selbar') || !!(C().Player && C().Player.big) || !!(C() && C().Find && C().Find.isOpen()) ||
+const front = () => shown('#palette') || shown('#modal') || shown('#pop') || shown('#sfpop') || shown('#selbar') || !!(C().Player && C().Player.big) || !!(C() && C().Find && C().Find.isOpen()) ||
   document.body.classList.contains('btocsheet') || document.body.classList.contains('bpanelsheet') || sheetPanel();
 window.dafBack = () => {
   if (closeFront()) return true;
