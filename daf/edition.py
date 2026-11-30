@@ -61,6 +61,7 @@ DEFAULTS = {
     "audio": False,         # read it aloud each morning too, as an episode in a private podcast feed (edition_audio.py)
     "audio_minutes": 20,    # about how long that episode is
     "audio_hosts": [],      # two or three [{name, voice, speed}] make it a conversation; fewer, one voice (Listen's)
+    "ride": {},             # the morning ride: real bulletins, clips and songs, linked by one voice (ride.py)
 }
 # A news desk, kept in settings "edition.desks"; none are built in, since they're the reader's own places:
 #   {"key": "home", "name": "the section's name", "at_least": 1,
@@ -115,6 +116,7 @@ def settings(s=None):
     e["hour"] = max(3, min(11, e["hour"]))
     e["audio_minutes"] = max(5, min(45, e["audio_minutes"]))
     e["audio"] = e["audio"] is True
+    e["ride"] = e["ride"] if isinstance(e["ride"], dict) else {}
     e["audio_hosts"] = [h for h in map(_host, e["audio_hosts"] if isinstance(e["audio_hosts"], list) else []) if h][:3]
     e["halflife"] = max(3, min(365, e["halflife"]))
     e["days"] = [d for d in e["days"] if d in DAYS] if isinstance(e["days"], list) else DEFAULTS["days"]

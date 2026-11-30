@@ -87,6 +87,30 @@ Hebrew words are the weak spot. The voice is an English one, so the script spell
 
 To set it up, `"audio": true` goes in the Edition's settings (and `"audio_minutes"` for a length other than twenty minutes, and for two hosts something like `"audio_hosts": [{"name": "Ada", "voice": "bf_emma", "speed": 1.2}, {"name": "Ben", "voice": "am_michael", "speed": 1.2}]`), and `daf listen-feed` prints the feed's address, which goes into the podcast app as a new podcast by its address. The address has its own key in it, so the app needs no sign-in; running `daf listen-feed` again makes a new address and the old one stops working. Episodes are kept for two weeks. `daf edition --audio` makes today's now.
 
+## The morning ride
+
+A paper read aloud by synthetic voices turned out to be awkward to listen to, so the Edition has a second way to be heard, and it's the one I use: a mix of about forty minutes that I put on while I get ready and keep going on the bike. The news in it is real people: the bulletins I choose, in their own newsrooms' voices. Between them come songs from my own music, the more energetic ones, and two clips cut from podcasts. One clip comes from a show I name, for a local story told from a different angle than the bulletin before it. The other comes from a podcast I follow, picked because it sits beside something in that day's paper, and the model reads the episode's transcript to find a stretch of six or eight minutes that holds together on its own.
+
+One synthetic voice links it all, and only links: good morning, the date and the Hebrew date, the weather for the ride and for the day, a line before each part saying what's next, three or four headlines from the paper, and a line to send me off. It never comments on the news. Sections of the paper I keep to myself are never read out.
+
+Everything is a chapter, so the skip button on my earphones moves from part to part. It comes in the same private podcast feed as the spoken Edition, as "Morning ride" with the day, a little while after the paper is made. A bulletin that wraps its news in advertisements in another language is cut to just the news, by finding where its own language starts and stops. If a feed is down or the model doesn't answer, that part is left out and the rest still plays.
+
+It's set up in the Edition's settings under `"ride"`, and nothing in it is built in: the stations, shows and place are all mine to name.
+
+    "ride": {"on": true,
+             "host": {"name": "Ada", "voice": "am_michael", "speed": 1.2},
+             "weather": {"lat": 38.72, "lon": -9.14, "name": "Lisbon"},
+             "quiet": ["Private"],
+             "sources": {
+               "world": {"kind": "bulletin", "feed": "https://news.example.org/hourly.xml", "label": "Harbour Radio News"},
+               "home": {"kind": "bulletin", "feed": "https://radio.example.net/feed", "label": "Valley News", "language": "pt"},
+               "talk": {"kind": "clip", "feed": "https://talk.example.com/rss", "label": "The Morning Talk", "minutes": [4, 6],
+                        "brief": "the most informative stretch about a local story"},
+               "ideas": {"kind": "clip", "from": "subscriptions", "label": "a podcast I follow", "minutes": [6, 8], "skip": ["Quiz Night"]}},
+             "program": ["song", "open", "world", "home", "song", "talk", "paper", "ideas", "close", "song"]}
+
+`"after": "06:45"` holds it until a bulletin that comes out later in the morning is there. `daf ride` makes today's now.
+
 ## Setting it up
 
 The Edition is off until **Every morning** is on. It needs nothing else for the Feed and the podcasts. For the YouTube channels it reads Invidious's own database, so two lines go in `daf.env`:
