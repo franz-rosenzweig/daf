@@ -425,7 +425,7 @@ def get(day):
             m = json.loads(p.read_text())
         except ValueError:
             continue
-        if (DIR / f"{m['key']}.mp3").exists():
+        if m.get("kind") != "ride" and (DIR / f"{m['key']}.mp3").exists():      # a morning ride (ride.py) isn't this
             return m
     return None
 
@@ -479,8 +479,9 @@ def make(day=None, use_ai=None, minutes=None):
     tmp.write_text(json.dumps(meta, ensure_ascii=False))
     tmp.replace(DIR / f"{key}.json")
     (DIR / f"{key_of(ed)}.script.json").unlink(missing_ok=True)       # it's in the episode's facts now
-    for old in DIR.glob(f"{ed['day']}-*"):           # an edition made again replaces its episode
-        if not old.name.startswith(key + "."):
+    keep = {key} | {m["key"] for m in episodes() if m.get("kind") == "ride" and m["day"] == ed["day"]}
+    for old in DIR.glob(f"{ed['day']}-*"):           # an edition made again replaces its episode (not the day's ride)
+        if not any(old.name.startswith(k + ".") for k in keep):
             old.unlink(missing_ok=True)
     prune()
     log.info("edition audio %s: %d min (%s), read in %d s", key, round(meta["seconds"] / 60), how, meta["took"])
@@ -572,9 +573,9 @@ def feed(token, s=None):
     items = []
     for m in episodes():
         pub = datetime.fromtimestamp(m.get("spoken") or m["made"], timezone.utc)
-        rows = [c for c in m["chapters"] if c.get("id")]
+        rows = [c for c in m["chapters"] if c.get("id")] or m["chapters"]        # a ride's chapters have no pieces: all of them
         text = "\n".join(f"{n}. {c['title']}" + (f" ({c['publication']})" if c.get("publication") else "") for n, c in enumerate(rows, 1))
-        html = "<ol>" + "".join(f'<li><a href="{escape(c["url"])}">{escape(c["title"])}</a>'
+        html = "<ol>" + "".join("<li>" + (f'<a href="{escape(c["url"])}">{escape(c["title"])}</a>' if c.get("url") else escape(c["title"]))
                                 + (f" · {escape(c['publication'])}" if c.get("publication") else "") + "</li>" for c in rows) + "</ol>"
         items.append(
             "<item>"
@@ -652,7 +653,7 @@ def remember(conn, episode, s=None):
     if not m:
         return None
     here = episode.rsplit("/", 1)[0] + "/"
-    rows = [c for c in m["chapters"] if c.get("id")]
+    rows = [c for c in m["chapters"] if c.get("id")] or m["chapters"]
     notes = "<ol>" + "".join(f"<li>{escape(c['title'])}" + (f" · {escape(c['publication'])}" if c.get("publication") else "") + "</li>"
                              for c in rows) + "</ol>"
     conn.execute(

@@ -389,6 +389,15 @@ def cmd_podcasts_import(a):
     print(f"From Nextcloud: {r['subs']} subscriptions, {r['removed']} unsubscribed, {r['actions']} episodes' listening.")
 
 
+def cmd_ride(a):
+    from datetime import date
+    from . import ride
+    m = ride.make(date.fromisoformat(a.date) if a.date else None, use_ai=not a.no_ai)
+    print(f"{m['key']}.mp3: {m['seconds'] / 60:.1f} min, lines by {m['how']}, made in {m['took']} s")
+    for c in m["chapters"]:
+        print(f"  {int(c['start']) // 60:>2}:{int(c['start']) % 60:02d}  {c['title']}")
+
+
 def cmd_listen_feed(a):
     from . import edition_audio
     with db.session() as conn:
@@ -533,6 +542,8 @@ def main(argv=None):
     x.add_argument("--no-ai", action="store_true", help="the rules alone, no model"); x.add_argument("--kindle", action="store_true", help="send it to the Kindle")
     x.add_argument("--audio", action="store_true", help="read it aloud now, for the podcast feed"); x.add_argument("--minutes", type=int, help="with --audio: about how long")
     x.add_argument("--taste", action="store_true", help="what Daf thinks you like"); x.add_argument("--topics", action="store_true", help="have the model name your topics (again)"); x.add_argument("--json", action="store_true"); x.set_defaults(f=cmd_edition)
+    x = sub.add_parser("ride", help="make the day's morning ride now (bulletins, clips, songs, the host's lines)"); x.add_argument("--date")
+    x.add_argument("--no-ai", action="store_true", help="no model: the host's lines from the facts, and no clips"); x.set_defaults(f=cmd_ride)
     x = sub.add_parser("listen-feed", help="a new address for the Edition's podcast feed (the old one stops working)"); x.set_defaults(f=cmd_listen_feed)
     x = sub.add_parser("feeds-list", help="the feeds the Feed follows"); x.add_argument("--json", action="store_true"); x.set_defaults(f=cmd_feeds_list)
     x = sub.add_parser("feeds-add", help="follow a feed, or move one to a folder"); x.add_argument("url"); x.add_argument("--folder", default=""); x.add_argument("--title")
