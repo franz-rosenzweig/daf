@@ -519,9 +519,18 @@ def cmd_vault_backfill(a):
     return 0
 
 
+def cmd_lectures_scan(a):
+    """A course's folder (under DAF_LECTURES) into the Library: each video a video doc with its transcript."""
+    from . import lectures
+    with db.session() as conn:
+        r = lectures.scan(conn, a.folder)
+    print(f"{r['course']}: {len(r['lectures'])} lectures ({r['added']} new, {r['updated']} read again)")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="daf", description="Daf: reading time, highlights and review.")
     sub = p.add_subparsers(dest="cmd", required=True)
+    x = sub.add_parser("lectures-scan", help="a course's folder of lectures (under DAF_LECTURES) into the Library"); x.add_argument("folder"); x.set_defaults(f=cmd_lectures_scan)
     x = sub.add_parser("doctor", help="check every source"); x.add_argument("--json", action="store_true"); x.set_defaults(f=cmd_doctor)
     x = sub.add_parser("backup", help="a consistent copy of daf.db into STATE/backups (cron, 03:00)"); x.set_defaults(f=cmd_backup)
     x = sub.add_parser("karakeep-import", help="Daf takes the Library over from Karakeep, once"); x.add_argument("--again", action="store_true"); x.set_defaults(f=cmd_karakeep_import)
