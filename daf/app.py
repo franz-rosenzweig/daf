@@ -280,6 +280,37 @@ def get_media(doc_id: str):
     return FileResponse(p, media_type="video/mp4", headers={"Cache-Control": "private, max-age=604800"})
 
 
+# ---- lectures: a course's videos from a folder on this server (lectures.py) ----
+
+@app.get("/api/lectures/{doc_id}/video")
+def get_lecture_video(doc_id: str, request: Request, k: str = "", c=Depends(conn)):
+    """A lecture's video, from its folder (only files under DAF_LECTURES). Signed in, or on the signed
+    link the reader streams over the tailnet with (lectures.player). FileResponse answers Range, so it
+    seeks. With DAF_MEDIA_BASE set, never through the public proxy: the reader streams from there."""
+    from . import lectures
+    h = request.headers.get("authorization", "")
+    if not (auth.check_cookie(request.cookies.get(auth.COOKIE)) or lectures.signed(doc_id, k)
+            or (h.lower().startswith("bearer ") and auth.check_device(c, h[7:].strip()))):      # (an app's own token too)
+        raise HTTPException(401, "Sign in first")
+    if config.MEDIA_BASE and lectures.proxied(request):
+        raise HTTPException(403, "Lectures play over the tailnet")
+    p = lectures.path_of(c, doc_id)
+    if not p:
+        raise HTTPException(404, "No such lecture")
+    kind = {".webm": "video/webm", ".mov": "video/quicktime"}.get(p.suffix.lower(), "video/mp4")
+    return FileResponse(p, media_type=kind, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/lectures/{doc_id}/poster", dependencies=[Depends(user)])
+def get_lecture_poster(doc_id: str, c=Depends(conn)):
+    """The course's picture (folder.jpg beside the lecture), for the Library's rows."""
+    from . import lectures
+    p = lectures.poster_of(c, doc_id)
+    if not p:
+        raise HTTPException(404, "No picture")
+    return FileResponse(p, headers={"Cache-Control": "private, max-age=86400"})
+
+
 @app.get("/api/instagram", dependencies=[Depends(user)])
 def get_instagram(c=Depends(conn)):
     from . import social

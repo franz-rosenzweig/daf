@@ -22,6 +22,12 @@ Video time doesn't count toward the hour unless you switch on **Videos** in **Pr
 
 A reel I share to Daf (**Share → Daf** in the Instagram app, the browser's toolbar button, or its link pasted in) is kept as its link, under **Videos**, and opens on Instagram. Daf doesn't fetch anything from Instagram itself: Instagram takes a sign-in used from a server for a stolen one and locks the account, so Daf keeps no Instagram sign-in at all. A reel Daf kept whole before that still plays in Daf, with its transcript.
 
+## Lectures from the server
+
+A course I keep on the server, a folder of lecture videos with their subtitles (the way my Lectures library in Jellyfin keeps them), can come into Daf too. Each lecture is a video in the Library, under **Later** and **Videos**, with the course's picture, the lecturer, the date it was given and its summary, and its whole transcript underneath, made from the subtitles. The course's chapters are headings in the transcript, the paragraph being said lights up as it plays, and a tap on a paragraph goes there. Highlights, Clip 30s, the Notebook with its time stamps and search all work the same as for any video.
+
+It plays from Daf's own copy, not from YouTube, and Daf only plays files from the lectures folder. When I'm away from home it streams over Tailscale rather than through the public address, once Daf has its Tailscale address set (`DAF_MEDIA_BASE`). Daf never writes anything into the course's folder. A course comes in with `daf lectures-scan <its folder>`. Scanning it again reads its details and transcripts again and leaves where each lecture is (Later, Archive) and how far I got.
+
 ## Podcasts
 
 Daf speaks the small part of the gpodder.net sync API that AntennaPod uses, so AntennaPod can sync to Daf as if Daf were gpodder.net, and nothing about how you listen changes.

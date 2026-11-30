@@ -1113,7 +1113,7 @@ async function readView(id){
   if (d.episode) h += podHead(d);
   if (tweetParts(d).lead) h += '<p class="tweetlead">' + esc(tweetParts(d).lead) + '</p>';
   if (d.kind === 'tweet') { const seen = {}; d.blocks.forEach(b => { if (b.t === 'img') seen[b.src] = (seen[b.src] || 0) + 1; }); R.avatars = new Set(Object.keys(seen).filter(k => seen[k] > 1)); } else R.avatars = null;
-  if (!d.blocks.length && d.reel) { /* reelHead says where it is */ }
+  if (!d.blocks.length && (d.reel || d.lecture)) { /* reelHead says where it is; a lecture with no subtitles just plays */ }
   else if (!d.blocks.length && d.episode) { /* podHead says where its transcript is */ }
   else if (!d.blocks.length && d.kind === 'video') h += '<div class="placeholder" id="trstatus">No transcript yet <button class="btn sm" data-tr="captions">Get captions</button> <button class="btn sm" data-tr="whisper">Transcribe</button></div>';
   else if (!d.blocks.length && d.kind === 'pdf') h += '<div class="placeholder">' + (d.preparing ? '<span id="trstatus">Reading the PDF…</span>' : 'Couldn’t read this PDF: ' + esc(d.content_error || '') + '.') + ' <a href="/api/docs/' + encodeURIComponent(d.id) + '/pdf" target="_blank" rel="noopener">Open the original</a></div>';
@@ -1269,12 +1269,25 @@ function reelHead(d){
       '<label class="tiny mute" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vfollow" checked> Follow along</label>' +
     '<span class="spacer"></span><a class="tiny" href="' + esc(d.url) + '" target="_blank" rel="noopener">Open on Instagram</a></div></div>';
 }
+// A lecture (lectures.py): the server's own file of it, wide, in the same <video>. Off the tailnet's own
+// address it streams from there (media_tail, signed), never through the public proxy.
+function lectureSrc(d){ return d.media_tail && location.protocol === 'https:' && !d.media_tail.startsWith(location.origin + '/') ? d.media_tail : d.media; }
+function lectureHead(d){
+  return '<div class="vhead"><div class="vframe">' +
+      '<video id="lvp" controls playsinline preload="metadata"' + (d.thumb ? ' poster="' + esc(d.thumb) + '"' : '') + ' src="' + esc(lectureSrc(d)) + '"></video></div><div class="vctl">' +
+    '<button class="btn sm" data-vclip="30" title="Highlight the last 30 seconds (c)">Clip 30s</button>' +
+      '<label class="tiny mute" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vfollow" checked> Follow along</label>' +
+    '<span class="spacer"></span>' + (d.url ? '<a class="tiny" href="' + esc(d.url) + '" target="_blank" rel="noopener">Course page</a>' : '') + '</div></div>';
+}
 function startReel(){
   const el = $('#lvp'); if (!el) return;
   V.player = { getCurrentTime: () => el.currentTime || 0, getDuration: () => el.duration || 0, seekTo: t => { el.currentTime = t; },
                playVideo: () => { const p = el.play(); if (p && p.catch) p.catch(() => {}); }, pauseVideo: () => el.pause() };
   const on = e => { V.playing = !el.paused && !el.ended; R.lastActive = Date.now(); if (e && e.type === 'pause') keepAt(); };
-  const was = V.doc && V.doc.video_at > 5 ? V.doc.video_at : 0;
+  // opened at a moment (#read/<id>/t:<seconds>, from Learn's Ask), else where it was left
+  const asked = R.podAt != null && V.doc && !V.doc.episode ? Math.floor(R.podAt) : null;
+  if (asked != null) { R.podAt = null; R.podPlay = false; setTimeout(() => { const i = cueAt(asked); if (i >= 0) setFocus(i, true); }, 300); }
+  const was = asked != null ? asked : V.doc && V.doc.video_at > 5 ? V.doc.video_at : 0;
   if (was) el.addEventListener('loadedmetadata', () => { if (!el.currentTime) el.currentTime = was; }, { once: true });
   ['play', 'playing', 'pause', 'ended'].forEach(ev => el.addEventListener(ev, on));
   // a post that's square or wide (Instagram's feed has both) gets a frame its own shape
@@ -1285,6 +1298,7 @@ function startReel(){
   V.timer = setInterval(syncCue, 500);
 }
 function videoHead(d){
+  if (d.lecture) return lectureHead(d);
   if (d.reel) return reelHead(d);
   const id = ytId(d.url);
   return '<div class="vhead"><div class="vframe"><div id="ytp"></div></div><div class="vctl">' +
@@ -1295,7 +1309,7 @@ function videoHead(d){
 function startPlayer(d){
   if (V.doc && V.doc !== d) keepAt();
   clearInterval(V.timer); V.player = null; V.cur = -1; V.playing = false; V.doc = d; V.kept = d.video_at || 0;
-  if (d.reel) { startReel(); return; }
+  if (d.reel || d.lecture) { startReel(); return; }
   const id = ytId(d.url); if (!id) return;
   // opened at a moment (#read/<id>/t:<seconds>, from Learn's Ask): it starts there, its line in view
   const at = !d.episode && R.podAt != null ? Math.floor(R.podAt) : !d.episode && d.video_at > 5 ? Math.floor(d.video_at) : 0;
