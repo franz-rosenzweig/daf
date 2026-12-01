@@ -1,15 +1,18 @@
 """A course in Learn (daf/courses.py): a folder of lectures becomes an area with its lectures in
 order and the books of its reading list; its page says how far along it is and what's next."""
+import asyncio
 import os
 import tempfile
+import time
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
 HERE = Path(__file__).parent
 os.environ.setdefault("DAF_STATE", str(HERE / "state-unused"))   # importing daf never touches the real state
 
-from daf import areaagent, areas, config, courses, db, home, lectures  # noqa: E402
+from daf import app, areaagent, areas, config, courses, db, home, lectures  # noqa: E402
 
 READING = """Shelly Kagan, Death (Yale University Press, 2012) - the book of this course
 Plato, Phaedo
@@ -134,6 +137,82 @@ class Courses(unittest.TestCase):
         got = areaagent.clean_sections(self.c, other, [{"kind": "lectures"}, {"kind": "readings"}, {"kind": "next"}])
         self.assertEqual([s["kind"] for s in got], ["next"])
         self.assertEqual([s["kind"] for s in areaagent.clean_sections(self.c, aid, [{"kind": "lectures"}, {"kind": "readings"}])], ["lectures", "readings"])
+
+    # ---- its pace ----------------------------------------------------------------------------------
+
+    MON = date(2026, 11, 30)
+
+    def paced(self, aid, today):
+        a = self.c.execute("SELECT * FROM areas WHERE id = ?", (aid,)).fetchone()
+        return courses.view(self.c, a, areas._items(self.c, aid), today=today)
+
+    def test_a_pace_gives_each_lecture_its_day(self):
+        aid = self.add()["area"]
+        self.assertIsNone(self.paced(aid, self.MON)["pace"])
+        courses.set_pace(self.c, aid, {"days": [1, 3], "per": 1}, today=self.MON)          # Mondays and Wednesdays, one a day
+        k = self.paced(aid, self.MON)
+        self.assertEqual([(l["due"], l["when"]) for l in k["lectures"]], [("2026-11-30", "Today"), ("2026-12-02", "Wed"), ("2026-12-07", "Dec 7")])
+        self.assertEqual((k["pace"]["ends"], k["pace"]["today"], k["pace"]["status"], k["next"]["when"]), ("Dec 7", 1, "on", "Today"))
+        # today's watched: the next one is Wednesday's, and it still ends the same day
+        first = k["lectures"][0]["id"]
+        self.c.execute("UPDATE docs SET progress = 100 WHERE id = ?", (first,))
+        self.c.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (courses.DONE + first, str(int(time.mktime(self.MON.timetuple())) + 3600)))
+        k = self.paced(aid, self.MON)
+        self.assertEqual((k["next"]["when"], k["pace"]["today"], k["pace"]["ends"], k["pace"]["status"]), ("Wed", 0, "Dec 7", "on"))
+        # one more the same day: ahead of it
+        self.c.execute("UPDATE docs SET progress = 100 WHERE id = ?", (k["lectures"][1]["id"],))
+        self.c.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (courses.DONE + k["lectures"][1]["id"], str(int(time.mktime(self.MON.timetuple())) + 7200)))
+        k = self.paced(aid, self.MON)
+        self.assertEqual((k["pace"]["status"], k["pace"]["off"], k["next"]["when"]), ("ahead", 1, "Wed"))
+
+    def test_behind_the_pace(self):
+        aid = self.add()["area"]
+        courses.set_pace(self.c, aid, {"days": [1, 3], "per": 1}, today=self.MON)
+        k = self.paced(aid, date(2026, 12, 3))                                           # Thursday, nothing watched: Monday's and Wednesday's are owed
+        self.assertEqual((k["pace"]["status"], k["pace"]["off"], k["next"]["when"]), ("behind", 2, "Mon"))
+        self.assertEqual(k["pace"]["ends"], "Dec 14")
+
+    def test_a_day_to_finish_by(self):
+        aid = self.add()["area"]
+        courses.set_pace(self.c, aid, {"days": [0, 1, 2, 3, 4, 5, 6], "finish": "2026-12-04"}, today=self.MON)
+        k = self.paced(aid, self.MON)
+        self.assertEqual((k["pace"]["per"], k["pace"]["ends_iso"], k["pace"]["status"]), (1, "2026-12-02", ""))
+        courses.set_pace(self.c, aid, {"days": [1], "finish": "2026-12-01"}, today=self.MON)   # one study day left: all three on it
+        k = self.paced(aid, self.MON)
+        self.assertEqual((k["pace"]["per"], k["pace"]["today"], k["pace"]["ends"]), (3, 3, "Today"))
+        k = self.paced(aid, date(2026, 12, 5))                                          # past the day, still not done
+        self.assertEqual(k["pace"]["status"], "late")
+
+    def test_setting_and_clearing_a_pace(self):
+        aid = self.add()["area"]
+        for bad in ({"days": []}, {"days": [9]}, {"days": [1], "finish": "2026-11-30"}, {"days": [1], "finish": "soon"}):
+            with self.assertRaises(ValueError):
+                courses.set_pace(self.c, aid, bad, today=self.MON)
+        other = areas.create(self.c, "Birds", suggest=False)
+        with self.assertRaises(KeyError):
+            courses.set_pace(self.c, other, {"days": [1]}, today=self.MON)               # not a course
+        courses.set_pace(self.c, aid, {"days": [1, "3", 3], "per": 99}, today=self.MON)
+        self.assertEqual((self.paced(aid, self.MON)["pace"]["days"], self.paced(aid, self.MON)["pace"]["per"]), ([1, 3], 6))
+        courses.set_pace(self.c, aid, {"clear": True})
+        self.assertIsNone(self.paced(aid, self.MON)["pace"])
+        app.put_course_pace(aid, {"days": [2], "per": 2}, self.c)
+        self.assertEqual(areas.page(self.c, aid)["course"]["pace"]["per"], 2)
+
+    def test_when_a_lecture_was_watched_is_kept(self):
+        aid = self.add()["area"]
+        lid = areas.page(self.c, aid)["course"]["lectures"][0]["id"]
+
+        class Asked:
+            def __init__(self, pct):
+                self.pct = pct
+
+            async def json(self):
+                return {"pct": self.pct}
+        asyncio.run(app.put_doc_progress(lid, Asked(40), self.c))
+        self.assertIsNone(self.c.execute("SELECT v FROM kv WHERE k = ?", (courses.DONE + lid,)).fetchone())
+        asyncio.run(app.put_doc_progress(lid, Asked(100), self.c))
+        when = float(self.c.execute("SELECT v FROM kv WHERE k = ?", (courses.DONE + lid,)).fetchone()[0])
+        self.assertLess(abs(when - time.time()), 5)
 
     def test_not_a_course_folder(self):
         with self.assertRaises(ValueError):

@@ -248,6 +248,13 @@ body.lndragging,body.lndragging *{user-select:none;-webkit-user-select:none;curs
 .lnlec.done .lnrt b{color:var(--fg-2);font-weight:500}
 .lnlec .lnbar{margin:4px 0 0;max-width:220px}
 .lnlen{flex:none;font-size:12.5px;color:var(--fg-2)}
+.lnlen.today{color:var(--accent);font-weight:700}
+.lnbpace{align-self:flex-end;margin-top:6px;min-height:30px;padding:0 12px;border:0;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-size:12.5px;font-weight:600}
+.lnpdays{flex-wrap:nowrap}
+.lnpdays .lnchip{flex:1;min-width:0;padding:0 2px}
+.lnpfin{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+.lnpfin .field{width:auto;flex:none}
+.lnpends{margin:4px 0 10px;font-size:14px;font-weight:600;min-height:20px}
 .lnread .lnrt b{white-space:normal}
 .lnread .lnrt i{display:block;white-space:normal}
 .lncourses{max-height:min(62vh,600px);overflow:auto}
