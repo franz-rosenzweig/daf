@@ -53,6 +53,9 @@ KARAKEEP_DB = Path("/srv/docker/karakeep-app/db.db")
 # Calibre-Web-Automated imports whatever lands here into the Calibre library (then Daf's Books).
 CWA_INGEST = Path(os.environ.get("DAF_CWA_INGEST", "/srv/docker/cwa-ingest"))
 LECTURES = os.environ.get("DAF_LECTURES", "")   # a folder of lecture courses on this server (lectures.py); unset = none
+# Daf's own Calibre container (tools/calibre/Dockerfile): this folder of the host is its /config, with
+# Daf's Calibre settings (.daf-calibre) and Edit book's working copies (.daf-edit) in it.
+CALIBRE_HOME = Path(setting("DAF_CALIBRE_HOME", "/srv/docker/daf-calibre"))
 JELLYFIN = setting("DAF_JELLYFIN_URL")                 # Jellyfin from this server, e.g. http://127.0.0.1:8096 (lectures.py); unset = none
 JELLYFIN_PUBLIC = setting("DAF_JELLYFIN_PUBLIC")       # Jellyfin's address for the browser, when it isn't the one above
 HWR_MODEL = os.environ.get("DAF_HWR_MODEL", "")   # a handwriting model learned from your own writing (hwrmodel.py); unset = Grape as shipped

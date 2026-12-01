@@ -2,8 +2,8 @@
 Calibre's own Edit book does it, from Daf.
 
 Everything happens on a working copy, and Calibre's book changes only on Save. The copy lives in
-EDIT_DIR/<calibre id>/ (default /srv/docker/cwa/.daf-edit, which is /config/.daf-edit inside
-Calibre-Web Automated's container), so Daf on the host and calibre-debug in the container (user
+EDIT_DIR/<calibre id>/ (default DAF_CALIBRE_HOME/.daf-edit, which is /config/.daf-edit inside
+Daf's Calibre container), so Daf on the host and calibre-debug in the container (user
 abc, uid 1000 like the host's) both read and write it:
 
     meta.json            the book, its format, when it was opened, whether it has changes Calibre doesn't have yet
@@ -17,7 +17,7 @@ opens the book into the folder, runs its checker, reads and writes the Table of 
 Polish's tools, adds, renames and removes files, and builds the book again for Save, which goes
 into Calibre with calibrewrite's add_format op, so Calibre records it and Daf's rows follow.
 
-    DAF_EDIT_DIR       the working copies on the host (default /srv/docker/cwa/.daf-edit)
+    DAF_EDIT_DIR       the working copies on the host (default DAF_CALIBRE_HOME/.daf-edit)
     DAF_EDIT_DIR_IN    the same folder as calibre-debug sees it (default /config/.daf-edit)
 """
 import html
@@ -37,7 +37,7 @@ from urllib.parse import unquote
 from . import config
 
 log = logging.getLogger("daf.ebookedit")
-EDIT_DIR = Path(config.setting("DAF_EDIT_DIR", "/srv/docker/cwa/.daf-edit"))
+EDIT_DIR = Path(config.setting("DAF_EDIT_DIR", str(config.CALIBRE_HOME / ".daf-edit")))
 EDIT_DIR_IN = config.setting("DAF_EDIT_DIR_IN", "/config/.daf-edit")
 FORMATS = ("EPUB", "AZW3", "KEPUB")        # what Edit book opens, in the order it prefers them
 KEEP_CHECKPOINTS = 10

@@ -1,6 +1,6 @@
 """Find details: a Calibre book's details and covers as others have them, for the Edit sheet to
 compare and take from. As much as possible it is Calibre's own Download metadata, run by Calibre in
-Calibre-Web Automated's container (Daf's own Calibre settings, /config/.daf-calibre), only reading:
+Daf's own Calibre container (Daf's Calibre settings, /config/.daf-calibre), only reading:
 
 - Calibre's search over every metadata source it has on (Google, Amazon.com, and the plugins in Daf's
   Calibre settings: Goodreads, Goodreads More Tags), its answers merged and in Calibre's order, with
@@ -24,6 +24,7 @@ import uuid
 from pathlib import Path
 
 from . import calibrewrite as W
+from . import config
 
 log = logging.getLogger("daf.calibrefind")
 RUN = W.RUN             # Calibre's runtime, for identify(): it reads the web, never the library
@@ -175,7 +176,7 @@ def calibre_sources(title, authors, identifiers, timeout=30, plugins=None, info=
 
 # Where Calibre leaves the covers it found: the same folder seen from the container and from here.
 FOUND_IN = os.environ.get("DAF_CALIBRE_FOUND_IN", "/config/.daf-calibre/found")
-FOUND = Path(os.environ.get("DAF_CALIBRE_FOUND", "/srv/docker/cwa/.daf-calibre/found"))
+FOUND = Path(os.environ.get("DAF_CALIBRE_FOUND", str(config.CALIBRE_HOME / ".daf-calibre" / "found")))
 
 
 def _run(script, job, timeout):

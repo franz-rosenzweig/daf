@@ -1,7 +1,7 @@
 """Edit book's Check spelling and Reports, with Calibre's own code (its Tools menu in Edit book).
 
 Both read the working copy that ebookedit.py keeps (EDIT_DIR/<calibre id>/book) with calibre-debug in
-Calibre-Web Automated's container, the way ebookedit's own tools do, and change nothing, except:
+Daf's Calibre container, the way ebookedit's own tools do, and change nothing, except:
 
     Change all        a word replaced everywhere it's used (calibre.ebooks.oeb.polish.spell.replace_word),
                       with a checkpoint first, like the other tools

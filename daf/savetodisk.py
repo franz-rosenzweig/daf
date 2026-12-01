@@ -3,8 +3,8 @@ Library → Save to disk…): the chosen books in folders named by Calibre's sav
 is {author_sort}/{title}/{title} - {authors}), each with the formats asked for, its cover beside them
 as <name>.jpg and its details as <name>.opf, all in one zip.
 
-The names are Calibre's own. A short script runs Calibre's save_to_disk code inside Calibre-Web
-Automated's container (get_path_components: its template language, its file-name rules, ASCII, the
+The names are Calibre's own. A short script runs Calibre's save_to_disk code inside Daf's
+Calibre container (get_path_components: its template language, its file-name rules, ASCII, the
 underscores, lower case, a single folder, and its title-sort tweak, so "The X" is filed as "X, The")
 and metadata_to_opf for the OPF. It works on a copy of metadata.db made with SQLite's backup from a
 read-only connection, opened as a library of its own in a temporary folder, so Calibre's library is
