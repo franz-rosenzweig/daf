@@ -3953,15 +3953,15 @@ def post_shelfmark_download(b=Depends(json_body)):
         raise HTTPException(502, str(e))
 
 
-@app.get("/api/imports", dependencies=[Depends(user)])
-def get_imports(c=Depends(conn)):
+@app.get("/api/catalog/imports", dependencies=[Depends(user)])
+def get_book_imports(c=Depends(conn)):
     """Daf's import folder (importer.py): {need: held and failed files, waiting, done: the last added}."""
     from . import importer
     return importer.listing(c)
 
 
-@app.post("/api/imports/{iid}", dependencies=[Depends(user)])
-def post_import(iid: int, b=Depends(json_body), c=Depends(conn)):
+@app.post("/api/catalog/imports/{iid}", dependencies=[Depends(user)])
+def post_book_import(iid: int, b=Depends(json_body), c=Depends(conn)):
     """A held or failed file: {do: add | format | retry | drop}. add, format and retry run in the background."""
     from . import importer
     try:
