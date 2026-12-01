@@ -84,6 +84,7 @@ class Courses(unittest.TestCase):
         self.assertEqual((r["added"], r["lectures"]), (3, 3))
         p = areas.page(self.c, r["area"])
         self.assertTrue(p["area"]["course"])
+        self.assertEqual([x.split("/")[2] for x in p["area"]["pics"]], ["lectures", "cover", "cover"])     # the course's picture once, then its books
         self.assertFalse(p["area"]["suggest"])
         k = p["course"]
         self.assertEqual([l["title"] for l in k["lectures"]], ["1. Course Introduction", "2. The Nature of Persons", "10. Personal Identity"])   # 2 before 10
