@@ -228,6 +228,38 @@ class Courses(unittest.TestCase):
         self.assertEqual([c["id"] for c in h["long"]], ["kk:9"])
         self.assertEqual([c["id"] for c in h["recent"]], ["kk:9"])
 
+    def test_learns_buttons_each_have_one_job(self):
+        """learn.js's clicks are one chain of `else if (d.ln === …)`: a name that's in two of its branches
+        only ever reaches the first (the Plan's Remove once cleared the pace instead)."""
+        import re
+        js = (HERE.parent / "web" / "learn.js").read_text()
+        seen = {}
+        for n, line in enumerate(js.splitlines(), 1):
+            m = re.match(r"    (?:else )?if \(", line)                  # (a branch of the chain, by its indent)
+            if not m:
+                continue
+            depth, end = 1, m.end()
+            while depth and end < len(line):
+                depth += {"(": 1, ")": -1}.get(line[end], 0)
+                end += 1
+            for name in re.findall(r"d\.ln === '(\w+)'", line[m.end():end]):
+                seen.setdefault(name, []).append(n)
+        self.assertGreater(len(seen), 20)
+        self.assertEqual({k: v for k, v in seen.items() if len(v) > 1}, {})
+        self.assertIn('data-ln="pnone"', js)                             # the pace sheet's No pace
+        # Courses has a page of its own, and a card's move sends the whole order
+        self.assertIn("id && id !== 'courses' ? area(", js)
+        self.assertEqual(js.count("ids: orderWith("), 2)
+
+    def test_moving_one_pages_cards_keeps_the_others(self):
+        a = areas.create(self.c, "DnD")
+        k = self.add()["area"]
+        b = areas.create(self.c, "Hebrew")
+        self.assertEqual([x["id"] for x in areas.list_areas(self.c)], [a, k, b])
+        self.assertEqual([x["course"] for x in areas.list_areas(self.c)], [False, True, False])
+        areas.reorder(self.c, [b, k, a])                                 # Areas' two cards changed places; the course is where it was
+        self.assertEqual([x["id"] for x in areas.list_areas(self.c)], [b, k, a])
+
 
 if __name__ == "__main__":
     unittest.main()

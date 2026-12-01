@@ -45,6 +45,7 @@ const isOn = key => {
     return key === (cat ? 'podcasts/' + cat : 'podcasts');
   }
   if (r.join('/') === 'library/starred') return key === 'library/starred';
+  if (key.startsWith('learn')) return r[0] === 'learn' && key === (C.Learn && C.Learn.onCourses(r) ? 'learn/courses' : 'learn');      // (a course's own page is under Courses)
   return (OWNS[key] || []).includes(r[0]);
 };
 function tabs(){
@@ -55,7 +56,7 @@ function tabs(){
     ['Books', [['books', 'Books'], ['catalog', 'All Books'], pin('manga') && ['manga', 'Manga'], pin('torah') && ['torah', 'Torah']]],
     ['Library', [['library', 'Library'], pin('shortlist') && ['library/starred', 'Shortlist']]],
     ['Feed', [['feed', 'Feed']]],
-    ['Learn', [['learn', 'Areas'], ['highlights', 'Highlights'], ['review', 'Review'], pin('paper') && ['paper', 'Paper pages']]],
+    ['Learn', [['learn', 'Areas'], C.Learn && C.Learn.courses && ['learn/courses', 'Courses'], ['highlights', 'Highlights'], ['review', 'Review'], pin('paper') && ['paper', 'Paper pages']]],
     ['Listen', pin('podcasts') ? LISTEN : []],
   ].map(([label, pages]) => [label, pages.filter(Boolean)]).filter(t => t[1].length);
 }
@@ -66,11 +67,8 @@ function feedFolders(){
   return [...box.querySelectorAll('.nv.sub')].map(b => ({ go: b.dataset.go, name: (b.querySelector('span:not(.ct)') || b).textContent.trim(), on: b.classList.contains('on') }));
 }
 
-// Learn's areas (learn.js keeps them), under Areas.
-function learnAreas(){
-  const r = S.route || [], list = (C.Learn && C.Learn.areas) || [];
-  return list.map(a => ({ go: 'learn/' + encodeURIComponent(a.id), name: a.name, on: r[0] === 'learn' && decodeURIComponent(r[1] || '') === a.id }));
-}
+// (Learn's areas and courses aren't rows here: each is inside its own page, Areas or Courses, so the
+// list of pages stays four however many there are.)
 // Library's kinds (Articles, Videos, …) and saved views, from the old sidebar's own rows (reader.js
 // navLibrary, which only lists them while its arrow is open: so it's opened for the asking, then put back).
 function libraryKinds(){
@@ -117,12 +115,12 @@ L.side = () => {
   const day = d && d.main && !(d.main.kind === 'minutes' && d.main.period === 'day');
   const done = d ? (day ? d.main.done : Math.floor(d.counted)) : 0, goal = d ? (day ? d.main.target : Math.round(d.goal || 60)) : 0;
   const sub = (p, cls) => '<button class="l2sub' + (cls || '') + (isOn(p[0]) ? ' on' : '') + '" data-go="' + p[0] + '">' + p[1] + '</button>';
-  const folders = cur && cur[0] === 'Feed' ? feedFolders() : cur && cur[0] === 'Library' ? libraryKinds() : cur && cur[0] === 'Learn' ? learnAreas() : [];
+  const folders = cur && cur[0] === 'Feed' ? feedFolders() : cur && cur[0] === 'Library' ? libraryKinds() : [];
   const fsub = f => '<button class="l2sub folder' + (f.on ? ' on' : '') + '" data-go="' + esc(f.go) + '">' + esc(f.name) + '</button>';
   const pages = cur && (cur[1].length > 1 || folders.length) ? cur[1] : [];
   const onFolder = folders.some(f => f.on);
-  // (Library's kinds and Learn's areas come right under its first page; Feed's folders after its pages)
-  const firstThen = cur && (cur[0] === 'Library' || cur[0] === 'Learn');
+  // (Library's kinds come right under its first page; Feed's folders after its pages)
+  const firstThen = cur && cur[0] === 'Library';
   const nest = f => fsub(f).replace('l2sub folder', 'l2sub folder nested');
   const tabRow = all.map(t => '<button class="l2tab' + (t === cur ? ' on' : '') + '" data-go="' + t[1][0][0] + '" title="' + t[0] + '">' + tIcon(t[0]) + '<span class="l2tl">' + t[0] + '</span></button>' +
     (t !== cur ? '' : firstThen ? (pages[0] ? sub(pages[0], ' nested' + (onFolder ? ' off' : '')) : '') + folders.map(nest).join('') + pages.slice(1).map(p => sub(p, ' nested')).join('')
@@ -140,7 +138,7 @@ L.side = () => {
       '<button class="l2mins" data-go="stats" aria-label="Stats">' + ringSvg(goal ? done / goal : 0) + (d ? '<span>' + done + ' of ' + goal + '</span>' : '') + '</button>' +
       '<button class="l2round" data-act="l2menu" aria-label="More">' + DOTS + '</button>' +
     '</div>' +
-    '<div class="l2subs">' + (cur && (cur[0] === 'Library' || cur[0] === 'Learn') ? sub(pages[0], onFolder ? ' off' : '') + folders.map(fsub).join('') + pages.slice(1).map(p => sub(p)).join('')
+    '<div class="l2subs">' + (firstThen ? sub(pages[0], onFolder ? ' off' : '') + folders.map(fsub).join('') + pages.slice(1).map(p => sub(p)).join('')
       : pages.map(p => sub(p, onFolder && p[0] === 'feed' ? ' off' : '')).join('') + folders.map(fsub).join('')) + '</div>' +
     '<div class="mobbar l2bar">' + phone.map(t => '<button class="mb' + (t === cur ? ' on' : '') + '" data-go="' + t[1][0][0] + '"><span>' + t[0] + '</span></button>').join('') +
       '<button class="mb l2more" data-act="l2menu" aria-label="More">' + DOTS + '</button></div>';
@@ -553,6 +551,7 @@ function screenItems(){
   else if (v === 'manga') add('AniList', 'external', { go: '#prefs/anilist' });
   else if (v === 'podcasts') add('Follow a show', 'plus', { search: true });
   else if (v === 'learn' && !r[1]) add('New area', 'plus', { press: '#main [data-ln="new"]' });
+  else if (v === 'learn' && r[1] === 'courses') add('New course', 'plus', { press: '#main [data-ln="cnew"]' });
   else if (v === 'learn' && r[1] !== 'ask') { add('Add', 'plus', { press: '#main [data-ln="add"]' }); pr('Rearrange', 'grid', '[data-ln="rearrange"]'); pr('Find more', 'refresh', '[data-ln="more"]'); }      // its search finds shows in the directory too
   return it;
 }
