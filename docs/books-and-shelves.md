@@ -24,7 +24,8 @@ Putting a fourth book on asks "Which one steps off?", which is the whole point: 
 For a new one I choose where it goes on Hardcover (**Want to read**, **Reading**, or **Not on Hardcover**), and I can give it its file right there. Then:
 
 - It's in Daf at once, with its cover, and its Hardcover status is set, privately if the title is on my private list. Its 📚 note in the vault comes from the Hardcover sync within half an hour, the same way as a book added on Hardcover itself.
-- The file goes into Calibre through Calibre-Web, which converts it to EPUB and fills in the details from Hardcover. Daf writes the book's Hardcover id and ISBN into the file first, so Calibre ends up with the right book even when it gives it a slightly different title. A few minutes later the book opens in Daf's reader.
+- The file goes into Calibre through Daf's own import (below). Daf gives Calibre the book's title, author, Hardcover id and ISBN with it, so Calibre ends up with the right book. Within a minute or so the book opens in Daf's reader.
+- Everything that brings a book in goes through that same import: a file added on a book's page, a file dropped on Daf, a free book, a Shelfmark download, or a file I put in the import folder on the server myself. Calibre adds it, an EPUB is made from anything that isn't an EPUB or a PDF (the original stays in the book too), and Find details fills in whatever is still empty, the cover included. A book Calibre already has, or a file it can't take, waits in **All books → ⋯ → Imports**, where I can add it anyway, add the file to the book it matches, try again or let it go.
 - When the file arrives, the book in Daf becomes the Calibre one and keeps everything: its shelves, its place on the nightstand, where I am in it and my notes. It's still one book, not two.
 - If Calibre already has the book, Daf says so instead of sending it a second time.
 

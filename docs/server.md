@@ -32,7 +32,10 @@ bin/daf set-password --user yourname
 | `DAF_VAULT` | the Obsidian vault Daf writes into | my vault |
 | `DAF_HOSTS`, `DAF_PORT` | the addresses and port to listen on | localhost and my tailnet address, 8440 |
 | `DAF_FRESHRSS_URL` | FreshRSS, for the Feed (until Daf reads the feeds itself: `daf feeds-import`) | `http://127.0.0.1:8080` |
-| `DAF_CWA_INGEST` | Calibre-Web-Automated's import folder, for books you add | `/srv/docker/cwa-ingest` |
+| `DAF_INBOX` | Daf's import folder: a book file that lands here goes into Calibre (Shelfmark downloads into it too) | `/srv/docker/daf-inbox` |
+| `DAF_INBOX_IN` | the same folder as Daf's Calibre container sees it | `/inbox` |
+| `DAF_CALIBRE_HOME` | the folder Daf's Calibre container has as `/config` (its settings, Edit book's copies) | `/srv/docker/daf-calibre` |
+| `DAF_IMPORT` | `0` leaves the import folder alone | on |
 | `DAF_SHELFMARK_URL` | Shelfmark, for finding and downloading books in Add a book | `http://127.0.0.1:8084` |
 | `DAF_KINDLE_DIR` | where Send to Kindle writes, synced to the Kindle | a `Daf` folder in the Kindle's books |
 | `DAF_KOMGA_CONF`, `DAF_MANGA_ROOT` | Komga's address and keys, and the manga folder | my manga setup |

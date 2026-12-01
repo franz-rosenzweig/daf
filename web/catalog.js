@@ -388,15 +388,16 @@ document.addEventListener('click', e => {
 async function moreMenu(anchor){
   const qs = new URLSearchParams({ q: P.q, sort: P.sort, desc: P.desc ? '1' : '0', cols: colsNow().map(c => c.key).join(','), then: thenParam() });
   if (P.priv) qs.set('private', '1');
-  let emb = { pending: 0 };
-  try { emb = await api('/api/catalog/embed'); } catch(e){}
+  let emb = { pending: 0 }, imp = null;
+  await Promise.all([api('/api/catalog/embed').then(r => { emb = r; }).catch(() => {}), api('/api/imports').then(r => { imp = r; }).catch(() => {})]);
+  const impN = imp ? imp.need.length : 0, impW = imp ? imp.waiting.length : 0;
   openPop(anchor, (P.sel.size ? '<button data-catm="savedisk"><i></i>Save to disk…</button><button data-catm="pages"><i></i>Count pages</button><hr>' : '') + '<button data-catm="items"><i></i>Tags, authors and series</button>' +
     (emb.pending ? '<button disabled><i></i>Writing details into files · ' + emb.pending + ' left</button>' : '<button data-catm="embedall"><i></i>Write details into every file</button>') + '<hr>' +
     '<a href="/api/catalog/export?' + qs.toString() + '" download><i></i>Export as CSV</a>' +
     '<button data-catm="priv"' + (P.priv ? ' class="on"' : '') + '><i>' + (P.priv ? '✓' : '') + '</i>Show private books</button>' +
     (P.sel.size ? '<hr><button data-catm="mark"><i></i>' + (chosenBooks().every(b => b.marked) ? 'Unmark' : 'Mark') + '</button>' : '') +
     ((P.data && P.data.marks) ? (P.sel.size ? '' : '<hr>') + '<button data-catm="marked"><i></i>Marked books · ' + P.data.marks + '</button><button data-catm="unmarkall"><i></i>Clear marks</button>' : '') +
-    '<hr><button data-catm="import"><i></i>Import list</button><button data-catm="isbn"><i></i>Add from ISBN</button><button data-catm="check"><i></i>Check library</button><button data-catm="trash"><i></i>Calibre’s trash</button>' +
+    '<hr><button data-catm="imports"><i></i>Imports' + (impN ? ' · ' + impN : impW ? ' · ' + impW + ' waiting' : '') + '</button><button data-catm="import"><i></i>Import list</button><button data-catm="isbn"><i></i>Add from ISBN</button><button data-catm="check"><i></i>Check library</button><button data-catm="trash"><i></i>Calibre’s trash</button>' +
     '<hr><button data-catm="dlprefs"><i></i>Metadata download</button>');     // dlprefs.js
 }
 // Count pages for the chosen books (calibrekeep.py), the way Calibre's Count Pages does.
@@ -431,6 +432,42 @@ async function checkLibrary(){
       : '<p>Nothing wrong</p>') +
     '<div class="catchkbtns"><button class="btn" data-ckclose>Close</button></div>';
 }
+// Imports (importer.py): what came through Daf's import folder, and what's waiting for me.
+let impTimer = 0, impWaiting = 0;
+async function importsSheet(){
+  clearTimeout(impTimer);
+  $('#scrim').hidden = false; const m = $('#modal'); m.hidden = false; m.classList.add('wide');
+  if (!m.querySelector('.catimp')) m.innerHTML = '<h2>Imports</h2><p class="mute">…</p>';
+  let r;
+  try { r = await api('/api/imports'); } catch(e){ m.innerHTML = '<h2>Imports</h2><p class="mute">' + esc(e.message) + '</p><div class="catchkbtns"><button class="btn" data-ckclose>Close</button></div>'; return; }
+  if (m.hidden) return;
+  const who = x => esc([x.title || x.name, x.author].filter(Boolean).join(' · '));
+  const need = x => '<div class="catchkrow catimprow"><span><b>' + who(x) + '</b><span class="mute tiny">' +
+      (x.status === 'held' ? 'In Calibre: ' + (x.dup ? '<a href="#book/cal:' + x.dup.id + '" data-ckclose>' + esc(x.dup.title) + '</a>' : '') : esc(x.error || '')) + '</span></span>' +
+      '<span class="catimpacts">' + (x.status === 'held'
+        ? '<button class="btn sm" data-imp="add" data-iid="' + x.id + '">Add anyway</button><button class="btn sm" data-imp="format" data-iid="' + x.id + '">Add to that book</button>'
+        : '<button class="btn sm" data-imp="retry" data-iid="' + x.id + '">Try again</button>') +
+      '<button class="btn sm" data-imp="drop" data-iid="' + x.id + '">Let it go</button></span></div>';
+  const wait = x => '<div class="catchkrow"><span>' + who(x) + '</span><span class="mute tiny">' + (x.status === 'working' ? 'Adding' : 'Waiting') + '</span></div>';
+  const done = x => '<a class="catchkrow" href="#book/cal:' + x.cal_id + '" data-ckclose><span>' + who(x) + '</span><span class="mute tiny">' +
+      esc([x.note, x.done && C.ago(x.done)].filter(Boolean).join(' · ')) + '</span></a>';
+  m.innerHTML = '<h2>Imports</h2><div class="catchk catimp">' +
+    (r.need.length ? '<h3>Needs you <span class="mute tiny">' + r.need.length + '</span></h3>' + r.need.map(need).join('') : '') +
+    (r.waiting.length ? '<h3>Waiting <span class="mute tiny">' + r.waiting.length + '</span></h3>' + r.waiting.map(wait).join('') : '') +
+    (r.done.length ? '<h3>Added</h3>' + r.done.map(done).join('') : '') +
+    (!r.need.length && !r.waiting.length && !r.done.length ? '<p class="mute">Nothing yet</p>' : '') +
+    '</div><div class="catchkbtns"><button class="btn" data-ckclose>Close</button></div>';
+  if (impWaiting && !r.waiting.length && C.S.route[0] === 'catalog') load(true);       // what was waiting is in the list now
+  impWaiting = r.waiting.length;
+  if (r.waiting.length) impTimer = setTimeout(() => { if (!$('#modal').hidden && $('#modal .catimp')) importsSheet(); }, 5000);
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-imp]'); if (!b) return;
+  b.disabled = true;
+  try { await api('/api/imports/' + b.dataset.iid, { method: 'POST', body: JSON.stringify({ do: b.dataset.imp }) }); }
+  catch(err){ toast(err.message); }
+  importsSheet();
+});
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-ckclose]')) C.closeModal ? C.closeModal() : ($('#modal').hidden = $('#scrim').hidden = true); });
 
 async function saveViews(views){
@@ -492,6 +529,7 @@ document.addEventListener('click', async e => {
     else if (k === 'dl') { $('#pop').hidden = true; download(chosenBooks()); }
     else if (k === 'savedisk') { $('#pop').hidden = true; if (C.SaveDisk) C.SaveDisk.open(chosenBooks()); }
     else if (k === 'check') { $('#pop').hidden = true; checkLibrary(); }
+    else if (k === 'imports') { $('#pop').hidden = true; importsSheet(); }
     else if (k === 'import') { $('#pop').hidden = true; if (C.ImportList) C.ImportList.open(); }
     else if (k === 'isbn') { $('#pop').hidden = true; if (C.IsbnAdd) C.IsbnAdd.open(); }
     else if (k === 'pages') { $('#pop').hidden = true; countPages([...P.sel]); }

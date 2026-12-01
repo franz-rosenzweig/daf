@@ -2,7 +2,7 @@
 
 Universal searches book metadata, then the releases for the book you pick. Direct searches releases straight
 away, so each result already has its Download button. Shelfmark stays in charge of sources and downloading
-into Calibre-Web-Automated's import folder. Source URLs stay on the server: the browser gets a short-lived
+into Daf's import folder (importer.py). Source URLs stay on the server: the browser gets a short-lived
 id, and download() sends Shelfmark the release it returned for that id.
 """
 import base64

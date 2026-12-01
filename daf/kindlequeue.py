@@ -5,7 +5,7 @@ Syncthing is off on the Kindle, so nothing reaches it by itself any more: the Da
 this list on its Wi-Fi sync (GET /api/kindle/inbox), downloads each file into its shelf in the
 Kindle's home folder (Libros/<shelf>), and says so (POST …/done). The plugin also tells Daf which
 shelves the Kindle has (POST /api/kindle/shelves), so the shelf menu in Daf is the Kindle's own.
-A book still waiting for its file (sent to Calibre-Web, not in Calibre yet) is queued by `follow_up`
+A book still waiting for its file (sent to the import folder, not in Calibre yet) is queued by `follow_up`
 once Calibre has it.
 """
 import json

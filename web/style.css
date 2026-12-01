@@ -2810,6 +2810,9 @@ a.rcrow:hover,a.rcrow:hover + .rcrow{box-shadow:none}
 a.catchkrow:hover{background:var(--hover)}
 .catchkrow .mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;overflow-wrap:anywhere}
 .catchkbtns{display:flex;justify-content:flex-end;margin-top:12px}
+.catimprow{align-items:center;flex-wrap:wrap}
+.catimprow>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 220px}
+.catimpacts{display:flex;gap:6px;flex-wrap:wrap}
 
 /* All books on a phone: a list, each book (its cover and title) over the next column (the author, as
    the columns come), with its box; the rest of the columns are for wider screens. */

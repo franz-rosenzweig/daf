@@ -4,7 +4,7 @@ that print what they were asked. Reads still go out (Komga pages, Hardcover sear
 libraries, items, audio and covers). No sync loop runs; "Sync now" still would, so leave it alone.
 
     PYTHONPATH=<checkout> DAF_STATE=<a copy of the state> DAF_VAULT=<a scratch vault> \\
-      DAF_KINDLE_DIR=<scratch> DAF_CWA_INGEST=<scratch> DAF_FRESHRSS_URL=http://127.0.0.1:9 \\
+      DAF_KINDLE_DIR=<scratch> DAF_FRESHRSS_URL=http://127.0.0.1:9 \\
       python tools/sandbox.py [host] [port]
 
 The email's HTML and a feedback issue's text land in DAF_STATE as sandbox-mail.html and
@@ -97,6 +97,8 @@ def _calibre_run(ops, timeout=120):
         f.write(json.dumps({"at": int(time.time()), "ops": kept}) + "\n")
     return {"trash": []} if any(op.get("op") == "trash" for op in ops) else {}
 
+
+config.INBOX = OUT / "inbox"                    # a dropped book waits here; the real import folder never sees it
 
 if not CALIBRE_COPY:
     calibrewrite.run = _calibre_run

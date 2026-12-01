@@ -1,12 +1,11 @@
 """A book's file, from Daf into Calibre (Books → a book → Add the file, or Add a book with its file).
 
-Calibre stays read-only to Daf: the file goes into Calibre-Web-Automated's import folder
-(config.CWA_INGEST), which adds it to the library, converts it to EPUB and fetches its metadata
-(Hardcover first). Before it goes, an EPUB gets the book's Hardcover id and ISBN written into its
-own metadata, so the import finds the right book; and book_files remembers which Daf book (and
-Hardcover book) it was for. Once Calibre has it, `settle` ties the new Calibre book to that
-Hardcover book even if Calibre-Web gave it another title, and the Daf book (hc: or vault:) becomes
-the Calibre one (library.rekey moves its shelves, place and notes).
+The file goes into Daf's import folder (importer.queue) with what Daf knows about the book: its
+title, author, ISBN and Hardcover id, which Calibre gives the new book. An EPUB also gets the ISBN
+and Hardcover id written into its own metadata. book_files remembers which Daf book (and Hardcover
+book) it was for; the import fills in the Calibre book it became (or why not), `settle` catches any it
+didn't, and the Daf book (hc: or vault:) becomes the Calibre one (library.rekey moves its shelves,
+place and notes).
 """
 import io
 import re
@@ -19,7 +18,6 @@ from .db import read_only
 
 FORMATS = {"epub", "kepub", "mobi", "azw3", "fb2", "cbz", "pdf"}
 MAX_BYTES = 200 * 1024 * 1024
-FAILED_DIR = config.STATE.parent / "cwa" / "processed_books" / "failed"
 
 
 class Exists(Exception):
@@ -82,7 +80,7 @@ def _epub_with_ids(raw, title, author, isbn, hc_id):
                 data = opf.encode("utf-8") if info.filename == opf_path else zin.read(info.filename)
                 zout.writestr(info, data, compress_type=zipfile.ZIP_STORED if info.filename == "mimetype" else zipfile.ZIP_DEFLATED)
         return out.getvalue()
-    except Exception:  # noqa: BLE001 - Calibre-Web reads it as it is
+    except Exception:  # noqa: BLE001 - Calibre reads it as it is
         return raw
 
 
@@ -91,8 +89,8 @@ def _xml(s):
 
 
 def attach(conn, book_id, filename, raw, kindle_shelf=None, force=False):
-    """Sends a book's file to Calibre-Web's import folder for the Daf book book_id. Returns the name it
-    went under. Raises Exists when Calibre has the book already (force sends it anyway)."""
+    """Sends a book's file to the import folder for the Daf book book_id. Returns the name it went
+    under. Raises Exists when Calibre has the book already (force sends it anyway)."""
     ext = (filename.rsplit(".", 1)[-1] if "." in filename else "").lower()
     if ext not in FORMATS:
         raise ValueError("Calibre takes EPUB, KEPUB, MOBI, AZW3, FB2, CBZ or PDF")
@@ -111,17 +109,15 @@ def attach(conn, book_id, filename, raw, kindle_shelf=None, force=False):
             raise Exists(f"Calibre has it already: {c['title']}", f"cal:{c['id']}")
     if ext == "epub":
         raw = _epub_with_ids(raw, b["title"], b["author"], isbn, b["hc_id"])
-    config.CWA_INGEST.mkdir(parents=True, exist_ok=True)
+    from . import importer
     stem = _safe(f"{b['title']} - {b['author']}" if b["author"] else b["title"])
     name, n = f"{stem}.{ext}", 2
-    while (config.CWA_INGEST / name).exists() or conn.execute("SELECT 1 FROM book_files WHERE name = ?", (name,)).fetchone():
+    while (config.INBOX / name).exists() or conn.execute("SELECT 1 FROM book_files WHERE name = ?", (name,)).fetchone():
         name, n = f"{stem} ({n}).{ext}", n + 1
-    part = config.CWA_INGEST / ("." + name + ".part")          # hidden until whole: the import skips it
-    part.write_bytes(raw)
-    part.replace(config.CWA_INGEST / name)
     conn.execute("INSERT INTO book_files (name, hc_id, book_id, title, author, created, kindle_shelf) VALUES (?, ?, ?, ?, ?, ?, ?)",
                  (name, b["hc_id"], book_id, b["title"], b["author"], int(time.time()), kindle_shelf))
-    return name
+    return importer.queue(conn, name, raw, "book", book_id=book_id, hc_id=b["hc_id"], title=b["title"], author=b["author"],
+                          isbn=isbn, force=force)
 
 
 def _calibre_added_since(ts):
@@ -138,8 +134,9 @@ def _calibre_added_since(ts):
 
 
 def settle(conn):
-    """Files sent to Calibre-Web: which Calibre book each became (by its Hardcover id, ISBN or
-    title among the books added since), or why not. Called before every library rebuild."""
+    """Files sent from Daf that the import didn't tie to a Calibre book itself: which one each became
+    (by its Hardcover id, ISBN or title among the books added since), or why not. Called before every
+    library rebuild."""
     from . import library
     for f in conn.execute("SELECT * FROM book_files WHERE cal_id IS NULL AND error IS NULL").fetchall():
         add = conn.execute("SELECT isbn FROM book_adds WHERE hc_id = ?", (f["hc_id"],)).fetchone() if f["hc_id"] else None
@@ -158,16 +155,13 @@ def settle(conn):
                 conn.execute("INSERT OR REPLACE INTO hc_links (book_id, hc_book_id, linked) VALUES (?, ?, ?)",
                              (f"cal:{hit['id']}", f["hc_id"], int(time.time())))
             continue
-        stem = f["name"].rsplit(".", 1)[0]
-        if FAILED_DIR.exists() and any(p.name.startswith(stem) for p in FAILED_DIR.iterdir()):
-            conn.execute("UPDATE book_files SET error = ? WHERE name = ?", ("Calibre-Web couldn't import it (it's in its failed folder)", f["name"]))
-        elif time.time() - f["created"] > 6 * 3600:
+        if time.time() - f["created"] > 6 * 3600:
             conn.execute("UPDATE book_files SET error = ? WHERE name = ?", ("Calibre hasn't got it after six hours", f["name"]))
 
 
 def overrides(conn):
     """Calibre id -> Hardcover id for files sent from Daf: the book chosen in Daf wins over the one
-    Calibre-Web's metadata fetch picked."""
+    a metadata fetch picked."""
     return {r[0]: r[1] for r in conn.execute("SELECT cal_id, hc_id FROM book_files WHERE cal_id IS NOT NULL AND hc_id IS NOT NULL")}
 
 
