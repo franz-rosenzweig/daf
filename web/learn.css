@@ -231,3 +231,33 @@ button.lntick::after{content:"";position:absolute;inset:-9px}
 .lnghost{position:fixed!important;z-index:1000;margin:0!important;pointer-events:none;box-sizing:border-box;background:var(--l2-card,var(--bg));border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.28);opacity:.96;transform:scale(1.02)}
 body.lndragging,body.lndragging *{user-select:none;-webkit-user-select:none;cursor:grabbing!important}
 .lnoutm{min-width:200px}
+
+/* a course (courses.py): its band, its lectures and its reading list */
+.lncourse{flex-wrap:wrap}
+.lnbpic{flex:none;width:112px;height:63px;object-fit:cover;border-radius:10px;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.lnbbar{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.22);margin-top:8px;overflow:hidden;max-width:420px}
+.lnbbar span{display:block;height:100%;background:#fff;border-radius:3px}
+.lnbgo{flex:none;display:flex;flex-direction:column;gap:1px;max-width:280px;padding:10px 16px;border-radius:14px;background:#fff;color:var(--a1);text-decoration:none;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.lnbgo i{font-style:normal;font-size:12px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;opacity:.75}
+.lnbgo b{font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lnlecs,.lnreads{display:flex;flex-direction:column}
+.lnlec,.lnread{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line);color:var(--fg);text-decoration:none;min-width:0;min-height:44px}
+.lnlec:last-child,.lnread:last-child{border-bottom:0}
+.lnlec .lnnum{background:var(--active);color:var(--fg)}
+.lnlec.done .lnnum{background:var(--accent);color:var(--on-accent)}
+.lnlec.done .lnrt b{color:var(--fg-2);font-weight:500}
+.lnlec .lnbar{margin:4px 0 0;max-width:220px}
+.lnlen{flex:none;font-size:12.5px;color:var(--fg-2)}
+.lnread .lnrt b{white-space:normal}
+.lnread .lnrt i{display:block;white-space:normal}
+.lncourses{max-height:min(62vh,600px);overflow:auto}
+.lncourses h3{font-size:13px;margin:16px 0 4px;color:var(--fg-2)}
+.lncrow{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line);min-height:44px}
+.lncrow:last-child{border-bottom:0}
+.lnlec .lnrt b{white-space:normal}
+@media (max-width:900px){
+  .lnbgo{max-width:none;flex:1 1 100%}
+}
+@media (max-width:700px){
+  .lnbpic{width:80px;height:45px}
+}

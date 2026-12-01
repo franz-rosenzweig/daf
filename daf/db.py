@@ -390,7 +390,8 @@ def connect():
     return conn
 
 
-MIGRATIONS = [("areas", "plan", "TEXT"), ("areas", "plan_draft", "TEXT"), ("areas", "layout", "TEXT"), ("areas", "layout_draft", "TEXT"),   # areaagent.py
+MIGRATIONS = [("areas", "course", "TEXT"),      # courses.py: what course an area is, as JSON
+              ("areas", "plan", "TEXT"), ("areas", "plan_draft", "TEXT"), ("areas", "layout", "TEXT"), ("areas", "layout_draft", "TEXT"),   # areaagent.py
               ("feeds", "show", "TEXT"), ("books", "hc_id", "INTEGER"), ("docs", "duration", "INTEGER"), ("audio_bookmarks", "transcribed", "INTEGER"), ("highlights", "color", "TEXT"), ("review_state", "tags", "TEXT"), ("review_state", "fav", "INTEGER"),
               ("docs", "tags", "TEXT"), ("docs", "ai_summary", "TEXT"),
               ("docs", "starred", "INTEGER"), ("sessions", "pages", "INTEGER"),

@@ -1209,7 +1209,7 @@ function onScroll(){
   if (!d) return;
   const max = main.scrollHeight - main.clientHeight, pct = max > 0 ? Math.round(main.scrollTop / max * 100) : 100;
   const bar = $('#rprog'); if (bar) bar.style.width = pct + '%';
-  if (pct > (d.progress || 0) && Date.now() - R.progT > 4000) { R.progT = Date.now(); d.progress = pct; api('/api/docs/' + encodeURIComponent(d.id) + '/progress', { method:'PUT', body:JSON.stringify({ pct }) }).catch(() => {}); }
+  if (!d.lecture && pct > (d.progress || 0) && Date.now() - R.progT > 4000) { R.progT = Date.now(); d.progress = pct; api('/api/docs/' + encodeURIComponent(d.id) + '/progress', { method:'PUT', body:JSON.stringify({ pct }) }).catch(() => {}); }
   chrome(main.scrollTop);
   const left = $('#rleft');
   if (left && d.mins) { const m = Math.round(d.mins * (1 - pct / 100)); left.textContent = pct >= 99 ? 'The end' : m < 1 ? 'Less than a minute left' : m + ' min left'; }
@@ -1249,6 +1249,12 @@ function keepAt(beacon){
   let t = Math.floor(curTime()), dur = 0;
   try { dur = V.player.getDuration ? V.player.getDuration() || 0 : 0; } catch(e){}
   if (!t && !beacon) return;
+  if (d.lecture && dur > 0) {          // a lecture is as far along as it has played, not as far as its transcript was scrolled
+    const pct = t > dur - 15 ? 100 : Math.floor(t / dur * 100);
+    if (pct > (d.progress || 0)) { d.progress = pct;
+      fetch('/api/docs/' + encodeURIComponent(d.id) + '/progress', { method: 'PUT', credentials: 'same-origin', keepalive: true,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pct }) }).catch(() => {}); }
+  }
   if (dur && t > dur - 15) t = 0;
   if (t === V.kept) return;
   V.kept = t; d.video_at = t;
