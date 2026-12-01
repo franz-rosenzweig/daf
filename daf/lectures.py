@@ -10,11 +10,13 @@ Daf's own file in a <video> (`player()`), through `GET /api/lectures/<id>/video`
 files under DAF_LECTURES, and the course's picture through `/poster`. Nothing is ever written into
 the folders: they belong to the media library.
 
-Off Daf's own network: with DAF_MEDIA_BASE (Daf's https address on the tailnet) the reader streams
-from there, on a link signed for that lecture, and the video isn't served through the public proxy.
+Through the public proxy (Cloudflare, which isn't for streaming video), the reader plays the same file
+from Jellyfin instead, when Daf has a Jellyfin login (DAF_JELLYFIN_URL, DAF_JELLYFIN_PUBLIC, and the
+DAF_JELLYFIN_USER / DAF_JELLYFIN_TOKEN of a user that sees only the lectures library): `jellyfin_id`
+finds the item whose path there ends in the lecture's own folders and name. Daf's own copy stays the
+fallback, and it's what plays on Daf's own network.
 """
 import hashlib
-import hmac
 import html
 import json
 import os
@@ -22,14 +24,16 @@ import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import auth, config
+from . import config
 
 VIDEO = (".mp4", ".m4v", ".mov", ".webm")
 POSTERS = ("folder.jpg", "poster.jpg", "cover.jpg", "folder.png")
-LINK_HOURS = 12
+JF_KEEP = 600            # seconds Jellyfin's list of the lectures is kept before it's asked for again
 
 
 # ---- where they are, and nowhere else ---------------------------------------------------------
@@ -240,30 +244,56 @@ def scan(conn, folder):
 
 # ---- playing it ---------------------------------------------------------------------------------
 
-def sign(did, exp=None):
-    """A link for one lecture's video, good for LINK_HOURS: "<exp>.<signature>"."""
-    exp = int(exp or time.time() + LINK_HOURS * 3600)
-    s = auth._sign(f"lecture|{did}|{exp}".encode())
-    return f"{exp}.{s}" if s else ""
+def _jf_login():
+    """(Jellyfin's address from here, its address for the browser, the user, the token), or None."""
+    url, user, tok = config.JELLYFIN.rstrip("/"), config.setting("DAF_JELLYFIN_USER"), config.setting("DAF_JELLYFIN_TOKEN")
+    if not (url and user and tok):
+        return None
+    return url, (config.JELLYFIN_PUBLIC or url).rstrip("/"), user, tok
 
 
-def signed(did, k):
+_jf = {"at": 0.0, "paths": {}}
+
+
+def _jf_paths(login, fresh=False):
+    """{path in Jellyfin: item id} for every video the user sees, kept JF_KEEP seconds."""
+    if not fresh and time.time() - _jf["at"] < JF_KEEP:
+        return _jf["paths"]
+    url, _, user, tok = login
+    q = urllib.parse.urlencode({"userId": user, "Recursive": "true", "IncludeItemTypes": "Video", "Fields": "Path", "Limit": 10000})
     try:
-        exp, sig = str(k or "").split(".", 1)
-        good = auth._sign(f"lecture|{did}|{int(exp)}".encode())
-    except ValueError:
-        return False
-    return bool(good) and hmac.compare_digest(good, sig) and int(exp) > time.time()
+        r = urllib.request.urlopen(urllib.request.Request(f"{url}/Items?{q}", headers={
+            "Authorization": f'MediaBrowser Token="{tok}"', "User-Agent": "Daf"}), timeout=5)
+        paths = {i["Path"]: i["Id"] for i in json.load(r).get("Items") or [] if i.get("Path") and i.get("Id")}
+    except (OSError, ValueError):
+        paths = _jf["paths"]
+    _jf.update(at=time.time(), paths=paths)
+    return paths
 
 
-def player(did):
-    """What the reader needs to play a lecture: Daf's own address for it, and with DAF_MEDIA_BASE the
-    tailnet's (signed), which the reader uses whenever the page isn't already on it."""
-    from urllib.parse import quote
-    path = "/api/lectures/" + quote(did, safe="") + "/video"
-    out = {"lecture": True, "media": path}
-    if config.MEDIA_BASE:
-        out["media_tail"] = config.MEDIA_BASE + path + "?k=" + sign(did)
+def jellyfin_id(rel):
+    """The Jellyfin item that is this lecture's file: its path there ends in the same folders and name."""
+    login = _jf_login()
+    if not login or not rel:
+        return None
+    tail = "/" + Path(rel).as_posix()
+    for fresh in (False, True):
+        for p, iid in _jf_paths(login, fresh).items():
+            if p.endswith(tail):
+                return iid
+        if time.time() - _jf["at"] < 60:          # just asked: it isn't there yet
+            break
+    return None
+
+
+def player(did, rel=None):
+    """What the reader needs to play a lecture: Daf's own address for it, and, when Jellyfin has the
+    same file, Jellyfin's (`media_jf`), which the page plays when it came through the public proxy."""
+    out = {"lecture": True, "media": "/api/lectures/" + urllib.parse.quote(did, safe="") + "/video"}
+    iid = jellyfin_id(rel)
+    if iid:
+        _, public, _, tok = _jf_login()
+        out["media_jf"] = f"{public}/Videos/{urllib.parse.quote(iid)}/stream?" + urllib.parse.urlencode({"static": "true", "api_key": tok})
     return out
 
 

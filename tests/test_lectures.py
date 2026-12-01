@@ -1,13 +1,11 @@
 """Lectures from a folder on the server (daf/lectures.py): a course folder into Library video docs with
-their transcripts, the reader's player details, and the video route serving only what's in the
-lectures folder (signed in, or on the signed tailnet link; never through the proxy once there's one)."""
-import hashlib
-import hmac
+their transcripts, the reader's player details (Jellyfin's copy through the public proxy, Daf's own on
+its own network), and the video route serving only what's in the lectures folder, signed in."""
+import io
 import json
 import os
 import re
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -74,10 +72,9 @@ class Lectures(unittest.TestCase):
         (self.course / "About this course.txt").write_text("About")
         (base / "secret.mp4").write_bytes(b"\x00")                      # outside the lectures folder
         state = base / "state"
-        key = b"test-key"
         self.p = [mock.patch.object(config, "STATE", state), mock.patch.object(config, "DB_PATH", state / "daf.db"),
-                  mock.patch.object(config, "LECTURES", str(self.root)), mock.patch.object(config, "MEDIA_BASE", ""),
-                  mock.patch.object(auth, "_sign", lambda payload: hmac.new(key, payload, hashlib.sha256).hexdigest()),
+                  mock.patch.object(config, "LECTURES", str(self.root)), mock.patch.object(config, "JELLYFIN", ""),
+                  mock.patch.object(config, "JELLYFIN_PUBLIC", ""), mock.patch.dict(lectures._jf, at=0.0, paths={}),
                   mock.patch.object(auth, "check_cookie", lambda v: v == "ok"),
                   mock.patch.object(lectures, "probe", lambda p: (CHAPTERS, 2763) if p.name.startswith("01") else ([], 1800))]
         for p in self.p:
@@ -181,47 +178,67 @@ class Lectures(unittest.TestCase):
 
     # ---- playing ---------------------------------------------------------------------------------
 
+    def jellyfin(self, items=None, down=False):
+        """Daf with a Jellyfin login; Jellyfin's list of the user's videos is `items` (path, id)."""
+        asked = []
+
+        def urlopen(r, timeout=None):
+            asked.append(r.full_url)
+            self.assertIn('MediaBrowser Token="tok"', r.headers["Authorization"])
+            if down:
+                raise OSError("refused")
+            return io.BytesIO(json.dumps({"Items": [{"Path": p, "Id": i} for p, i in items or []]}).encode())
+        ps = [mock.patch.object(config, "JELLYFIN", "http://jf.local:8096"), mock.patch.object(config, "JELLYFIN_PUBLIC", "https://watch.example"),
+              mock.patch.dict(os.environ, {"DAF_JELLYFIN_USER": "u1", "DAF_JELLYFIN_TOKEN": "tok"}),
+              mock.patch.object(lectures.urllib.request, "urlopen", urlopen)]
+        for p in ps:
+            p.start()
+            self.addCleanup(p.stop)
+        return asked
+
     def test_the_reader_gets_the_player(self):
         lid = self.scan()["lectures"][0]
         d = reader.get_doc(self.c, lid, prefetch=True)
         self.assertEqual((d["lecture"], d["media"]), (True, "/api/lectures/" + lid.replace(":", "%3A") + "/video"))
-        self.assertNotIn("media_tail", d)
-        with mock.patch.object(config, "MEDIA_BASE", "https://daf.example.ts.net:8442"):
-            d = reader.get_doc(self.c, lid, prefetch=True)
-        self.assertTrue(d["media_tail"].startswith("https://daf.example.ts.net:8442/api/lectures/"))
-        k = d["media_tail"].split("?k=")[1]
-        self.assertTrue(lectures.signed(lid, k))
+        self.assertNotIn("media_jf", d)                                              # no Jellyfin login: Daf's own only
 
-    def test_signed_links(self):
-        self.assertTrue(lectures.signed("lec:a", lectures.sign("lec:a")))
-        self.assertFalse(lectures.signed("lec:b", lectures.sign("lec:a")))             # another lecture's
-        self.assertFalse(lectures.signed("lec:a", lectures.sign("lec:a", exp=time.time() - 5)))   # out of date
-        for junk in ("", "x", "12.34", None, "abc.def"):
-            self.assertFalse(lectures.signed("lec:a", junk))
+    def test_jellyfins_copy_of_the_same_file(self):
+        first, second = self.scan()["lectures"]
+        asked = self.jellyfin([("/data/media/lectures/Open Yale Courses/Shelly Kagan/Death/01 Course Introduction.mp4", "abc123"),
+                               ("/data/media/lectures/Other/Death/02 The Nature of Persons.mp4", "nope")])
+        d = reader.get_doc(self.c, first, prefetch=True)
+        self.assertEqual(d["media_jf"], "https://watch.example/Videos/abc123/stream?static=true&api_key=tok")
+        self.assertTrue(d["media"].startswith("/api/lectures/"))                    # still there, the fallback
+        self.assertNotIn("media_jf", reader.get_doc(self.c, second, prefetch=True))  # same name, another course's folder
+        self.assertEqual(len(asked), 1)                                              # asked once, and kept
+        self.assertIn("userId=u1", asked[0])
+
+    def test_jellyfin_down(self):
+        lid = self.scan()["lectures"][0]
+        self.jellyfin(down=True)
+        d = reader.get_doc(self.c, lid, prefetch=True)
+        self.assertNotIn("media_jf", d)
+        self.assertTrue(d["media"])
+
+    def test_jellyfin_only_through_the_proxy(self):
+        lid = self.scan()["lectures"][0]
+        self.jellyfin([("/data/media/lectures/Open Yale Courses/Shelly Kagan/Death/01 Course Introduction.mp4", "abc123")])
+        with mock.patch.object(app.ai, "questions", lambda: []):
+            self.assertIn("media_jf", app.get_doc(lid, req(proxied=True), 0, self.c))
+            self.assertNotIn("media_jf", app.get_doc(lid, req(), 0, self.c))       # on Daf's own network: its own copy
 
     def test_the_video_route(self):
         lid = self.scan()["lectures"][0]
-        r = app.get_lecture_video(lid, req(cookie=True), "", self.c)
-        self.assertEqual(Path(r.path).name, "01 Course Introduction.mp4")
-        self.assertEqual(r.media_type, "video/mp4")
-        r = app.get_lecture_video(lid, req(), lectures.sign(lid), self.c)            # the signed link, no cookie
-        self.assertEqual(Path(r.path).name, "01 Course Introduction.mp4")
-        for bad in (dict(request=req(), k=""), dict(request=req(), k=lectures.sign("lec:other"))):
-            with self.assertRaises(HTTPException) as e:
-                app.get_lecture_video(lid, bad["request"], bad["k"], self.c)
-            self.assertEqual(e.exception.status_code, 401)
+        for r in (req(cookie=True), req(cookie=True, proxied=True)):
+            r = app.get_lecture_video(lid, r, self.c)
+            self.assertEqual(Path(r.path).name, "01 Course Introduction.mp4")
+            self.assertEqual(r.media_type, "video/mp4")
         with self.assertRaises(HTTPException) as e:
-            app.get_lecture_video("lec:nothing", req(cookie=True), "", self.c)
+            app.get_lecture_video(lid, req(), self.c)
+        self.assertEqual(e.exception.status_code, 401)
+        with self.assertRaises(HTTPException) as e:
+            app.get_lecture_video("lec:nothing", req(cookie=True), self.c)
         self.assertEqual(e.exception.status_code, 404)
-
-    def test_through_the_proxy_only_until_theres_a_tailnet_address(self):
-        lid = self.scan()["lectures"][0]
-        self.assertTrue(app.get_lecture_video(lid, req(cookie=True, proxied=True), "", self.c).path)
-        with mock.patch.object(config, "MEDIA_BASE", "https://daf.example.ts.net:8442"):
-            with self.assertRaises(HTTPException) as e:
-                app.get_lecture_video(lid, req(cookie=True, proxied=True), "", self.c)
-            self.assertEqual(e.exception.status_code, 403)
-            self.assertTrue(app.get_lecture_video(lid, req(cookie=True), "", self.c).path)
 
     def test_the_poster(self):
         lid = self.scan()["lectures"][0]
