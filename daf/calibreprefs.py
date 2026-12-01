@@ -1,5 +1,5 @@
 """Calibre's Preferences → Metadata download, for Daf's own Calibre (the settings folder Find details
-runs with, /config/.daf-calibre in Calibre-Web Automated's container): which metadata sources are
+runs with, /config/.daf-calibre in Daf's Calibre container): which metadata sources are
 on and their cover priority, each source's own settings (Calibre's Configure selected source), the
 fields to download (msprefs ignore_fields), the main options and the rules that transform downloaded
 tags, authors, publishers and series.

@@ -1,14 +1,14 @@
 """Changes to the Calibre library, made by Calibre itself. Daf never writes metadata.db: each change
-is a short script run with calibre-debug inside Calibre-Web Automated's container (DAF_CALIBRE_RUN),
+is a short script run with calibre-debug inside Daf's own Calibre container (DAF_CALIBRE_RUN),
 using Calibre's own library API. So Calibre's rules hold: a new title or author moves the book's
 folder, the sort fields follow, a removed book goes to Calibre's trash, a cover is resized the way
 Calibre does it, and metadata.opf beside each book is written again.
 
-One change at a time (a lock): Calibre-Web Automated's imports go through Calibre too, and SQLite
-waits for whichever is first.
+One change at a time (a lock): anything else that writes the library (Calibre on another machine,
+an import) goes through Calibre too, and SQLite waits for whichever is first.
 
     DAF_CALIBRE_RUN   how to reach Calibre (default: docker exec -i -u abc -e CALIBRE_CONFIG_DIRECTORY=/config/.daf-calibre
-                      calibre-web-automated: Daf's own Calibre settings and plugins, apart from the container's)
+                      daf-calibre: the container tools/calibre/Dockerfile makes, with Daf's Calibre settings)
     DAF_CALIBRE_LIB   the library's path as Calibre sees it (default: /calibre-library)
 """
 import base64
@@ -24,7 +24,7 @@ import uuid
 from . import config
 
 log = logging.getLogger("daf.calibrewrite")
-RUN = shlex.split(os.environ.get("DAF_CALIBRE_RUN", "docker exec -i -u abc -e CALIBRE_CONFIG_DIRECTORY=/config/.daf-calibre calibre-web-automated"))
+RUN = shlex.split(os.environ.get("DAF_CALIBRE_RUN", "docker exec -i -u abc -e CALIBRE_CONFIG_DIRECTORY=/config/.daf-calibre daf-calibre"))
 LIB = os.environ.get("DAF_CALIBRE_LIB", "/calibre-library")
 DEBUG = "/app/calibre/calibre-debug"
 _lock = threading.Lock()
@@ -578,7 +578,7 @@ def b64(data):
 # ---------- the details go into the book files too, a little later ----------
 # Calibre keeps a book's details in its database; the EPUB (or AZW3, PDF…) keeps its own copy inside,
 # which is what the Kindle and other readers show. After a change, Calibre writes them into the
-# files (embed_metadata), as Calibre-Web Automated does after an edit there. In the background, a
+# files (embed_metadata), as Calibre-Web does after an edit there. In the background, a
 # batch at a time, so an edit of many books doesn't wait for it.
 EMBED_AFTER = {"set", "tags", "cover", "gencover", "remove_covers", "drop", "trim_cover", "merge", "rename_items", "remove_items", "restore"}
 _embed = {"pending": set(), "running": 0, "done": 0, "error": None}
