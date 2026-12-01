@@ -1269,9 +1269,9 @@ function reelHead(d){
       '<label class="tiny mute" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vfollow" checked> Follow along</label>' +
     '<span class="spacer"></span><a class="tiny" href="' + esc(d.url) + '" target="_blank" rel="noopener">Open on Instagram</a></div></div>';
 }
-// A lecture (lectures.py): the server's own file of it, wide, in the same <video>. Off the tailnet's own
-// address it streams from there (media_tail, signed), never through the public proxy.
-function lectureSrc(d){ return d.media_tail && location.protocol === 'https:' && !d.media_tail.startsWith(location.origin + '/') ? d.media_tail : d.media; }
+// A lecture (lectures.py), wide, in the same <video>: Jellyfin's copy when the server gave one (through
+// the public address), else Daf's own file, which is also where it falls back to if Jellyfin's won't play.
+function lectureSrc(d){ return d.media_jf || d.media; }
 function lectureHead(d){
   return '<div class="vhead"><div class="vframe">' +
       '<video id="lvp" controls playsinline preload="metadata"' + (d.thumb ? ' poster="' + esc(d.thumb) + '"' : '') + ' src="' + esc(lectureSrc(d)) + '"></video></div><div class="vctl">' +
@@ -1289,6 +1289,10 @@ function startReel(){
   if (asked != null) { R.podAt = null; R.podPlay = false; setTimeout(() => { const i = cueAt(asked); if (i >= 0) setFocus(i, true); }, 300); }
   const was = asked != null ? asked : V.doc && V.doc.video_at > 5 ? V.doc.video_at : 0;
   if (was) el.addEventListener('loadedmetadata', () => { if (!el.currentTime) el.currentTime = was; }, { once: true });
+  if (V.doc && V.doc.media_jf && V.doc.media) el.addEventListener('error', () => {
+    const t = el.currentTime || was || 0, go = !el.paused;
+    el.src = V.doc.media; el.addEventListener('loadedmetadata', () => { el.currentTime = t; if (go) V.player.playVideo(); }, { once: true });
+  }, { once: true });
   ['play', 'playing', 'pause', 'ended'].forEach(ev => el.addEventListener(ev, on));
   // a post that's square or wide (Instagram's feed has both) gets a frame its own shape
   el.addEventListener('loadedmetadata', () => {

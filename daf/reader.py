@@ -418,7 +418,7 @@ def get_doc(conn, doc_id, prefetch=False):
                 d["content_error"] = social.OFF
     if doc_id.startswith("lec:"):                     # a lecture from the server's own folder (lectures.py): its file plays here
         from . import lectures
-        d.update(lectures.player(doc_id))
+        d.update(lectures.player(doc_id, d.get("ext_id")))
     if d["kind"] == "podcast" and d.get("enclosure"):
         from . import episodes                       # its transcript in front of the show notes, and its player's details
         blocks = episodes.blocks(conn, d, blocks)
