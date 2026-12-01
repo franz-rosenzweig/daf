@@ -50,8 +50,11 @@ ABS_URL = setting("DAF_ABS_URL", "http://127.0.0.1:13378")      # its API, for p
 SHELFMARK_URL = setting("DAF_SHELFMARK_URL", "http://127.0.0.1:8084")  # Add a book → Shelfmark (shelfmark.py)
 CALIBRE_DBS = [Path(os.environ.get("DAF_CALIBRE_DB", "/srv/docker/cwa-library/metadata.db"))]   # a sandbox points it at a copy
 KARAKEEP_DB = Path("/srv/docker/karakeep-app/db.db")
-# Calibre-Web-Automated imports whatever lands here into the Calibre library (then Daf's Books).
-CWA_INGEST = Path(os.environ.get("DAF_CWA_INGEST", "/srv/docker/cwa-ingest"))
+# Daf's import folder (importer.py): a book file that lands here goes into the Calibre library (then
+# Daf's Books). Daf's Calibre container sees it as DAF_INBOX_IN. DAF_IMPORT=0 leaves it alone.
+INBOX = Path(setting("DAF_INBOX", "/srv/docker/daf-inbox"))
+INBOX_IN = setting("DAF_INBOX_IN", "/inbox").rstrip("/")
+INBOX_ON = setting("DAF_IMPORT", "1") != "0"
 LECTURES = os.environ.get("DAF_LECTURES", "")   # a folder of lecture courses on this server (lectures.py); unset = none
 # Daf's own Calibre container (tools/calibre/Dockerfile): this folder of the host is its /config, with
 # Daf's Calibre settings (.daf-calibre) and Edit book's working copies (.daf-edit) in it.

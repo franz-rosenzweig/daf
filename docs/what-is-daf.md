@@ -38,7 +38,7 @@ Daf reads a lot of things it doesn't own, and it only changes something in them 
 
 - **KOReader** on the Kindle, through the Daf plugin. The years before it came from KoInsight, which is retired now; that history is in Daf.
 - **Audiobookshelf**, for listening time and bookmarks, read-only.
-- **Calibre** (Calibre-Web-Automated), for the books, covers and files, read-only.
+- **Calibre**, for the books, covers and files. Daf runs it in a container of its own and changes the library only through Calibre itself.
 - **FreshRSS**, the Feed, through its Google Reader API.
 - **Karakeep**, retired: the Library came from it in October 2026, and it's switched off now.
 - **Hardcover**, for reading status, ratings, progress and lists.

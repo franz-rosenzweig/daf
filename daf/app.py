@@ -2232,6 +2232,27 @@ def fill_catalog_books(b=Depends(json_body)):
     return {"job": calibrewrite.name(calibrefind.fill_start(ids, fields), "fill", "Find details for {}", "Find details for {} books", ids)}
 
 
+def fill_ops(cid, fill, have, custom_keys):
+    """Find details' proposals for one book ({field: value}, cover included) → calibrewrite ops.
+    `have` is catalog.brief's, for the identifiers the book has already."""
+    from . import calibrewrite
+    f = {}
+    for k, v in fill.items():
+        if k in ("publisher", "series", "series_index", "published", "tags", "languages") or (k in custom_keys and k == "#pages"):
+            f[k] = v
+        elif k == "comments":
+            f["comments"] = str(v or "")
+        elif k == "identifiers" and isinstance(v, dict):
+            f["identifiers"] = {**(have.get(cid, {}).get("identifiers_map") or {}), **v}
+    ops = []
+    f = _edit_fields(f, custom_keys)
+    if f:
+        ops.append({"op": "set", "ids": [cid], "fields": f})
+    if fill.get("cover"):
+        ops.append({"op": "cover", "id": cid, "data": calibrewrite.b64(_image(_cover_data(fill["cover"])))})
+    return ops
+
+
 @app.post("/api/catalog/fill/apply", dependencies=[Depends(user)])
 def apply_catalog_fill(b=Depends(json_body)):
     """The proposals chosen: {books: [{id, fill: {field: value}}]}, written by Calibre ten books at a time
@@ -2245,28 +2266,13 @@ def apply_catalog_fill(b=Depends(json_body)):
     job = calibrewrite._jobs[jid] = {"state": "running", "started": time.time(), "kind": "apply", "done": 0, "total": len(books), "failed": []}
     calibrewrite.name(jid, "apply", "Fill in details for {}", "Fill in details for {} books", [int(x["id"]) for x in books])
 
-    def fields_for(cid, fill):
-        f = {}
-        for k, v in fill.items():
-            if k in ("publisher", "series", "series_index", "published", "tags", "languages") or (k in custom_keys and k == "#pages"):
-                f[k] = v
-            elif k == "comments":
-                f["comments"] = str(v or "")
-            elif k == "identifiers" and isinstance(v, dict):
-                f["identifiers"] = {**(have.get(cid, {}).get("identifiers_map") or {}), **v}
-        return _edit_fields(f, custom_keys)
-
     def work():
         for i in range(0, len(books), 10):
             ops, batch = [], books[i:i + 10]
             for x in batch:
                 cid = int(x["id"])
                 try:
-                    f = fields_for(cid, {k: v for k, v in x["fill"].items() if k != "cover"})
-                    if f:
-                        ops.append({"op": "set", "ids": [cid], "fields": f})
-                    if x["fill"].get("cover"):
-                        ops.append({"op": "cover", "id": cid, "data": calibrewrite.b64(_image(_cover_data(x["fill"]["cover"])))})
+                    ops += fill_ops(cid, x["fill"], have, custom_keys)
                 except Exception as e:  # noqa: BLE001 - one book's cover or field mustn't stop the rest
                     job["failed"].append({"id": cid, "error": getattr(e, "detail", None) or str(e)})
             try:
@@ -2806,7 +2812,7 @@ async def add_book(request: Request, c=Depends(conn)):
 
 @app.post("/api/books/{book_id}/file", dependencies=[Depends(user)])
 async def post_book_file(book_id: str, request: Request, c=Depends(conn)):
-    """The book's file (multipart: file, kindle_shelf?, force?), to Calibre through Calibre-Web's import."""
+    """The book's file (multipart: file, kindle_shelf?, force?), to Calibre through Daf's import folder."""
     from . import bookfiles
     form = await request.form()
     f = form.get("file")
@@ -3937,7 +3943,7 @@ def get_shelfmark_releases(provider: str = "", book_id: str = "", title: str = "
 
 @app.post("/api/shelfmark/download", dependencies=[Depends(user)])
 def post_shelfmark_download(b=Depends(json_body)):
-    """Queue a release Shelfmark returned: {id}. Calibre-Web imports it when it arrives."""
+    """Queue a release Shelfmark returned: {id}. It downloads into Daf's import folder, and the import takes it from there."""
     from . import shelfmark
     try:
         return shelfmark.download(str((b or {}).get("id") or ""))
@@ -3947,10 +3953,32 @@ def post_shelfmark_download(b=Depends(json_body)):
         raise HTTPException(502, str(e))
 
 
+@app.get("/api/imports", dependencies=[Depends(user)])
+def get_imports(c=Depends(conn)):
+    """Daf's import folder (importer.py): {need: held and failed files, waiting, done: the last added}."""
+    from . import importer
+    return importer.listing(c)
+
+
+@app.post("/api/imports/{iid}", dependencies=[Depends(user)])
+def post_import(iid: int, b=Depends(json_body), c=Depends(conn)):
+    """A held or failed file: {do: add | format | retry | drop}. add, format and retry run in the background."""
+    from . import importer
+    try:
+        importer.decide(c, iid, str((b if isinstance(b, dict) else {}).get("do") or ""))
+    except KeyError:
+        raise HTTPException(404, "Nothing waiting under that number")
+    except FileNotFoundError:
+        raise HTTPException(410, "The file isn't there any more")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return importer.listing(c)
+
+
 @app.post("/api/add/file", dependencies=[Depends(user)])
 async def add_file(request: Request, c=Depends(conn)):
-    """A file dropped on Daf. Books go to Calibre through Calibre-Web-Automated's ingest folder
-    (then Books, readable in Daf); PDFs go to Karakeep (then the Library's PDFs)."""
+    """A file dropped on Daf. Books go to Calibre through Daf's import folder (importer.py; then
+    Books, readable in Daf); PDFs go to Karakeep (then the Library's PDFs)."""
     form = await request.form()
     f = form.get("file")
     if f is None or not getattr(f, "filename", None):
@@ -3961,16 +3989,8 @@ async def add_file(request: Request, c=Depends(conn)):
     if len(data) > 200_000_000:
         raise HTTPException(413, "Over 200 MB")
     if ext in BOOK_EXTS:
-        config.CWA_INGEST.mkdir(parents=True, exist_ok=True)
-        dest = config.CWA_INGEST / name
-        n = 2
-        while dest.exists():
-            dest = config.CWA_INGEST / f"{name.rsplit('.', 1)[0]} ({n}){ext}"
-            n += 1
-        tmp = dest.with_name("." + dest.name + ".part")
-        tmp.write_bytes(data)
-        tmp.replace(dest)
-        return {"where": "books", "name": dest.name}
+        from . import importer
+        return {"where": "books", "name": importer.queue(c, name, data, "drop")}
     if ext == ".pdf":
         from .sources import karakeep
         import asyncio
@@ -5967,4 +5987,6 @@ def start_sync_thread():
     stop = threading.Event()
     t = threading.Thread(target=sync.loop, args=(stop,), name="daf-sync", daemon=True)
     t.start()
+    from . import importer
+    importer.start(stop)                  # the import folder, every few seconds
     return stop

@@ -353,6 +353,81 @@ def main():
                 out["added"] = added
                 out["done"].append(k)
                 continue
+            elif k == "import":                         # a file from Daf's import folder, as Calibre's Add books adds it (importer.py)
+                import shutil
+                from calibre.ebooks.metadata.book.base import Metadata
+                from calibre.ebooks.metadata.meta import get_metadata
+                path, fmt, m = op["path"], op["fmt"].upper(), op.get("meta") or {}
+                try:
+                    with open(path, "rb") as f:
+                        mi = get_metadata(f, fmt.lower())
+                except Exception:
+                    mi = Metadata(op.get("stem") or "Unknown", ["Unknown"])
+                # nothing inside the file (Calibre then reads its name with its own pattern, title first): Daf's reading of the name
+                fb, base = op.get("fallback") or {}, os.path.splitext(os.path.basename(path))[0]
+                try:
+                    from calibre.ebooks.metadata.meta import metadata_from_filename
+                    fnm = metadata_from_filename(os.path.basename(path))
+                    named = mi.title in (fnm.title, base) and list(mi.authors or []) in (list(fnm.authors or []), [], ["Unknown"])
+                except Exception:
+                    named = mi.title == base
+                if not mi.title or mi.title == "Unknown" or named:
+                    mi.title = str(fb.get("title") or op.get("stem") or "Unknown")
+                    if fb.get("authors"):
+                        mi.authors = [str(a) for a in fb["authors"]]
+                if (not mi.authors or list(mi.authors) == ["Unknown"]) and fb.get("authors"):
+                    mi.authors = [str(a) for a in fb["authors"]]
+                if m.get("title"):
+                    mi.title = str(m["title"])
+                if m.get("authors"):
+                    mi.authors = [str(a) for a in m["authors"]]
+                for kk, vv in (m.get("identifiers") or {}).items():
+                    if vv:
+                        mi.set_identifier(kk, str(vv))
+                res = {"title": mi.title, "authors": list(mi.authors or [])}
+                into = op.get("into")
+                if into is None and not op.get("force"):
+                    # Calibre's own duplicate test (the same title and authors, as Add books checks), and the
+                    # same ISBN or Hardcover book; a book in another language isn't the same one
+                    same = set(d.find_identical_books(mi))
+                    mine = {kk: vv for kk, vv in (mi.get_identifiers() or {}).items() if kk in ("isbn", "hardcover-book") and vv}
+                    if mine:
+                        for bid, idents in d.all_field_for("identifiers", have).items():
+                            if any((idents or {}).get(kk) == vv for kk, vv in mine.items()):
+                                same.add(bid)
+                    langs = set(mi.languages or [])
+                    if langs:
+                        same = {bid for bid in same if not d.field_for("languages", bid) or langs & set(d.field_for("languages", bid))}
+                    if same:
+                        res["dup"] = min(same)
+                        out["imported"] = res
+                        out["done"].append(k)
+                        continue
+                if into is not None:
+                    if int(into) not in have:
+                        raise ValueError("Calibre has no book %s" % into)
+                    new = int(into)
+                    d.add_format(new, fmt, path, replace=False)
+                else:
+                    new = d.add_books([(mi, {fmt: path})], add_duplicates=True)[0][0]
+                res["id"] = new
+                if op.get("convert") and "EPUB" not in {x.upper() for x in (d.formats(new) or ())}:
+                    tmp = tempfile.mkdtemp(prefix="daf-import-")
+                    try:
+                        dst = os.path.join(tmp, "book.epub")
+                        r = subprocess.run(["/app/calibre/ebook-convert", path, dst], capture_output=True, text=True, timeout=900)
+                        if r.returncode or not os.path.exists(dst):
+                            res["convert_error"] = ([x for x in (r.stderr or r.stdout or "").strip().splitlines() if x.strip()] or ["no EPUB came out"])[-1][:300]
+                        else:
+                            d.add_format(new, "EPUB", dst, replace=False)
+                    except subprocess.TimeoutExpired:
+                        res["convert_error"] = "Making the EPUB took too long"
+                    finally:
+                        shutil.rmtree(tmp, ignore_errors=True)
+                out["imported"] = res
+                touched.add(new)
+                out["done"].append(k)
+                continue
             elif k == "epubmerge":                      # EpubMerge (the plugin): the books' EPUBs, in this order, into one new book
                 import shutil
                 import calibre.customize.ui             # noqa: F401 - loads the plugins, so calibre_plugins.* imports
@@ -551,6 +626,8 @@ def run(ops, timeout=120):
         books["trash"] = out["trash"]
     if "added" in out:                              # add_empty's new books, in the order given
         books["added"] = out["added"]
+    if "imported" in out:                           # the import op's book, or the one it would have duplicated
+        books["imported"] = out["imported"]
     return books
 
 
@@ -578,9 +655,9 @@ def b64(data):
 # ---------- the details go into the book files too, a little later ----------
 # Calibre keeps a book's details in its database; the EPUB (or AZW3, PDF…) keeps its own copy inside,
 # which is what the Kindle and other readers show. After a change, Calibre writes them into the
-# files (embed_metadata), as Calibre-Web does after an edit there. In the background, a
+# files (embed_metadata), as Calibre-Web does after an edit there, and after an import. In the background, a
 # batch at a time, so an edit of many books doesn't wait for it.
-EMBED_AFTER = {"set", "tags", "cover", "gencover", "remove_covers", "drop", "trim_cover", "merge", "rename_items", "remove_items", "restore"}
+EMBED_AFTER = {"import", "set", "tags", "cover", "gencover", "remove_covers", "drop", "trim_cover", "merge", "rename_items", "remove_items", "restore"}
 _embed = {"pending": set(), "running": 0, "done": 0, "error": None}
 _embed_cv = threading.Condition()
 

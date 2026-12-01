@@ -548,6 +548,45 @@ def proposals(book, answers, fields, custom_keys):
     return out, src
 
 
+def fill_one(b, fields, jid, custom_keys):
+    """One book's Find details for many: Calibre's sources (the title alone if nothing's surely this
+    book), Hardcover, and Calibre's pick of a cover when it has none; only sure answers (same_book).
+    → (what would be filled in, where each came from, whether anything was found, errors)."""
+    cid = b.get("calibre_id") or b.get("cid") or 0
+    answers, errs = [], []
+    ids = {k: v for k, v in b["identifiers_map"].items() if k in ("isbn", "google", "amazon", "goodreads", "edelweiss", "openlibrary")}
+    try:
+        for a in calibre_sources(b["title"], b.get("authors") or [], ids, timeout=30, plugins=QUICK):
+            if same_book(b, a):
+                answers.append(a)
+        if not answers:                         # nothing surely this book: the title alone, then the same test
+            for a in calibre_sources(main_title(b["title"]), [], {}, timeout=30, plugins=QUICK):
+                if same_book(b, a):
+                    answers.append(a)
+    except Exception as e:  # noqa: BLE001
+        errs.append(f"Calibre's sources: {e}")
+    try:
+        hc = _hardcover_answer(b)
+        if hc:
+            answers.append(hc)
+    except Exception as e:  # noqa: BLE001 - one book Hardcover won't give
+        errs.append(f"Hardcover: {e}")
+    if "cover" in fields and not b.get("cover") and answers:
+        # Calibre's own pick of a cover, from every cover source, for the surest answer's identifiers
+        try:
+            ids2 = dict(ids)
+            for a in answers:
+                for k, v in (a.get("identifiers") or {}).items():
+                    ids2.setdefault(k, v)
+            got = calibre_covers(jid, b["title"], b.get("authors") or [], ids2, best=True, prefix=f"b{cid}")
+            if got:
+                answers.insert(0, {"source": got[0]["source"], "cover": f"found:{jid}/{got[0]['name']}"})
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"Calibre's covers: {e}")
+    props, src = proposals(b, answers, fields, custom_keys)
+    return props, src, bool(answers), errs
+
+
 def fill_start(cids, fields):
     from . import catalog
     books, custom_keys = catalog.brief(cids)
@@ -560,39 +599,9 @@ def fill_start(cids, fields):
             job["stopped"] = True
             return
         b = books[cid]
-        answers, errs = [], []
-        ids = {k: v for k, v in b["identifiers_map"].items() if k in ("isbn", "google", "amazon", "goodreads", "edelweiss", "openlibrary")}
-        try:
-            for a in calibre_sources(b["title"], b.get("authors") or [], ids, timeout=30, plugins=QUICK):
-                if same_book(b, a):
-                    answers.append(a)
-            if not answers:                     # nothing surely this book: the title alone, then the same test
-                for a in calibre_sources(main_title(b["title"]), [], {}, timeout=30, plugins=QUICK):
-                    if same_book(b, a):
-                        answers.append(a)
-        except Exception as e:  # noqa: BLE001
-            errs.append(f"Calibre's sources: {e}")
-        try:
-            hc = _hardcover_answer(b)
-            if hc:
-                answers.append(hc)
-        except Exception as e:  # noqa: BLE001 - one book Hardcover won't give
-            errs.append(f"Hardcover: {e}")
-        if "cover" in fields and not b.get("cover") and answers:
-            # Calibre's own pick of a cover, from every cover source, for the surest answer's identifiers
-            try:
-                ids2 = dict(ids)
-                for a in answers:
-                    for k, v in (a.get("identifiers") or {}).items():
-                        ids2.setdefault(k, v)
-                got = calibre_covers(jid, b["title"], b.get("authors") or [], ids2, best=True, prefix=f"b{cid}")
-                if got:
-                    answers.insert(0, {"source": got[0]["source"], "cover": f"found:{jid}/{got[0]['name']}"})
-            except Exception as e:  # noqa: BLE001
-                errs.append(f"Calibre's covers: {e}")
-        props, src = proposals(b, answers, fields, custom_keys)
+        props, src, found, errs = fill_one(b, fields, jid, custom_keys)
         job["books"].append({"id": cid, "daf_id": b.get("id") or f"cal:{cid}", "title": b["title"], "authors": b.get("authors") or [],
-                             "fill": props, "from": src, "found": bool(answers), "errors": errs})
+                             "fill": props, "from": src, "found": found, "errors": errs})
         job["done"] += 1
 
     def work():

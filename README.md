@@ -209,7 +209,7 @@ Start with [Getting started](docs/what-is-daf.md).
 - [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0, for read-aloud, [faster-whisper](https://github.com/SYSTRAN/faster-whisper), MIT, and [yt-dlp](https://github.com/yt-dlp/yt-dlp), Unlicense, for transcripts.
 - 24 typefaces from [Fontsource](https://fontsource.org), served by Daf itself from `web/fonts` (`tools/fetch-fonts.py`), all under the SIL Open Font License: Literata, Source Serif 4, Charis SIL, Merriweather, Lora, EB Garamond, Crimson Pro, Newsreader, Spectral, Libre Baskerville, Alegreya, Vollkorn, Bitter, IBM Plex Serif, Atkinson Hyperlegible, Figtree, Inter, Source Sans 3, Lexend, OpenDyslexic, Frank Ruhl Libre, Noto Serif Hebrew, David Libre and Heebo.
 - Texts, links between them and dictionaries from [Sefaria](https://www.sefaria.org)'s API, each text under the license Sefaria lists for it (shown under it in the reader) and the links under CC BY, and English definitions from Wiktionary, CC BY-SA.
-- The apps and services Daf reads stay their own: KoInsight, FreshRSS, Karakeep, Audiobookshelf, Calibre-Web-Automated, Komga and Hardcover.
+- The apps and services Daf reads stay their own: KoInsight, FreshRSS, Karakeep, Audiobookshelf, Calibre, Komga and Hardcover.
 
 ## License
 

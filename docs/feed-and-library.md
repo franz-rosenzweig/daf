@@ -66,7 +66,7 @@ The **+** at the top of the sidebar opens **Add to Daf**. Paste a link and press
 ![The Add to Daf dialog](images/add.png)
 *Add to Daf: a link, or a book or a PDF dropped on it.*
 
-Files work too, dropped on the dialog or anywhere on the page, several at once if you like: an EPUB, MOBI, AZW3, FB2 or CBZ goes to Calibre's import folder and shows up in **Books**, and a PDF goes into the Library, kept on my server. A link pasted anywhere outside a text field, or dragged in from another tab, is saved the same way. From the phone, "Save to Daf" in the share menu does it (see [Sharing, messages and the widget](phone-shortcuts.md)).
+Files work too, dropped on the dialog or anywhere on the page, several at once if you like: an EPUB, MOBI, AZW3, FB2 or CBZ goes into Calibre through Daf's import and shows up in **Books**, and a PDF goes into the Library, kept on my server. A link pasted anywhere outside a text field, or dragged in from another tab, is saved the same way. From the phone, "Save to Daf" in the share menu does it (see [Sharing, messages and the widget](phone-shortcuts.md)).
 
 ## Bringing a library over
 

@@ -230,9 +230,14 @@ CREATE TABLE IF NOT EXISTS cards (           -- flashcards made from highlights 
 CREATE TABLE IF NOT EXISTS book_adds (       -- books added from Daf's Add a book (Hardcover), shown until a note or Calibre has them
   hc_id INTEGER PRIMARY KEY, title TEXT NOT NULL, author TEXT, cover TEXT, isbn TEXT, year INTEGER,
   status INTEGER, created INTEGER NOT NULL, kindle_shelf TEXT);
-CREATE TABLE IF NOT EXISTS book_files (      -- a book file sent to Calibre-Web's import folder, until Calibre has it
+CREATE TABLE IF NOT EXISTS book_files (      -- a book file sent from Daf for one of its books, until Calibre has it (importer.py)
   name TEXT PRIMARY KEY, hc_id INTEGER, book_id TEXT, title TEXT, author TEXT, created INTEGER NOT NULL,
   cal_id INTEGER, kindle_shelf TEXT, error TEXT);
+CREATE TABLE IF NOT EXISTS book_imports (    -- book files into Calibre through Daf's import folder (importer.py)
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, file TEXT, source TEXT, status TEXT NOT NULL,   -- queued working added held failed gone
+  book_id TEXT, hc_id INTEGER, title TEXT, author TEXT, isbn TEXT, force INTEGER DEFAULT 0,
+  cal_id INTEGER, dup_of INTEGER, note TEXT, error TEXT, created INTEGER NOT NULL, done INTEGER);
+CREATE INDEX IF NOT EXISTS book_imports_status ON book_imports(status, id);
 CREATE TABLE IF NOT EXISTS kindle_queue (    -- files for the Kindle, which its plugin downloads on Wi-Fi (kindlequeue.py)
   id TEXT PRIMARY KEY, kind TEXT NOT NULL, ref TEXT, name TEXT NOT NULL, shelf TEXT NOT NULL, path TEXT NOT NULL,
   size INTEGER, requested INTEGER NOT NULL, delivered INTEGER, error TEXT);

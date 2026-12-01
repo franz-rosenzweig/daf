@@ -2,7 +2,7 @@
 
 # Calibre in Daf
 
-My books live in Calibre. Calibre-Web Automated runs it on the server, takes in new files and converts them, and for a long time I opened Calibre on the Mac whenever I wanted to look through the library properly or fix a book's details. I'd rather do all of that in Daf, next to the reading, so Daf has taken over Calibre's jobs: the library as a spreadsheet with Calibre's search, editing one book or many, covers, files and conversions, finding details online for one book or many, importing a list of books from somewhere else, renaming and combining tags, authors and series across the library, writing the details into the book files, and tidying: duplicates, merging, removing and Calibre's trash.
+My books live in Calibre, which runs on the server in a small container of Daf's own. For a long time I opened Calibre on the Mac whenever I wanted to look through the library properly or fix a book's details. I'd rather do all of that in Daf, next to the reading, so Daf has taken over Calibre's jobs: the library as a spreadsheet with Calibre's search, editing one book or many, covers, files and conversions, finding details online for one book or many, importing a list of books from somewhere else, taking in new files, renaming and combining tags, authors and series across the library, writing the details into the book files, and tidying: duplicates, merging, removing and Calibre's trash.
 
 ## All books
 
@@ -233,6 +233,6 @@ At each sync Daf keeps a few things in Calibre in step, through Calibre itself:
 
 Daf reads Calibre's database directly for the table, and reads it again only when the file changes, so the table is quick even with the whole library in it.
 
-Daf never writes to that database itself. Every change goes to Calibre: Daf runs a short script with Calibre's own tools inside the Calibre-Web Automated container, and Calibre does the work the same way it would in its own window. That means the book's folder moves when the title or the author changes, the sort fields follow, covers are stored the way Calibre stores them, and the `metadata.opf` file beside each book is written again. One change runs at a time. Calibre-Web Automated's own imports go through Calibre too, so the two never write over each other.
+Daf never writes to that database itself. Every change goes to Calibre: Daf runs a short script with Calibre's own tools inside its Calibre container, and Calibre does the work the same way it would in its own window. That means the book's folder moves when the title or the author changes, the sort fields follow, covers are stored the way Calibre stores them, and the `metadata.opf` file beside each book is written again. One change runs at a time, new books coming in included, so nothing writes over anything else.
 
-Calibre-Web Automated fills in details from the web only for books it's importing, so it doesn't undo what I've edited. Its weekly Hardcover refresh of the whole library is off, and it should stay off for the same reason.
+When a new book comes in, Daf fills in only what's still empty, and only from answers it's sure are that book, so it never undoes what I've edited.

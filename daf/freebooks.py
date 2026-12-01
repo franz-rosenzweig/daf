@@ -1,6 +1,6 @@
 """Public-domain books (web/addbook.js: Add a book → Public domain): Standard Ebooks' and Project
-Gutenberg's own searches, and a book from either straight into Calibre through Calibre-Web-Automated's
-import folder, the way a dropped EPUB goes (then Books, readable in Daf, sendable to the Kindle).
+Gutenberg's own searches, and a book from either straight into Calibre through Daf's import
+folder (importer.py), the way a dropped EPUB goes (then Books, readable in Daf, sendable to the Kindle).
 
 Only these two sites' own EPUBs are fetched, one book at a time when it's asked for: the page names a
 book by its source and id, never by a link. Standard Ebooks first, since their editions are proofread
@@ -159,7 +159,7 @@ def _safe(s):
 
 
 def add(conn, source, book_id, title="", author="", force=False):
-    """One book's EPUB into Calibre-Web-Automated's import folder. → the name it went under. Raises
+    """One book's EPUB into Daf's import folder (importer.py). → the name it went under. Raises
     Exists when Calibre has the book already (force sends it anyway)."""
     url = _url(source, book_id)
     if not force and title:
@@ -170,13 +170,8 @@ def add(conn, source, book_id, title="", author="", force=False):
     raw = _get(url, timeout=90)
     if not raw.startswith(b"PK"):
         raise ValueError("That wasn't an EPUB")
-    config.CWA_INGEST.mkdir(parents=True, exist_ok=True)
+    from . import importer
     stem = _safe(f"{title} - {author}" if title and author else title or f"{source}-{book_id.replace('/', '-')}")
-    dest, n = config.CWA_INGEST / f"{stem}.epub", 2
-    while dest.exists():
-        dest, n = config.CWA_INGEST / f"{stem} ({n}).epub", n + 1
-    part = dest.with_name("." + dest.name + ".part")          # hidden until whole: the import skips it
-    part.write_bytes(raw)
-    part.replace(dest)
+    name = importer.queue(conn, f"{stem}.epub", raw, "free", force=force)
     conn.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", (f"free:{source}:{book_id}", str(int(time.time()))))
-    return dest.name
+    return name
