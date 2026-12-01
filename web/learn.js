@@ -132,8 +132,9 @@ function draw(){
   const band = (k ? '<section class="lnband lncourse" style="' + tint(a) + '">' + (k.poster ? '<img class="lnbpic" src="' + esc(k.poster) + '" alt="" onerror="this.remove()">' : '') +
       '<span class="lnbt"><h2>' + esc(a.name) + '</h2><span>' + esc([k.lecturer, k.provider].filter(Boolean).join(' · ') || a.goal) + '</span>' +
       '<span class="lnbbar"><span style="width:' + (k.total ? Math.round(k.watched / k.total * 100) : 0) + '%"></span></span></span>' +
-      '<span class="lnbstat"><b>' + k.watched + ' of ' + k.total + '</b>' + (k.left ? '<span>' + esc(k.left) + ' left</span>' : '') + '</span>' +
-      (k.next ? '<a class="lnbgo" href="#' + esc(k.next.go) + '"><i>' + (k.next.pct >= 1 ? 'Continue' : k.watched ? 'Next' : 'Start') + '</i><b>' + esc(k.next.title) + '</b></a>' : '') + '</section>'
+      '<span class="lnbstat"><b>' + k.watched + ' of ' + k.total + '</b>' + (k.left ? '<span>' + esc(k.left) + ' left</span>' : '') +
+        (k.next ? '<button class="lnbpace" data-ln="pace">' + esc(paceWords(k.pace)) + '</button>' : '') + '</span>' +
+      (k.next ? '<a class="lnbgo" href="#' + esc(k.next.go) + '"><i>' + esc(k.next.pct >= 1 ? 'Continue' : k.pace && k.next.when ? k.next.when : k.watched ? 'Next' : 'Start') + '</i><b>' + esc(k.next.title) + '</b></a>' : '') + '</section>'
     : '<section class="lnband" style="' + tint(a) + '"><span class="lnbt"><h2>' + esc(a.name) + '</h2>' + (a.goal ? '<span>' + esc(a.goal) + '</span>' : '') + '</span>' +
     '<span class="lnbstat"><b>' + a.done + ' of ' + a.n + '</b>' + (a.month ? '<span>' + esc(a.month) + '</span>' : '') + '</span></section>') +
     '<nav class="lntabs" aria-label="' + esc(a.name) + '">' + TABS.map(t => '<a class="lntab' + (t[0] === P.tab ? ' on' : '') + '" href="#learn/' + enc(a.id) + (t[0] === 'overview' ? '' : '/' + t[0]) + '"' +
@@ -183,7 +184,7 @@ function section(s, editable, n, draft){
   else if (s.kind === 'lectures') { side = s.url ? '<a class="tiny" href="' + esc(s.url) + '" target="_blank" rel="noopener">Course page</a>' : '';
     body = '<div class="lnlecs">' + s.lectures.map(x => '<a class="lnlec' + (x.st === 'Done' ? ' done' : '') + '" href="#' + esc(x.go) + '"><span class="lnnum">' + (x.st === 'Done' ? CHECK : x.n) + '</span>' +
       '<span class="lnrt"><b>' + esc(x.title.replace(/^\d+\.\s*/, '')) + '</b>' + (x.st !== 'Done' && x.pct >= 1 ? '<span class="lnbar"><span style="width:' + x.pct + '%"></span></span>' : '') + '</span>' +
-      '<span class="lnlen">' + esc(x.len) + '</span></a>').join('') + '</div>'; }
+      '<span class="lnlen' + (x.when === 'Today' ? ' today' : '') + '">' + esc([x.when, x.len].filter(Boolean).join(' · ')) + '</span></a>').join('') + '</div>'; }
   else if (s.kind === 'readings') body = '<div class="lnreads">' + s.readings.map(r => {
       const b = r.book, sub = esc([r.by, r.in && 'in ' + r.in].filter(Boolean).join(' · '));
       return b ? '<a class="lnread" href="#' + esc(b.go) + '">' + pic(b) + '<span class="lnrt"><b>' + esc(r.title) + '</b><i>' + sub + '</i></span><span class="lnst' + (b.st === 'Done' ? ' done' : b.st === 'New' ? ' new' : '') + '">' + esc(b.st) + '</span></a>'
@@ -325,6 +326,50 @@ function see(s){
 }
 
 /* ---------- the sheets ---------- */
+// A course's pace (courses.py set_pace): the days I study, and how many lectures on each or the day to be done by.
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const paceWords = pc => !pc ? 'Pace' : 'Ends ' + pc.ends + (pc.status === 'behind' ? ' · ' + pc.off + ' behind' : pc.status === 'ahead' ? ' · ' + pc.off + ' ahead'
+  : pc.status === 'late' ? ' · ' + pc.off + (pc.off === 1 ? ' day late' : ' days late') : '');
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function paceNow(){
+  const m = $('#modal'); if (!m) return null;
+  const days = [...m.querySelectorAll('[data-ln-pday].on')].map(b => +b.dataset.lnPday), on = m.querySelector('[data-ln-pper].on'), fin = $('#lnpfin').value;
+  return { days, per: on ? +on.dataset.lnPper : 1, finish: fin || null };
+}
+// what the sheet's choices come to: how many a day, and the day it ends
+function paceEnds(){
+  const p = paceNow(), out = $('#lnpends'); if (!p || !out) return;
+  const k = P.data.course, left = k.total - k.watched, today = new Date(); today.setHours(0, 0, 0, 0);
+  if (!p.days.length || !left) { out.textContent = ''; return; }
+  let per = p.per;
+  if (p.finish) {
+    const end = new Date(p.finish + 'T00:00'), first = new Date(today); let room = 0;
+    if (k.done_today) first.setDate(first.getDate() + 1);                       // (today's are watched: as the server counts it)
+    for (const d = first; d <= end; d.setDate(d.getDate() + 1)) if (p.days.includes(d.getDay())) room++;
+    per = Math.max(1, Math.ceil(left / Math.max(1, room)));
+  }
+  const d = new Date(today); let n = left, free = p.days.includes(d.getDay()) ? Math.max(0, per - (k.done_today || 0)) : 0, guard = 0;
+  while (n > 0 && guard++ < 5000) { if (free > 0) { const take = Math.min(free, n); n -= take; free -= take; if (!n) break; } d.setDate(d.getDate() + 1); free = p.days.includes(d.getDay()) ? per : 0; }
+  out.textContent = (p.finish ? per + ' a day · ' : '') + 'Ends ' + d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+function paceSheet(){
+  const k = P.data.course, pc = k.pace || { days: [0, 1, 2, 3, 4], per: 1, finish: null };
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  sheet('<h2>Pace</h2>' +
+    '<div class="lnchips lnpdays">' + DAYS.map((n, i) => '<button class="lnchip' + (pc.days.includes(i) ? ' on' : '') + '" data-ln-pday="' + i + '">' + n + '</button>').join('') + '</div>' +
+    '<div class="lnchips">' + [1, 2, 3].map(n => '<button class="lnchip' + (!pc.finish && pc.per === n ? ' on' : '') + '" data-ln-pper="' + n + '">' + n + ' a day</button>').join('') + '</div>' +
+    '<label class="lnpfin"><span>Finish by</span><input class="field" type="date" id="lnpfin" min="' + iso(tomorrow) + '" value="' + esc(pc.finish || '') + '"></label>' +
+    '<p class="lnpends" id="lnpends" role="status"></p>' +
+    '<div class="lnbtns">' + (k.pace ? '<button class="btn" data-ln="pclear">No pace</button>' : '') + '<span class="spacer"></span>' +
+    '<button class="btn" data-act="close">Cancel</button><button class="btn primary" data-ln="psave">Save</button></div>');
+  paceEnds();
+}
+document.addEventListener('input', e => {
+  if (e.target.id !== 'lnpfin') return;
+  if (e.target.value) $('#modal').querySelectorAll('[data-ln-pper].on').forEach(b => b.classList.remove('on'));
+  else if (!$('#modal').querySelector('[data-ln-pper].on')) $('#modal').querySelector('[data-ln-pper]').classList.add('on');
+  paceEnds();
+});
 // New course: the course folders on the server (courses.py); one that's a course already opens, and can be read again
 async function courseSheet(){
   const m = sheet('<h2>New course</h2><div id="lncourses" class="lncourses"><p class="mute">…</p></div><div class="lnbtns"><span class="spacer"></span><button class="btn" data-act="close">Close</button></div>', true);
@@ -572,13 +617,22 @@ async function takeOut(ref, bad){
 /* ---------- clicks ---------- */
 document.addEventListener('click', async e => {
   const t = e.target.closest && e.target.closest('[data-ln],[data-ln-color],[data-ln-del],[data-ln-move],[data-ln-kind],[data-ln-up],[data-ln-down],[data-ln-rm],[data-ln-take],[data-ln-skip],[data-ln-pick],[data-ln-addref],[data-ln-find],' +
-    '[data-ln-course],[data-ln-sup],[data-ln-sdown],[data-ln-srm],[data-ln-addsec],[data-ln-tick],[data-ln-padd],[data-ln-mins],[data-ln-weeks],[data-ln-forget],[data-ln-oadd],[data-ln-any],[data-ln-goq],[data-ln-mkarea],[data-ln-to],[data-ln-x],[data-ln-out],[data-ln-sx]');
+    '[data-ln-course],[data-ln-pday],[data-ln-pper],[data-ln-sup],[data-ln-sdown],[data-ln-srm],[data-ln-addsec],[data-ln-tick],[data-ln-padd],[data-ln-mins],[data-ln-weeks],[data-ln-forget],[data-ln-oadd],[data-ln-any],[data-ln-goq],[data-ln-mkarea],[data-ln-to],[data-ln-x],[data-ln-out],[data-ln-sx]');
   if (!t) return;
   const d = t.dataset, cardId = (t.closest('[data-id]') || {}).dataset;
   try {
     if (d.ln === 'edit') { editing = !editing; t.textContent = editing ? 'Done' : 'Edit'; drawHome(L.areas || []); }
     else if (d.ln === 'new' || d.ln === 'pnew') { areaSheet(null); $('#modal').dataset.lnthen = d.ln === 'pnew' ? '1' : ''; }
     else if (d.ln === 'cnew') courseSheet();
+    else if (d.ln === 'pace') paceSheet();
+    else if (d.lnPday != null) { t.classList.toggle('on'); paceEnds(); }
+    else if (d.lnPper) { $('#modal').querySelectorAll('[data-ln-pper]').forEach(b => b.classList.toggle('on', b === t)); $('#lnpfin').value = ''; paceEnds(); }
+    else if (d.ln === 'psave' || d.ln === 'pclear') {
+      const body = d.ln === 'pclear' ? { clear: true } : paceNow();
+      if (!body.clear && !body.days.length) { toast('Which days?'); return; }
+      await api('/api/areas/' + enc(P.id) + '/pace', { method: 'PUT', body: JSON.stringify(body) });
+      C.closeModal(); refresh();
+    }
     else if (d.lnCourse) {
       t.disabled = true; t.textContent = d.new ? 'Adding…' : 'Reading…';
       try { const r = await api('/api/courses', { method: 'POST', body: JSON.stringify({ folder: d.lnCourse }) });

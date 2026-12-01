@@ -3026,6 +3026,19 @@ def post_course(b=Depends(json_body), c=Depends(conn)):
     return dict(r, areas=areas.list_areas(c))
 
 
+@app.put("/api/areas/{aid}/pace", dependencies=[Depends(user)])
+def put_course_pace(aid: str, b=Depends(json_body), c=Depends(conn)):
+    """A course's pace: {days: [0 Sunday … 6], per, finish?} or {clear: true} (courses.set_pace)."""
+    from . import courses
+    try:
+        courses.set_pace(c, aid, b if isinstance(b, dict) else {})
+    except KeyError:
+        raise HTTPException(404, "No such course")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
 @app.put("/api/areas/order", dependencies=[Depends(user)])
 def put_area_order(b=Depends(json_body), c=Depends(conn)):
     from . import areas
@@ -4296,6 +4309,11 @@ def reset_doc_progress(doc_id: str, c=Depends(conn)):
 async def put_doc_progress(doc_id: str, request: Request, c=Depends(conn)):
     b = await _body(request)
     reader.set_progress(c, doc_id, b.get("pct", 0))
+    try:
+        if doc_id.startswith("lec:") and float(b.get("pct") or 0) >= 95:      # a lecture watched to the end: when, for its course's pace (courses.py)
+            c.execute("INSERT OR IGNORE INTO kv (k, v) VALUES (?, ?)", ("lecdone:" + doc_id, str(int(time.time()))))
+    except (TypeError, ValueError):
+        pass
     return {"ok": True}
 
 

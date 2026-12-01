@@ -7,6 +7,10 @@ the books of its reading list that Daf has. The area keeps what the course is in
 `view`: the lectures in order with how far each is, how many are watched and how long is left, the
 next one to go on with, and the reading list, each line tied to the book in Daf when there is one.
 
+A course can have a pace (`set_pace`): the days of the week I study and how many lectures on each
+(or the day to be finished by, and Daf works the number out). `view` then gives every lecture left
+its day, counting what was watched today, says when it ends, and whether I'm on pace.
+
 The reading list is `Recommended Reading.txt` beside the lectures, a line a reading:
     Plato, Phaedo
     Shelly Kagan, Death (Yale University Press, 2012) - the book of this course
@@ -14,8 +18,11 @@ The reading list is `Recommended Reading.txt` beside the lectures, a line a read
 Nothing is written into the folder.
 """
 import json
+import math
 import os
 import re
+import time
+from datetime import date, timedelta
 from pathlib import Path
 
 from . import areas, lectures
@@ -145,9 +152,106 @@ def add(conn, folder):
     return {"area": aid, "added": res["added"], "lectures": len(res["lectures"])}
 
 
+# ---- its pace ----------------------------------------------------------------------------------------
+# pace = {days: [0 Sunday … 6 Saturday], per: lectures a study day, finish: "YYYY-MM-DD" or None,
+#         start: the day it was set, base: how many were watched by then}
+
+DONE = "lecdone:"                       # kv: when a lecture was watched to the end (app.put_doc_progress)
+
+
+def _study(d, days):
+    return (d.weekday() + 1) % 7 in days
+
+
+def _label(d, today):
+    n = (d - today).days
+    if n in (0, 1):
+        return ("Today", "Tomorrow")[n]
+    return d.strftime("%a") if 1 < n < 7 else d.strftime("%b ") + str(d.day) + (", " + str(d.year) if d.year != today.year else "")
+
+
+def set_pace(conn, aid, b, today=None):
+    """{days, per, finish?} for the course in area aid, or {clear: true}."""
+    a = conn.execute("SELECT * FROM areas WHERE id = ?", (aid,)).fetchone()
+    c = _of(a) if a else None
+    if not c:
+        raise KeyError(aid)
+    today = today or date.today()
+    if b.get("clear"):
+        c.pop("pace", None)
+    else:
+        days = sorted({int(d) for d in b.get("days") or [] if str(d).isdigit() and 0 <= int(d) <= 6})
+        if not days:
+            raise ValueError("Which days?")
+        try:
+            per = max(1, min(6, int(b.get("per") or 1)))
+        except (TypeError, ValueError):
+            raise ValueError("How many a day?")
+        finish = None
+        if b.get("finish"):
+            try:
+                finish = date.fromisoformat(str(b["finish"])[:10])
+            except ValueError:
+                raise ValueError("Finish by: a day")
+            if finish <= today:
+                raise ValueError("Finish by: a day after today")
+        k = view(conn, a, areas._items(conn, aid), today=today)
+        c["pace"] = {"days": days, "per": per, "finish": finish.isoformat() if finish else None,
+                     "start": today.isoformat(), "base": k["watched"]}
+    conn.execute("UPDATE areas SET course = ? WHERE id = ?", (json.dumps(c, ensure_ascii=False), aid))
+    conn.commit()
+
+
+def _done_today(conn, lecs, today):
+    """How many of these lectures were watched to the end today."""
+    midnight = time.mktime(today.timetuple())
+    ids = {l["id"] for l in lecs}
+    return sum(1 for r in conn.execute("SELECT k, v FROM kv WHERE k LIKE ?", (DONE + "%",))
+               if r["k"][len(DONE):] in ids and midnight <= float(r["v"] or 0) < midnight + 86400)
+
+
+def _paced(pace, lecs, today, done_today):
+    """Each lecture left gets its day (`due`, `when`); → what the page says about the pace, or None."""
+    days = {int(d) for d in pace.get("days") or []}
+    left = [l for l in lecs if l["st"] != "Done"]
+    if not days or not left:
+        return None
+    per, target = int(pace.get("per") or 1), None
+    if pace.get("finish"):
+        target = date.fromisoformat(pace["finish"])
+        first = today if _study(today, days) and not done_today else today + timedelta(1)
+        room = sum(1 for i in range(max(0, (target - first).days + 1)) if _study(first + timedelta(i), days))
+        per = max(1, math.ceil(len(left) / max(1, room)))
+    d = today
+    free = max(0, per - done_today) if _study(today, days) else 0
+    for l in left:
+        while free <= 0:
+            d += timedelta(1)
+            free = per if _study(d, days) else 0
+        l["due"], l["when"] = d.isoformat(), _label(d, today)
+        free -= 1
+    out = {"days": sorted(days), "per": per, "finish": pace.get("finish"), "ends": _label(d, today), "ends_iso": d.isoformat(),
+           "today": sum(1 for l in left if l["due"] == today.isoformat()), "status": "", "off": 0}
+    if target and d > target:
+        out["status"], out["off"] = "late", (d - target).days
+    elif not target and pace.get("start"):                      # against the pace as it was set: where I'd be by last night, and by tonight
+        start = date.fromisoformat(pace["start"])
+        before = sum(1 for i in range(max(0, (today - start).days)) if _study(start + timedelta(i), days))
+        watched, base = len(lecs) - len(left), int(pace.get("base") or 0)
+        behind = min(len(left), base + per * before - watched)
+        ahead = watched - (base + per * (before + (1 if _study(today, days) else 0)))
+        if behind > 0:
+            out["status"], out["off"] = "behind", behind
+        elif ahead > 0:
+            out["status"], out["off"] = "ahead", ahead
+        else:
+            out["status"] = "on"
+    return out
+
+
 # ---- what its page shows ---------------------------------------------------------------------------
 
-def view(conn, a, things):
+def view(conn, a, things, today=None):
     """The course on its area's page (`things` are the area's own, as areas.page resolved them)."""
     c = _of(a)
     if not c:
@@ -167,6 +271,9 @@ def view(conn, a, things):
                      "pct": round(x["pct"] or 0), "go": x["go"]})
         if x["st"] != "Done":
             left += (r["duration"] or 0) * (1 - (x["pct"] or 0) / 100)
+    today = today or date.today()
+    done_today = _done_today(conn, lecs, today)
+    pace = _paced(c["pace"], lecs, today, done_today) if c.get("pace") else None
     nxt = next((l for l in lecs if l["st"] != "Done"), None)
     books = conn.execute("SELECT id, title, author FROM books WHERE kind = 'book' AND private = 0").fetchall()
     readings = []
@@ -181,4 +288,4 @@ def view(conn, a, things):
                          "find": p["book"] if p["essay"] and p["book"] else " ".join(x for x in (p["title"], p["by"]) if x)})
     return {"folder": c["folder"], "lecturer": c.get("lecturer") or "", "provider": c.get("provider") or "", "url": c.get("url"),
             "poster": poster, "lectures": lecs, "total": len(lecs), "watched": sum(1 for l in lecs if l["st"] == "Done"),
-            "left": areas._hm(left) if left >= 60 else "", "next": nxt, "readings": readings}
+            "left": areas._hm(left) if left >= 60 else "", "next": nxt, "readings": readings, "pace": pace, "done_today": done_today}
