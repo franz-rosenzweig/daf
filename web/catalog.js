@@ -389,8 +389,8 @@ async function moreMenu(anchor){
   const qs = new URLSearchParams({ q: P.q, sort: P.sort, desc: P.desc ? '1' : '0', cols: colsNow().map(c => c.key).join(','), then: thenParam() });
   if (P.priv) qs.set('private', '1');
   let emb = { pending: 0 }, imp = null;
-  await Promise.all([api('/api/catalog/embed').then(r => { emb = r; }).catch(() => {}), api('/api/imports').then(r => { imp = r; }).catch(() => {})]);
-  const impN = imp ? imp.need.length : 0, impW = imp ? imp.waiting.length : 0;
+  await Promise.all([api('/api/catalog/embed').then(r => { emb = r; }).catch(() => {}), api('/api/catalog/imports').then(r => { imp = r; }).catch(() => {})]);
+  const impN = imp && imp.need ? imp.need.length : 0, impW = imp && imp.waiting ? imp.waiting.length : 0;
   openPop(anchor, (P.sel.size ? '<button data-catm="savedisk"><i></i>Save to disk…</button><button data-catm="pages"><i></i>Count pages</button><hr>' : '') + '<button data-catm="items"><i></i>Tags, authors and series</button>' +
     (emb.pending ? '<button disabled><i></i>Writing details into files · ' + emb.pending + ' left</button>' : '<button data-catm="embedall"><i></i>Write details into every file</button>') + '<hr>' +
     '<a href="/api/catalog/export?' + qs.toString() + '" download><i></i>Export as CSV</a>' +
@@ -439,7 +439,7 @@ async function importsSheet(){
   $('#scrim').hidden = false; const m = $('#modal'); m.hidden = false; m.classList.add('wide');
   if (!m.querySelector('.catimp')) m.innerHTML = '<h2>Imports</h2><p class="mute">…</p>';
   let r;
-  try { r = await api('/api/imports'); } catch(e){ m.innerHTML = '<h2>Imports</h2><p class="mute">' + esc(e.message) + '</p><div class="catchkbtns"><button class="btn" data-ckclose>Close</button></div>'; return; }
+  try { r = await api('/api/catalog/imports'); } catch(e){ m.innerHTML = '<h2>Imports</h2><p class="mute">' + esc(e.message) + '</p><div class="catchkbtns"><button class="btn" data-ckclose>Close</button></div>'; return; }
   if (m.hidden) return;
   const who = x => esc([x.title || x.name, x.author].filter(Boolean).join(' · '));
   const need = x => '<div class="catchkrow catimprow"><span><b>' + who(x) + '</b><span class="mute tiny">' +
@@ -464,7 +464,7 @@ async function importsSheet(){
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-imp]'); if (!b) return;
   b.disabled = true;
-  try { await api('/api/imports/' + b.dataset.iid, { method: 'POST', body: JSON.stringify({ do: b.dataset.imp }) }); }
+  try { await api('/api/catalog/imports/' + b.dataset.iid, { method: 'POST', body: JSON.stringify({ do: b.dataset.imp }) }); }
   catch(err){ toast(err.message); }
   importsSheet();
 });

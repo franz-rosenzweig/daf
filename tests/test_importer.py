@@ -170,6 +170,16 @@ class Imports(unittest.TestCase):
         self.scan()
         self.assertEqual(self.ops[0]["fallback"], {"title": "A Book", "authors": ["A Writer"]})
 
+    def test_its_routes_are_its_own(self):
+        from daf import app
+        seen = {}
+        for r in app.app.routes:
+            for m in getattr(r, "methods", None) or ():
+                seen.setdefault((m, r.path), []).append(r.name)
+        twice = {k: v for k, v in seen.items() if len(v) > 1}
+        self.assertEqual(twice, {})                                        # the first of two routes on one address hides the other
+        self.assertEqual(set(app.get_book_imports(self.c)), {"need", "waiting", "done"})
+
     def test_the_script_has_the_import_op(self):
         self.assertIn('elif k == "import":', calibrewrite.SCRIPT)
         self.assertIn("import", calibrewrite.EMBED_AFTER)
