@@ -249,8 +249,8 @@ def _summary(c, a):
     things = [x for x in items if x["kind"] != "feed"]          # (a feed is followed, never finished)
     return {"id": a["id"], "name": a["name"], "goal": a["goal"] or "", "color": a["color"] or COLORS[0], "suggest": bool(a["suggest"]),
             "counts": counts, "n": len(things), "done": sum(1 for x in things if x["st"] == "Done"),
-            "month": _hm(secs) + " this month" if secs >= 60 else "",
-            "pics": [x["pic"] for x in items if x["pic"]][:4], "tiles": [x["title"] for x in items if not x["pic"]][:4]}
+            "month": _hm(secs) + " this month" if secs >= 60 else "", "course": bool(a["course"]),
+            "pics": list(dict.fromkeys(x["pic"] for x in items if x["pic"]))[:4], "tiles": [x["title"] for x in items if not x["pic"]][:4]}
 
 
 def list_areas(c):
@@ -271,9 +271,13 @@ def page(c, aid):
                            f"LEFT JOIN books b ON b.id = h.book_id LEFT JOIN docs d ON d.id = h.book_id "
                            f"WHERE h.deleted = 0 AND h.book_id IN ({q}) AND COALESCE(b.private, 0) = 0 ORDER BY h.created DESC LIMIT 40", ids):
             hls.append(dict(h))
-    return {"area": _summary(c, a), "items": things, "feeds": [x for x in items if x["kind"] == "feed"],
-            "next": [x for x in things if x["st"] not in ("Done",)][:5], "highlights": hls,
-            "suggestions": suggestions(c, aid), "looking": aid in _looking}
+    out = {"area": _summary(c, a), "items": things, "feeds": [x for x in items if x["kind"] == "feed"],
+           "next": [x for x in things if x["st"] not in ("Done",)][:5], "highlights": hls,
+           "suggestions": suggestions(c, aid), "looking": aid in _looking}
+    if a["course"]:
+        from . import courses
+        out["course"] = courses.view(c, a, things)        # its lectures in order, how far along, the reading list
+    return out
 
 
 def areas_of(c, refs):

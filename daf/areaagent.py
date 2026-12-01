@@ -26,9 +26,12 @@ import urllib.parse
 
 from . import ai, areas, db
 
-SECTIONS = ("plan", "continue", "next", "highlights", "things", "questions", "feeds", "suggestions")
+SECTIONS = ("plan", "continue", "next", "highlights", "things", "questions", "feeds", "suggestions", "lectures", "readings")
 DEFAULT = [{"kind": "plan", "wide": True}, {"kind": "continue"}, {"kind": "next", "wide": True}, {"kind": "questions"},
            {"kind": "highlights", "wide": True}, {"kind": "feeds"}, {"kind": "suggestions"}]
+# a course's own Overview (courses.py): its band has what to go on with, so the lectures and the readings come first
+COURSE = [{"kind": "lectures", "wide": True}, {"kind": "readings"}, {"kind": "plan", "wide": True}, {"kind": "questions"},
+          {"kind": "highlights", "wide": True}]
 KNAME = {"book": "Book", "article": "Article", "video": "Video"}
 
 ALL = "*"               # area_chat's area for the questions asked on Areas home, across every area
@@ -569,7 +572,7 @@ Arrange the area's page as a dashboard for learning this subject. Pick 4 to 7 se
 - "questions": what they've asked about it here
 - "feeds": the feeds they follow for it{feeds}
 - "suggestions": things the helper suggests adding{sugg}
-Each section has "kind", a short plain "title" ("" keeps the kind's own name) and "wide" (true for one that needs room). A
+{course}Each section has "kind", a short plain "title" ("" keeps the kind's own name) and "wide" (true for one that needs room). A
 "highlights" section has "groups": [{{"name": "...", "hl": ["<id>", ...]}}]; a "things" section has "items": [<numbers>].
 
 Reply with JSON only, nothing around it: {{"sections": [...]}}
@@ -601,7 +604,7 @@ def clean_sections(c, aid, got, things=None, strict=True):
     hls = _hl_ids(c, things)
     nums = {str(i): x["ref"] for i, x in enumerate(things, 1)}
     refs = {x["ref"] for x in things}
-    has = {"plan": bool(a["plan"]), "suggestions": bool(a["suggest"]),
+    has = {"plan": bool(a["plan"]), "suggestions": bool(a["suggest"]), "lectures": bool(a["course"]), "readings": bool(a["course"]),
            "feeds": bool(c.execute("SELECT 1 FROM area_items WHERE area_id = ? AND ref LIKE 'feed:%'", (aid,)).fetchone())}
     out = []
     for s in got if isinstance(got, list) else []:
@@ -635,6 +638,7 @@ def layout_now(c, aid, how="", run=None):
     text = LAYOUT.format(name=a["name"], goal=_goal(a), how=f"What they want the page for: {how}\n" if how else "",
                          plan=" (they have one)" if a["plan"] else " (they have none yet: leave it out)",
                          feeds="" if has_feeds else " (none yet: leave it out)", sugg="" if a["suggest"] else " (turned off: leave it out)",
+                         course='- "lectures": this course\'s lectures in order, with how far along each is\n- "readings": the course\'s reading list\n' if a["course"] else "",
                          things="\n".join(_block(s, text=False) for s in srcs) or "(nothing yet)",
                          hls="\n".join(f"(h:{hid}) \"{_clip(h['text'], 240)}\" from {title.get(h['book_id'], '')}" for hid, h in list(hls.items())[:120]) or "(none yet)",
                          asked=("What they've asked here:\n" + "\n".join(f"- {q}" for q in asked)) if asked else "")
@@ -724,6 +728,15 @@ def sections_view(c, aid, sections, p, plan, chat):
                 continue
             v["suggestions"] = p["suggestions"]
             v["looking"] = p["looking"]
+        elif k == "lectures":
+            if not (p.get("course") or {}).get("lectures"):
+                continue
+            v["lectures"] = p["course"]["lectures"]
+            v["url"] = p["course"].get("url")
+        elif k == "readings":
+            if not (p.get("course") or {}).get("readings"):
+                continue
+            v["readings"] = p["course"]["readings"]
         out.append(v)
     return out
 
@@ -743,9 +756,10 @@ def extra(c, aid, p):
     plan = plan_view(c, _load(a["plan"]), p["items"])
     layout = _load(a["layout"])
     draft = _load(a["layout_draft"])
+    plain = COURSE if a["course"] else DEFAULT
     return {"plan": plan, "plan_draft": plan_view(c, _load(a["plan_draft"]), p["items"]),
-            "sections": sections_view(c, aid, layout["sections"] if layout else DEFAULT, p, plan, chat),
-            "layout": layout["sections"] if layout else None, "raw": layout["sections"] if layout else DEFAULT,
+            "sections": sections_view(c, aid, layout["sections"] if layout else plain, p, plan, chat),
+            "layout": layout["sections"] if layout else None, "raw": layout["sections"] if layout else plain,
             "draft": sections_view(c, aid, draft["sections"], p, plan, chat) if draft else None,
             "chat": chat, "sources": [{"ref": x["ref"], "title": x["title"], "kind": x["kind"]} for x in _things(c, aid)],
             "working": {"plan": (aid, "plan") in _working, "layout": (aid, "layout") in _working},

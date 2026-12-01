@@ -43,6 +43,14 @@ There are a few ways:
 
 A post from the Feed gets saved to the Library as it goes into an area, the same as Save to Library would do, since the Feed lets go of what I've seen after a while and the area would lose it. Its highlights and my place go along, and if I'm reading it at the time, the page switches to the saved copy.
 
+## Courses
+
+A course I keep on the server, a folder of lecture videos, can be an area of its own. On Areas, **New course** lists the course folders there are, by who gives them, and **Add** brings one in: its lectures go into the Library as videos with their transcripts (see [Videos and podcasts](videos-and-podcasts.md)), and the course gets an area named after it. A course that's in already has **Open**, and **Read again**, which picks up lectures added to the folder since.
+
+A course's page starts with its band: the course's picture, who gives it, how many lectures I've watched out of how many, how long is left, and one button for the lecture to go on with, which says **Start**, **Continue** or **Next**. A lecture counts as far along as it has actually played, and it's watched once it has played to the end. Under the band, **Lectures** has every lecture in order with its length, a tick on the ones I've watched and a bar on the one I'm in the middle of, and **Readings** has the course's reading list. A reading that's a book I have opens that book, and one I don't have gets **Find**, which looks for it with Shelfmark. An essay is looked for by the book it's in.
+
+The reading list comes from a file called `Recommended Reading.txt` beside the lectures, a line a reading, like `Plato, Phaedo` or `Thomas Nagel, "Death," in Mortal Questions (1979)`. Everything else about an area works for a course too: Everything, Plan and Ask, Rearrange, and adding more things of my own. Daf never writes anything into the course's folder.
+
 ## The helper
 
 When an area has suggestions on, the helper looks for books, articles, videos and feeds that someone learning that subject would want, given the goal and what's already there. Each suggestion has **Add** and **×**. Add saves an article or a video to the Library, follows a feed, or puts a book in as Wanted, and in every case it goes into the area. × sets it aside, and the helper remembers not to suggest it again. **Find more** asks again.

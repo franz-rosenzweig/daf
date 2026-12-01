@@ -41,7 +41,8 @@ def shelves(conn, settings):
         "SELECT * FROM docs WHERE where_ = 'library' AND status NOT IN ('archive', 'deleted') AND progress BETWEEN 3 AND 95 ORDER BY COALESCE(opened, added) DESC LIMIT 8")]
     out["continue"] = books + docs
 
-    lib = [dict(r) for r in conn.execute("SELECT * FROM docs WHERE where_ = 'library' AND status IN ('inbox', 'later') ORDER BY added DESC LIMIT 300")]
+    # (a course's lectures have their own page in Learn: they'd fill these rows; one being watched is still in Continue)
+    lib = [dict(r) for r in conn.execute("SELECT * FROM docs WHERE where_ = 'library' AND status IN ('inbox', 'later') AND id NOT LIKE 'lec:%' ORDER BY added DESC LIMIT 300")]
     out["recent"] = [_doc_card(r) for r in lib if (r["added"] or 0) > now - 7 * 86400][:12]
     out["quick"] = [_doc_card(r) for r in lib if _mins(r) and _mins(r) <= 10][:12]
     out["long"] = [_doc_card(r) for r in lib if _mins(r) and _mins(r) >= 30][:12]

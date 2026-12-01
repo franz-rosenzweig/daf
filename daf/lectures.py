@@ -52,6 +52,12 @@ def inside(p):
     return real if real == r or r in real.parents else None
 
 
+def order_key(name):
+    """Lectures in their order: by the number a name starts with (2 before 10), then by the name."""
+    m = re.match(r"^\s*(\d+)", name)
+    return (int(m.group(1)) if m else 10 ** 9, name.casefold())
+
+
 def doc_id(rel):
     return "lec:" + hashlib.sha1(Path(rel).as_posix().encode()).hexdigest()[:16]
 
@@ -210,7 +216,7 @@ def scan(conn, folder):
     d = inside(folder if Path(folder).is_absolute() else r / folder)
     if not d or not d.is_dir():
         raise ValueError("Not a folder in the lectures folder")
-    videos = sorted((p for p in d.iterdir() if p.suffix.lower() in VIDEO and p.is_file() and inside(p)), key=lambda p: p.name.casefold())
+    videos = sorted((p for p in d.iterdir() if p.suffix.lower() in VIDEO and p.is_file() and inside(p)), key=lambda p: order_key(p.name))
     now, added, updated, ids, course = int(time.time()), 0, 0, [], None
     for i, v in enumerate(videos):
         rel = v.relative_to(r).as_posix()

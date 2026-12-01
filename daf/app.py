@@ -2996,7 +2996,7 @@ def _area_err(fn, *a):
 def get_areas(ref: list[str] = Query([]), c=Depends(conn)):
     """The areas; with ref (one or more), also the areas that has (or all of them have) in."""
     from . import areas
-    return {"areas": areas.list_areas(c), "in": areas.areas_of(c, ref) if ref else []}
+    return {"areas": areas.list_areas(c), "in": areas.areas_of(c, ref) if ref else [], "courses": bool(config.LECTURES)}
 
 
 @app.post("/api/areas", dependencies=[Depends(user)])
@@ -3006,6 +3006,24 @@ def post_area(b=Depends(json_body), c=Depends(conn)):
     if b.get("suggest", True) is not False:
         areas.suggest_start(aid)
     return {"id": aid, "areas": areas.list_areas(c)}
+
+
+@app.get("/api/courses", dependencies=[Depends(user)])
+def get_courses(c=Depends(conn)):
+    """The course folders under the lectures folder, each with its area when it's a course in Learn already (courses.py)."""
+    from . import courses
+    return {"folders": courses.folders(c)}
+
+
+@app.post("/api/courses", dependencies=[Depends(user)])
+def post_course(b=Depends(json_body), c=Depends(conn)):
+    """A course folder into Learn: {folder}. Its lectures into the Library, and an area for it (made, or brought up to date)."""
+    from . import areas, courses
+    try:
+        r = courses.add(c, str((b if isinstance(b, dict) else {}).get("folder") or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return dict(r, areas=areas.list_areas(c))
 
 
 @app.put("/api/areas/order", dependencies=[Depends(user)])

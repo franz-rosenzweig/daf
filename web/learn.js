@@ -31,7 +31,7 @@ const XI = '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><
 const takeBtn = ref => '<button class="lnrx" type="button" data-ln-x="' + esc(ref) + '" aria-label="Take out">' + XI + '</button>';
 
 L.load = async () => {
-  try { L.areas = (await api('/api/areas')).areas; } catch(e){ L.areas = L.areas || []; }
+  try { const r = await api('/api/areas'); L.areas = r.areas; L.courses = !!r.courses; } catch(e){ L.areas = L.areas || []; }
   if (C.Look && C.Look.on && C.Look.side) C.Look.side();
   return L.areas;
 };
@@ -71,7 +71,8 @@ function drawHome(list){
       '<span class="lnbody"><input class="field lnrename" data-ln-name value="' + esc(a.name) + '" aria-label="Name"><span class="lncount">' + esc(a.counts) + '</span></span></div>'
     : '<a class="lncard" href="#learn/' + enc(a.id) + '" style="' + tint(a) + '">' + art(a) +
       '<span class="lnbody"><b class="lnname">' + esc(a.name) + '</b><span class="lncount">' + esc(a.counts) + '</span>' + (a.month ? '<span class="lnmonth">' + esc(a.month) + '</span>' : '') + '</span></a>';
-  page.innerHTML = '<div class="lngrid"' + (editing ? ' data-dlist="areas"' : '') + '>' + list.map(card).join('') + '<button class="lnnew" data-ln="new">' + PLUS + '<span>New area</span></button></div>';
+  page.innerHTML = '<div class="lngrid"' + (editing ? ' data-dlist="areas"' : '') + '>' + list.map(card).join('') + '<button class="lnnew" data-ln="new">' + PLUS + '<span>New area</span></button>' +
+    (L.courses ? '<button class="lnnew" data-ln="cnew">' + PLUS + '<span>New course</span></button>' : '') + '</div>';
 }
 
 /* ---------- an area ---------- */
@@ -127,8 +128,14 @@ function draw(){
   if (P.editing && !det) bar.insertAdjacentHTML('beforebegin', '<button class="btn sm" data-ln="details">Details</button>'); else if (!P.editing && det) det.remove();
   // what's being typed in Ask stays as it was
   const q = $('#lnaskq'), typed = q ? q.value : '', had = q && document.activeElement === q;
-  const band = '<section class="lnband" style="' + tint(a) + '"><span class="lnbt"><h2>' + esc(a.name) + '</h2>' + (a.goal ? '<span>' + esc(a.goal) + '</span>' : '') + '</span>' +
-    '<span class="lnbstat"><b>' + a.done + ' of ' + a.n + '</b>' + (a.month ? '<span>' + esc(a.month) + '</span>' : '') + '</span></section>' +
+  const k = p.course;                  // a course (courses.py): its picture, who gives it, how far along, and the lecture to go on with
+  const band = (k ? '<section class="lnband lncourse" style="' + tint(a) + '">' + (k.poster ? '<img class="lnbpic" src="' + esc(k.poster) + '" alt="" onerror="this.remove()">' : '') +
+      '<span class="lnbt"><h2>' + esc(a.name) + '</h2><span>' + esc([k.lecturer, k.provider].filter(Boolean).join(' · ') || a.goal) + '</span>' +
+      '<span class="lnbbar"><span style="width:' + (k.total ? Math.round(k.watched / k.total * 100) : 0) + '%"></span></span></span>' +
+      '<span class="lnbstat"><b>' + k.watched + ' of ' + k.total + '</b>' + (k.left ? '<span>' + esc(k.left) + ' left</span>' : '') + '</span>' +
+      (k.next ? '<a class="lnbgo" href="#' + esc(k.next.go) + '"><i>' + (k.next.pct >= 1 ? 'Continue' : k.watched ? 'Next' : 'Start') + '</i><b>' + esc(k.next.title) + '</b></a>' : '') + '</section>'
+    : '<section class="lnband" style="' + tint(a) + '"><span class="lnbt"><h2>' + esc(a.name) + '</h2>' + (a.goal ? '<span>' + esc(a.goal) + '</span>' : '') + '</span>' +
+    '<span class="lnbstat"><b>' + a.done + ' of ' + a.n + '</b>' + (a.month ? '<span>' + esc(a.month) + '</span>' : '') + '</span></section>') +
     '<nav class="lntabs" aria-label="' + esc(a.name) + '">' + TABS.map(t => '<a class="lntab' + (t[0] === P.tab ? ' on' : '') + '" href="#learn/' + enc(a.id) + (t[0] === 'overview' ? '' : '/' + t[0]) + '"' +
       (t[0] === P.tab ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'ask' && p.chat.some(x => x.state === 'asking') || t[0] === 'plan' && p.working.plan ? '<span class="lndotw"></span>' : '') + '</a>').join('') + '</nav>';
   page.innerHTML = band + '<div class="lntabbody">' + ({ overview, all: everything, plan: planTab, ask: askTab }[P.tab])(p) + '</div>';
@@ -137,8 +144,9 @@ function draw(){
 }
 
 /* Overview: the sections */
-const SNAME = { plan: 'This week', continue: 'Continue', next: 'Up next', highlights: 'Highlights', things: 'Things', questions: 'Questions', feeds: 'Feeds', suggestions: 'Suggestions' };
-const ADDABLE = ['plan', 'continue', 'next', 'highlights', 'questions', 'feeds', 'suggestions'];
+const SNAME = { plan: 'This week', continue: 'Continue', next: 'Up next', highlights: 'Highlights', things: 'Things', questions: 'Questions', feeds: 'Feeds', suggestions: 'Suggestions',
+  lectures: 'Lectures', readings: 'Readings' };
+const ADDABLE = ['plan', 'continue', 'next', 'highlights', 'questions', 'feeds', 'suggestions'], COURSE_ADDABLE = ['lectures', 'readings'];
 function overview(p){
   const tools = '<div class="lntools">' + (p.working.layout ? spin('Arranging…') : '<button class="btn sm" data-ln="rearrange">' + SPARK + 'Rearrange</button>') +
     (p.failed.layout && !p.working.layout ? '<span class="mute tiny">' + esc(p.failed.layout) + '</span>' : '') + '</div>';
@@ -146,7 +154,7 @@ function overview(p){
     '<div class="lnsecs">' + p.draft.map(s => section(s, false, 0, true)).join('') + '</div>';
   const raw = rawLayout(p);
   return tools + '<div class="lnsecs" data-dlist="sections">' + p.sections.map(s => section(s, P.editing, raw.length)).join('') + '</div>' +
-    (P.editing ? '<div class="lnaddsec"><span class="mute tiny">Add</span>' + ADDABLE.map(k => '<button class="lnchip" data-ln-addsec="' + k + '">' + SNAME[k] + '</button>').join('') +
+    (P.editing ? '<div class="lnaddsec"><span class="mute tiny">Add</span>' + (p.course ? COURSE_ADDABLE : []).concat(ADDABLE).map(k => '<button class="lnchip" data-ln-addsec="' + k + '">' + SNAME[k] + '</button>').join('') +
       (p.layout ? '<span class="spacer"></span><button class="btn sm" data-ln="plain">Plain</button>' : '') + '</div>' : '');
 }
 // the layout as it's kept (or the plain one), to change by hand: every section, shown or not (s.at is its place)
@@ -172,6 +180,14 @@ function section(s, editable, n, draft){
       x.n + (x.n === 1 ? ' source' : ' sources') + '</i></span></a>').join('');
   else if (s.kind === 'feeds') body = '<div' + (draft ? '' : ' data-dlist="items"') + '>' + s.feeds.map(f => feedRow(f)).join('') + '</div>';
   else if (s.kind === 'suggestions') body = suggRows(s.suggestions, s.looking, P.data.error);
+  else if (s.kind === 'lectures') { side = s.url ? '<a class="tiny" href="' + esc(s.url) + '" target="_blank" rel="noopener">Course page</a>' : '';
+    body = '<div class="lnlecs">' + s.lectures.map(x => '<a class="lnlec' + (x.st === 'Done' ? ' done' : '') + '" href="#' + esc(x.go) + '"><span class="lnnum">' + (x.st === 'Done' ? CHECK : x.n) + '</span>' +
+      '<span class="lnrt"><b>' + esc(x.title.replace(/^\d+\.\s*/, '')) + '</b>' + (x.st !== 'Done' && x.pct >= 1 ? '<span class="lnbar"><span style="width:' + x.pct + '%"></span></span>' : '') + '</span>' +
+      '<span class="lnlen">' + esc(x.len) + '</span></a>').join('') + '</div>'; }
+  else if (s.kind === 'readings') body = '<div class="lnreads">' + s.readings.map(r => {
+      const b = r.book, sub = esc([r.by, r.in && 'in ' + r.in].filter(Boolean).join(' · '));
+      return b ? '<a class="lnread" href="#' + esc(b.go) + '">' + pic(b) + '<span class="lnrt"><b>' + esc(r.title) + '</b><i>' + sub + '</i></span><span class="lnst' + (b.st === 'Done' ? ' done' : b.st === 'New' ? ' new' : '') + '">' + esc(b.st) + '</span></a>'
+        : '<div class="lnread"><span class="lnrt"><b>' + esc(r.title) + '</b><i>' + sub + '</i></span><button class="btn sm" data-ln-find="' + esc(r.find) + '">Find</button></div>'; }).join('') + '</div>';
   return '<section class="card lnsec lnsec-' + s.kind + (s.wide ? ' wide' : '') + '"' + (draft ? '' : ' data-drow data-at="' + s.at + '"') + '><div class="cardh">' + (draft ? '' : GRIP) +
     '<h2>' + esc(title) + '</h2><span class="spacer"></span>' + side + ed + '</div>' + body + '</section>';
 }
@@ -309,6 +325,18 @@ function see(s){
 }
 
 /* ---------- the sheets ---------- */
+// New course: the course folders on the server (courses.py); one that's a course already opens, and can be read again
+async function courseSheet(){
+  const m = sheet('<h2>New course</h2><div id="lncourses" class="lncourses"><p class="mute">…</p></div><div class="lnbtns"><span class="spacer"></span><button class="btn" data-act="close">Close</button></div>', true);
+  let r;
+  try { r = await api('/api/courses'); } catch(e){ const b = $('#lncourses'); if (b) b.innerHTML = '<p class="mute">' + esc(e.message) + '</p>'; return; }
+  const box = m.querySelector('#lncourses'); if (!box) return;
+  let last = '';
+  box.innerHTML = r.folders.length ? r.folders.map(f => { const head = [f.provider, f.lecturer].filter(Boolean).join(' · '), h = head !== last ? '<h3>' + esc(head) + '</h3>' : ''; last = head;
+    return h + '<div class="lncrow"><span class="lnrt"><b>' + esc(f.name) + '</b><i>' + f.lectures + (f.lectures === 1 ? ' lecture' : ' lectures') + '</i></span>' +
+      (f.area ? '<button class="btn sm" data-ln-course="' + esc(f.folder) + '">Read again</button><a class="btn sm" href="#learn/' + enc(f.area) + '" data-act="close">Open</a>'
+        : '<button class="btn sm primary" data-ln-course="' + esc(f.folder) + '" data-new="1">Add</button>') + '</div>'; }).join('') : '<p class="mute">No courses</p>';
+}
 function areaSheet(a){
   const m = sheet('<h2>' + (a ? 'Area' : 'New area') + '</h2>' +
     '<input class="field" id="lnname" placeholder="Name" autocomplete="off" value="' + esc(a ? a.name : '') + '">' +
@@ -544,12 +572,20 @@ async function takeOut(ref, bad){
 /* ---------- clicks ---------- */
 document.addEventListener('click', async e => {
   const t = e.target.closest && e.target.closest('[data-ln],[data-ln-color],[data-ln-del],[data-ln-move],[data-ln-kind],[data-ln-up],[data-ln-down],[data-ln-rm],[data-ln-take],[data-ln-skip],[data-ln-pick],[data-ln-addref],[data-ln-find],' +
-    '[data-ln-sup],[data-ln-sdown],[data-ln-srm],[data-ln-addsec],[data-ln-tick],[data-ln-padd],[data-ln-mins],[data-ln-weeks],[data-ln-forget],[data-ln-oadd],[data-ln-any],[data-ln-goq],[data-ln-mkarea],[data-ln-to],[data-ln-x],[data-ln-out],[data-ln-sx]');
+    '[data-ln-course],[data-ln-sup],[data-ln-sdown],[data-ln-srm],[data-ln-addsec],[data-ln-tick],[data-ln-padd],[data-ln-mins],[data-ln-weeks],[data-ln-forget],[data-ln-oadd],[data-ln-any],[data-ln-goq],[data-ln-mkarea],[data-ln-to],[data-ln-x],[data-ln-out],[data-ln-sx]');
   if (!t) return;
   const d = t.dataset, cardId = (t.closest('[data-id]') || {}).dataset;
   try {
     if (d.ln === 'edit') { editing = !editing; t.textContent = editing ? 'Done' : 'Edit'; drawHome(L.areas || []); }
     else if (d.ln === 'new' || d.ln === 'pnew') { areaSheet(null); $('#modal').dataset.lnthen = d.ln === 'pnew' ? '1' : ''; }
+    else if (d.ln === 'cnew') courseSheet();
+    else if (d.lnCourse) {
+      t.disabled = true; t.textContent = d.new ? 'Adding…' : 'Reading…';
+      try { const r = await api('/api/courses', { method: 'POST', body: JSON.stringify({ folder: d.lnCourse }) });
+        L.areas = r.areas; if (C.Look && C.Look.on && C.Look.side) C.Look.side();
+        if (d.new) { C.closeModal(); location.hash = 'learn/' + enc(r.area); } else { toast(r.added ? r.added + ' new' : 'Nothing new'); courseSheet(); }
+      } catch(err){ t.disabled = false; t.textContent = d.new ? 'Add' : 'Read again'; throw err; }
+    }
     else if (d.ln === 'save') {
       const m = $('#modal'), name = $('#lnname').value.trim(); if (!name) { $('#lnname').focus(); return; }
       const body = { name, goal: $('#lngoal').value.trim(), color: (m.querySelector('[data-ln-pick].on') || {}).dataset.lnPick, suggest: $('#lnsug').checked };
