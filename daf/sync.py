@@ -225,6 +225,13 @@ def manga_index():
         manga.refresh_index()
     except Exception:  # noqa: BLE001
         log.exception("manga index")
+    try:
+        from . import manga
+        n = manga.from_kindle()             # the Kindle's furthest pages to Komga (asks Komga, so outside run() too)
+        if n:
+            log.info("manga: %d volumes read on the Kindle sent to Komga", n)
+    except Exception:  # noqa: BLE001
+        log.exception("manga from the kindle")
 
 
 def full_articles():
