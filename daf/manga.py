@@ -37,6 +37,7 @@ CACHE = config.STATE / "cache" / "manga"           # rebuilt from Komga at will:
 CACHE_MAX = 3 * 1024 ** 3
 SIZES = (400, 900, 1300, 1800, 2400)       # long side of a page as stored, in pixels (400: the thumbnail grid)
 UA = "Daf (personal reading app)"
+SOURCES_ROOT = "/data/manga-sources"     # Komga's library of chapters downloaded from manga sources (msources.py)
 
 
 class MangaError(Exception):
@@ -98,7 +99,9 @@ def library(force=False, max_age=60):
         if _lib["data"] and not force and time.time() - _lib["at"] < max_age:
             return _lib["data"]
         _, accts = _conf()
+        src_libs = _sources_libraries(accts)
         series = {s["id"]: {"id": s["id"], "name": display(s["metadata"].get("title") or s["name"]), "folder": s["name"],
+                            "library": s.get("libraryId"), "src": s.get("libraryId") in src_libs,
                             "count": s["booksCount"], "direction": s["metadata"].get("readingDirection") or "",
                             "status": s["metadata"].get("status"), "summary": s["metadata"].get("summary") or "",
                             "genres": list(s["metadata"].get("genres") or []), "tags": list(s["metadata"].get("tags") or [])}
@@ -125,6 +128,19 @@ def library(force=False, max_age=60):
                     cur["at"] = p["at"]
         _lib.update(at=time.time(), data={"series": series, "books": books})
         return _lib["data"]
+
+
+def _sources_libraries(accts):
+    """Komga's libraries of chapters downloaded from manga sources (msources.py): the one whose folder
+    is SOURCES_ROOT. Only an admin is told a library's folder, so each account is asked in turn."""
+    for who in accts:
+        try:
+            libs = _req("/api/v1/libraries", who) or []
+        except MangaError:
+            continue
+        if any(lib.get("root") for lib in libs):
+            return {lib["id"] for lib in libs if (lib.get("root") or "").rstrip("/") == SOURCES_ROOT}
+    return set()
 
 
 def display(name):
@@ -159,8 +175,9 @@ def _summary(lib, s):
 
 
 def shelf():
+    """The Library: every series but the downloads from sources (they're under Sources, with their chapters)."""
     lib = library()
-    cards = [_summary(lib, s) for s in lib["series"].values()]
+    cards = [_summary(lib, s) for s in lib["series"].values() if not s.get("src")]
     going = sorted([c for c in cards if c["last"] and c["next"]], key=lambda c: -c["last"])
     return {"continue": going[:12], "series": sorted(cards, key=lambda c: c["name"].lower())}
 
@@ -258,12 +275,23 @@ def _note_crop(bid, n, im):
     return im
 
 
+def _fetch_page(bid, n):
+    """(bytes, media type) of page n as it is: Komga's, or a source chapter's through the engine (msources.py)."""
+    if bid.startswith("src-"):
+        from . import msources
+        try:
+            return msources.page_bytes(bid, int(n))
+        except msources.SourceError as e:
+            raise MangaError(str(e)) from e
+    return _req(f"/api/v1/books/{bid}/pages/{int(n)}", raw=True, timeout=60)
+
+
 def crop_box(bid, n):
     """Where page n's cropped picture is on the whole page, as fractions [left, top, right, bottom]
     ([0, 0, 1, 1] when nothing was trimmed), so a pen's strokes stay on the drawing either way."""
     p = CACHE / bid / f"{int(n)}-crop.json"
     if not p.exists():
-        data, _ = _req(f"/api/v1/books/{bid}/pages/{int(n)}", raw=True, timeout=60)
+        data, _ = _fetch_page(bid, n)
         from PIL import Image
         try:
             im = Image.open(io.BytesIO(data))
@@ -285,7 +313,7 @@ def page_image(bid, n, want=1800, crop=False):
     if p.exists():
         os.utime(p)
         return p.read_bytes(), "image/webp"
-    data, ctype = _req(f"/api/v1/books/{bid}/pages/{int(n)}", raw=True, timeout=60)
+    data, ctype = _fetch_page(bid, n)
     from PIL import Image
     try:
         im = Image.open(io.BytesIO(data))
@@ -338,11 +366,20 @@ def prune():
 def beat(conn, settings, bid, seconds, at=None):
     """Reading manga in Daf, in short beats: one session per series per day."""
     seconds = max(0, min(90, int(seconds)))
-    lib = _lib["data"] or library()
-    b = lib["books"].get(bid)
-    if not seconds or not b:
+    if not seconds:
         return
-    s = lib["series"].get(b["series"]) or {}
+    if bid.startswith("src-"):                       # a chapter from a source: its series is the engine's
+        from . import msources
+        try:
+            series_id, series_name, book_name = msources.beat_info(bid)
+        except (msources.SourceError, KeyError):
+            return
+    else:
+        lib = _lib["data"] or library()
+        b = lib["books"].get(bid)
+        if not b:
+            return
+        series_id, series_name, book_name = b["series"], (lib["series"].get(b["series"]) or {}).get("name") or b["name"], b["name"]
     now = int(time.time())
     try:
         at = int(at) if at is not None else now
@@ -351,12 +388,12 @@ def beat(conn, settings, bid, seconds, at=None):
     if not (now - 7 * 86400 <= at <= now + 60):
         at = now
     day = datetime.fromtimestamp(at, T.tz_of(settings)).date().isoformat()
-    sid = f"manga:{b['series']}:{day}"
+    sid = f"manga:{series_id}:{day}"
     # One statement, so two first beats at once can't both try to make the session.
     conn.execute("INSERT INTO sessions (id, source, origin, item, title, author, start, seconds, day, private, note) "
                  "VALUES (?, 'manga', 'daf-read', ?, ?, NULL, ?, ?, NULL, 0, ?) "
                  "ON CONFLICT(id) DO UPDATE SET seconds = seconds + excluded.seconds, note = excluded.note",
-                 (sid, b["series"], s.get("name") or b["name"], T.beat_start(at, seconds, settings), seconds, b["name"]))
+                 (sid, series_id, series_name, T.beat_start(at, seconds, settings), seconds, book_name))
 
 
 # ---- which of Daf's books are manga volumes ------------------------------------------------
@@ -481,7 +518,7 @@ def set_prefs(conn, defaults=None, series=None):
         d["defaults"].update({k: v for k, v in defaults.items() if isinstance(k, str) and len(k) < 40})
     if isinstance(series, dict):
         for sid, v in series.items():
-            if isinstance(v, dict) and re.fullmatch(r"[0-9A-Za-z]{6,40}", sid or ""):
+            if isinstance(v, dict) and re.fullmatch(r"[0-9A-Za-z]{6,40}|src-\d{1,12}", sid or ""):
                 if v.get("_clear"):
                     d["series"].pop(sid, None)
                 else:

@@ -1,4 +1,4 @@
-/* Manga: Komga's library, read in Daf (daf/manga.py).
+/* Manga: Komga's library, read in Daf (daf/manga.py). Sources, its other half, is msources.js.
    #manga            every series, and the ones under way
    #manga/<series>   its volumes
    #mread/<book>[/<page>]   the reader, full screen: right to left (manga), left to right, or one
@@ -30,7 +30,7 @@ function continueCard(s){
 // The search in the bar finds a series by its name, on the page (every series is here already).
 let shelf = null;
 async function shelfView(){
-  $('#main').innerHTML = '<div class="top"><h1>Manga</h1><span class="spacer"></span>' + C.Find.html('manga', 'Search manga', drawShelf) + '</div><div class="page"><span class="mute">Loading…</span></div>';
+  $('#main').innerHTML = '<div class="top"><h1>Manga</h1>' + (M.tabs ? M.tabs('manga') : '') + '<span class="spacer"></span>' + C.Find.html('manga', 'Search manga', drawShelf) + '</div><div class="page"><span class="mute">Loading…</span></div>';
   try { shelf = await C.swr('/api/manga'); }
   catch(e){ $('#main .page').innerHTML = '<p class="mute">Komga didn’t answer: ' + esc(e.message) + '</p>'; return; }
   drawShelf();
@@ -109,7 +109,11 @@ document.addEventListener('click', async e => {
   } catch(err){ toast(err.message); }
   drawDownloads();
 });
-C.views.manga = args => { const sid = args && args[0] ? decodeURIComponent(args[0]) : null; return sid ? seriesView(sid) : shelfView(); };
+C.views.manga = args => {
+  const sid = args && args[0] ? decodeURIComponent(args[0]) : null;
+  if (sid && sid.startsWith('src-')) { location.replace('#msrc/m/' + sid.slice(4)); return; }   // a series from a source (msources.js)
+  return sid ? seriesView(sid) : shelfView();
+};
 
 /* The reader is web/mreader.js. */
 })();

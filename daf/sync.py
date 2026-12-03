@@ -225,6 +225,14 @@ def manga_index():
         manga.refresh_index()
     except Exception:  # noqa: BLE001
         log.exception("manga index")
+    try:                                    # chapters from sources finished on the Kindle are read there too
+        from . import msources
+        if msources.ready():
+            n = msources.from_komga()
+            if n:
+                log.info("manga sources: %d chapter(s) finished in Komga marked read", n)
+    except Exception:  # noqa: BLE001
+        log.exception("manga sources from Komga")
 
 
 def full_articles():

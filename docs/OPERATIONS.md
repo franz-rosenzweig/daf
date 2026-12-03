@@ -509,6 +509,31 @@ Komga is the library and Daf is where it's read; nothing is copied out of Komga.
   Preferences card and the Sources check. It used Suwayomi's tracker until Suwayomi was retired the same day;
   what Suwayomi's reader had marked read is kept in `suwayomi-snapshot.json` and still counts.
 
+
+### Manga sources (`daf/msources.py`, `web/msources.js`, 2026-12-03)
+
+Mihon/Tachiyomi extensions, run by Suwayomi's server as an engine with no screens of its own (the `suwayomi`
+container: `WEB_UI_ENABLED=false`, basic auth as `daf`, the password in `/srv/docker/suwayomi/daf-password`,
+published on 127.0.0.1:4567 only). Daf talks to its GraphQL API (`gql()`); no repo is built in.
+
+- **Pages:** `#msrc` (followed series, installed sources, the download queue), `#msrc/ext` (repos, extensions,
+  languages, 18+, download new chapters), `#msrc/s/<source>[/latest|/search/<q>]`, `#msrc/find/<q>` (every
+  source at once, six at a time, 45 s at most), `#msrc/m/<manga>`. Routes are `/api/msrc/...`.
+- **Reading:** a chapter is the book `src-<chapter id>` to `/api/manga/books/...`, so `web/mreader.js` reads it
+  unchanged; its series is `src-<manga id>` (per-series reader settings work). Pages go through
+  `manga.page_image` (shrunk and cached like Komga's). Progress goes to the engine (`lastPageRead`, `isRead`);
+  minutes are source `manga`, one session per series a day.
+- **Following** is the engine's library; its update runs every 12 hours. On first use Daf turns off its
+  "skip series not started / with unread chapters" so every followed series is checked.
+- **Downloads** are CBZ with ComicInfo.xml in `/srv/media/manga-sources/mangas/<source>/<series>/`, mounted
+  read-only in Komga as `/data/manga-sources`, the **Sources** library (ComicInfo import on). `manga.shelf()`
+  leaves that library out (found by its folder, which only an admin account is told).
+- **From the Kindle:** after each sync, `msources.from_komga()` marks read the downloaded chapters that Komga
+  has as completed (series folder = the engine's title with `\/:*?"<>|` as `_`, book number = chapter number).
+- **AniList:** a finished chapter pushes the highest read chapter number (forward only, on a thread of its
+  own). Links live in kv `msrc_anilist` (`{manga id: {id, title, url}}`, `{id: null}` = no match or unlinked);
+  automatic only when the title is AniList's name for exactly one manga. Daf's choices are kv `msrc_prefs`.
+
 ## Offline
 
 What you do with no network is kept on the device and goes to the server when it's back; what you read

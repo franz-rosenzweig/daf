@@ -39,6 +39,7 @@ bin/daf set-password --user yourname
 | `DAF_SHELFMARK_URL` | Shelfmark, for finding and downloading books in Add a book | `http://127.0.0.1:8084` |
 | `DAF_KINDLE_DIR` | where Send to Kindle writes, synced to the Kindle | a `Daf` folder in the Kindle's books |
 | `DAF_KOMGA_CONF`, `DAF_MANGA_ROOT` | Komga's address and keys, and the manga folder | my manga setup |
+| `DAF_SUWAYOMI_URL`, `DAF_SUWAYOMI_PASSWORD_FILE` | the Suwayomi server that runs the manga sources' extensions, and its password | `http://127.0.0.1:4567`, `/srv/docker/suwayomi/daf-password` |
 
 Passwords and keys go in a file called `daf.env` in the state folder, one `NAME=value` per line: `DAF_FRESHRSS_USER` and `DAF_FRESHRSS_PASS` (FreshRSS's API password), `DAF_KARAKEEP_KEY`, `HARDCOVER_API_KEY`, `SHELFMARK_API_KEY`, and `DAF_CLAUDE_MODEL` if you want a different model (**Preferences → AI** can pick one too). Shelfmark's key can instead live on its own in `shelfmark/daf-api.env` beside the state folder, shared with Shelfmark's container; `DAF_SHELFMARK_KEY_FILE` points somewhere else.
 
