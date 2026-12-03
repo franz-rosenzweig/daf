@@ -5992,7 +5992,7 @@ def offline_plan(request: Request, c=Depends(conn)):
 
 # ---- manga (manga.py): Komga is the library, Daf is where it's read ---------------------------
 
-KOMGA_ID = re.compile(r"^[0-9A-Za-z]{6,40}$")
+KOMGA_ID = re.compile(r"^(?:[0-9A-Za-z]{6,40}|src-\d{1,12})$")     # a Komga id, or a source's chapter (msources.py)
 
 
 def _kid(x):
@@ -6002,12 +6002,12 @@ def _kid(x):
 
 
 def _manga(fn, *a, **k):
-    from . import manga
+    from . import manga, msources
     try:
         return fn(*a, **k)
     except KeyError:
         raise HTTPException(404, "Komga doesn't have that")
-    except manga.MangaError as e:
+    except (manga.MangaError, msources.SourceError) as e:
         raise HTTPException(502, str(e))
 
 
@@ -6025,8 +6025,8 @@ def get_manga_series(sid: str):
 
 @app.get("/api/manga/books/{bid}", dependencies=[Depends(user)])
 def get_manga_book(bid: str, c=Depends(conn)):
-    from . import ink, manga
-    d = _manga(manga.book, _kid(bid))
+    from . import ink, manga, msources
+    d = _manga(msources.book if bid.startswith(msources.PREFIX) else manga.book, _kid(bid))
     d["ink"] = ink.strokes(c, "manga:" + bid)          # what's drawn on its pages with a pen (web/mink.js)
     return d
 
@@ -6083,7 +6083,7 @@ def get_manga_thumb(kind: str, kid: str):
 
 @app.put("/api/manga/books/{bid}/progress", dependencies=[Depends(user)])
 def put_manga_progress(bid: str, b=Depends(json_body)):
-    from . import manga
+    from . import manga, msources
     try:
         page = int(b.get("page") or 1)
     except (TypeError, ValueError):
@@ -6092,6 +6092,8 @@ def put_manga_progress(bid: str, b=Depends(json_body)):
         at = int(b["at"]) if b.get("at") is not None else None
     except (TypeError, ValueError):
         at = None
+    if bid.startswith(msources.PREFIX):              # a source's chapter: its place is the engine's
+        return {"ok": True, "sent": _manga(msources.set_progress, _kid(bid), page, bool(b.get("completed")))}
     sent = _manga(manga.set_progress, _kid(bid), page, bool(b.get("completed")), at)
     return {"ok": True, "sent": sent}
 
@@ -6116,6 +6118,8 @@ from . import soundscape  # noqa: E402 - Sound: the scene's sounds under the boo
 app.include_router(soundscape.router())
 from . import music  # noqa: E402 - Music: your own quiet music under the page, beside Sound (/api/music)
 app.include_router(music.router())
+from . import msources  # noqa: E402 - manga sources: Mihon extensions through the engine (/api/msrc)
+app.include_router(msources.router())
 
 
 @app.get("/api/extension/{name}", dependencies=[Depends(user)])

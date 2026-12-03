@@ -114,11 +114,11 @@ const unitOfPage = i => { const k = RD.units.findIndex(u => u.pages && u.pages.i
 const curPages = () => { const u = RD.units[RD.k]; return u.pages || (u.t === 'end' ? [RD.book.pages.length - 1] : [0]); };
 
 function cardHTML(u){
-  const b = RD.book;
-  if (u.t === 'start') return '<div class="mcard2"><span class="mute">Before this</span><b>' + esc(b.prev_name || 'The previous volume') + '</b>' +
+  const b = RD.book, unit = b.unit || 'volume';       // a source's chapter says chapter (msources.py)
+  if (u.t === 'start') return '<div class="mcard2"><span class="mute">Before this</span><b>' + esc(b.prev_name || 'The previous ' + unit) + '</b>' +
     '<button class="mbtn primary" data-mr="prevvol">Read it</button></div>';
   return '<div class="mcard2"><span class="mute">Finished</span><b>' + esc(b.name) + '</b>' +
-    (b.next ? '<span class="mute">Next</span><b>' + esc(b.next_name || 'the next volume') + '</b><button class="mbtn primary" data-mr="nextvol">Keep reading</button>' : '<span class="mute">Last volume</span>') +
+    (b.next ? '<span class="mute">Next</span><b>' + esc(b.next_name || 'the next ' + unit) + '</b><button class="mbtn primary" data-mr="nextvol">Keep reading</button>' : '<span class="mute">Last ' + unit + '</span>') +
     '<button class="mbtn" data-mr="toseries">Back to the series</button></div>';
 }
 function unitHTML(u){
@@ -237,7 +237,7 @@ function preload(){
 function go(d, opts){
   if (!RD || !paged(RD.p.mode) || RD.busy) return;
   const t = RD.k + d;
-  if (t >= RD.units.length) { if (RD.book.next) otherVolume(RD.book.next); else toast('Last volume'); return; }
+  if (t >= RD.units.length) { if (RD.book.next) otherVolume(RD.book.next); else toast('Last ' + (RD.book.unit || 'volume')); return; }
   if (t < 0) { if (RD.book.prev) otherVolume(RD.book.prev, true); else toast('The start of ' + RD.book.name); return; }
   if (Math.abs(d) > 1 || !RD.p.animate || (opts && opts.instant)) { RD.k = t; slots(); turned(); return; }
   slide(d, (opts && opts.from) || 0);

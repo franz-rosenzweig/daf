@@ -6,11 +6,23 @@ This page covers reading manga in Daf. My manga live in Komga, which already sca
 
 ## Finding a volume
 
-**Manga** in the sidebar shows **Keep reading**, the series you're partway through, and **All series** under it. Open a series for its volumes, and press **Keep reading** or **Read** on one to open it. Manga volumes don't show up in Books, so they don't crowd your novels.
+**Manga** in the sidebar opens on **Library**, my own manga: **Keep reading**, the series you're partway through, and **All series** under it. Open a series for its volumes, and press **Keep reading** or **Read** on one to open it. Manga volumes don't show up in Books, so they don't crowd your novels.
 
 The magnifying glass at the top finds a series by its name as I type, and on a series' page it finds a volume.
 
 In the Mac and Android apps, every volume on a series page has a download button, which keeps it on the device so it reads with no connection. While it downloads, the button shows how far along it is. On Android, **Settings → Books and manga on this device** shows how much is kept, and on the Mac it's **With no connection** in the app's Settings.
+
+## Sources
+
+**Sources**, next to **Library** at the top of the Manga page, is for reading and downloading manga from Mihon (Tachiyomi) extensions, the same ones Mihon and Suwayomi use. The extensions are little Android programs, so Daf can't run them by itself. Suwayomi's server runs them for it, beside Daf on the server, with no screens of its own: Daf does all of that.
+
+- **Extensions** has the repos. I paste a repo's address under **Repos** and press **Add**, the way I would in Mihon, and its extensions show under **Available**. **Install** one and its source shows up on the Sources page. Daf doesn't come with any repo, so what's in it is up to me. **Settings** there picks the languages to show, whether to show 18+ sources, and whether new chapters of the series I follow download by themselves.
+- **A source** opens on its **Popular** series, with **Latest** next to it, and the search box at the top searches that source. The search box on the Sources page searches every source at once.
+- **A series** has its chapters, newest or oldest first. **Read** or **Keep reading** opens the next one in the same reader as my own volumes, with my settings for that series, and the end of a chapter goes on to the next one. **Follow** puts the series on the Sources page, with how many chapters I haven't read, and Daf checks for new chapters twice a day (or now, with **Check for new chapters**). The **…** on a chapter marks it read or unread, or marks every chapter before it read.
+- **Download** (Next 5, Unread or All), or the arrow on one chapter, saves chapters on the server as CBZ files. They go into Komga's **Sources** library, so the Kindle can download them over OPDS like my volumes. A chapter I finish on the Kindle is marked read in Daf too.
+- **AniList:** finishing a chapter sets the series' progress on AniList to that chapter's number, if that's further than AniList has it. Daf links a series to AniList when its title is AniList's name for exactly one manga. When it isn't sure, the series' **…** menu has **Link to AniList**, where I paste the AniList address.
+
+Downloaded series stay under Sources, not in the Library, so a series isn't there twice.
 
 ## The reader
 
