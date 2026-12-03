@@ -1179,6 +1179,19 @@ mark.creveal{background:var(--hl-yellow);box-shadow:inset 0 -2px 0 var(--hl-yell
 ::highlight(daf-speaking){background-color:var(--speak-line)}
 /* Aa → Bold word starts (hl.js H.bionic): a thin outline of the letters' own colour, so nothing moves */
 ::highlight(daf-bionic){-webkit-text-stroke:.035em currentColor}
+/* Aa → Code shape (hl.js H.shape, reader.js shapeBlocks): a sentence a line, its side clauses a step in
+   (--l), a wrapped line hanging under its start, a faint guide for each step past the first, the
+   lines numbered down the article in the margin (not on a phone), the steering words coloured */
+:root{--cs-kw:#7c3aed;--cs-neg:#c0266d;--cs-num:#b45309;--cs-str:#2f7d46;--cs-step:1.6em}
+:root[data-mode="dark"]{--cs-kw:#c4a5ff;--cs-neg:#f48fb6;--cs-num:#f2b462;--cs-str:#8fd3a2}
+#docbody[data-cs="1"]{counter-reset:csl}
+.csl{display:block;position:relative;counter-increment:csl;padding-inline-start:calc(var(--l,0) * var(--cs-step) + .6em);text-indent:-.6em;
+  background:repeating-linear-gradient(to right,var(--line-2,var(--line)) 0 1px,transparent 1px var(--cs-step)) no-repeat var(--cs-step) 0/calc((var(--l,0) - 1) * var(--cs-step)) 100%}
+[dir="rtl"] .csl,[dir="rtl"].csl{background-image:repeating-linear-gradient(to left,var(--line-2,var(--line)) 0 1px,transparent 1px var(--cs-step));background-position:right var(--cs-step) top 0}
+.csl::before{content:counter(csl);position:absolute;inset-inline-start:-3.4em;width:2.4em;text-align:end;text-indent:0;font-size:.62em;line-height:calc(var(--read-lh,1.6) / .62);font-variant-numeric:tabular-nums;font-style:normal;color:var(--fg-3);opacity:.7;pointer-events:none;user-select:none;-webkit-user-select:none}
+.csl.csp{color:var(--fg-2);font-style:italic}
+.csk{color:var(--cs-kw)}.csn{color:var(--cs-neg)}.csd{color:var(--cs-num)}.csq{color:var(--cs-str)}
+@media (max-width:700px){.csl::before{display:none}:root{--cs-step:1.3em}}
 /* the PDF as printed (pdfview.js; text layer rules from pdf.js's pdf_viewer.css) */
 .pdfv{display:flex;flex-direction:column;height:100%;min-height:0}
 .pdfbody{flex:1;min-height:0;display:flex;position:relative}
@@ -1865,6 +1878,7 @@ body.btocsheet .bscrim,body.bpanelsheet .bscrim{display:block;position:fixed;ins
 .look.on{outline:2px solid var(--accent);outline-offset:2px}
 .aamore2{border-top:1px solid var(--line);padding-top:10px}
 .aapop .aabio{font-size:14.5px;min-height:36px;margin-top:-4px}
+.aapop .aabio + .aabio{margin-top:-8px}
 .aamore2 summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none;font-size:14.5px;font-weight:500;padding:2px 0}
 .aamore2 summary::-webkit-details-marker{display:none}
 .aamore2 summary::after{content:"›";color:var(--fg-3);font-size:18px;margin-left:8px;transition:transform .15s}

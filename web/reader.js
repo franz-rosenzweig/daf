@@ -906,6 +906,29 @@ function blockHTML(b, i){
   const cls = (b.t === 'li' ? 'li ' : '') + (R.avatars && b.t === 'p' ? 'tw ' : '') + (i === R.focus ? 'focus' : '');
   return '<' + tag + ' data-i="' + i + '" class="' + cls.trim() + '"' + dirAttr(b.x) + '>' + b.h + '</' + tag + '>';
 }
+// Code shape (Aa; hl.js H.shape): an article's paragraphs, list items and quotations as lines of code. On
+// opening, before the highlights are marked; switched on or off, each of those blocks drawn again from
+// the article's own HTML (shaped or not), its highlights marked again, and the page kept where it was.
+const SHAPED = b => b && !['h2', 'h3', 'pre', 'img', 'pg', 'verse', 'cue'].includes(b.t);
+function shapeBlocks(first){
+  const d = R.doc, body = $('#docbody'); if (!d || !body || !H.shape) return;
+  const on = !!store.get('type', {}).codeshape;
+  if (first ? !on : (body.dataset.cs === '1') === on) return;
+  const main = $('#main'), top = main.getBoundingClientRect().top + 60;
+  const at = first ? null : $$('#docbody [data-i]').find(x => x.getBoundingClientRect().bottom > top), off = at ? at.getBoundingClientRect().top : 0;
+  if (!first) d.highlights.forEach(h => unmark(h.id));
+  $$('#docbody [data-i]').forEach(el => {
+    const i = +el.dataset.i, b = d.blocks[i]; if (!SHAPED(b) || (R.junk && R.junk.has(i)) || el.closest('.tl')) return;
+    if (!first) { el.innerHTML = b.h; el.removeAttribute('data-shaped'); }
+    if (on) H.shape(el);
+  });
+  body.dataset.cs = on ? '1' : '';
+  if (first) return;
+  applyMarks();
+  if (at) { R.keepBar = Date.now() + 900; main.scrollTop += at.getBoundingClientRect().top - off; }
+  if (C.Margin && C.Margin.active()) C.Margin.draw();
+}
+window.addEventListener('daf-type', () => shapeBlocks(false));
 function applyMarks(){
   const d = R.doc, body = $('#docbody'); if (!d || !body) return;
   d.highlights.forEach(h => {
@@ -1140,7 +1163,7 @@ async function readView(id){
     '</span><button class="btn sm" data-ract="full">Load the full article</button></div>';
   h += '</article>' + (d.mins && d.kind !== 'video' && !d.episode && d.blocks.length ? '<div class="rleft" id="rleft" aria-live="off">' + d.mins + ' min left</div>' : '') + '</div><aside class="rpanel" id="rpanel"></aside></div></div>';
   $('#main').innerHTML = h;
-  drawReaderTop(); drawToc(); applyMarks(); drawPanel(); bionicDoc();
+  drawReaderTop(); drawToc(); shapeBlocks(true); applyMarks(); drawPanel(); bionicDoc();
   if (d.kind === 'video') startPlayer(d);
   if (d.episode) startPod(d);
   if (d.preparing || (d.episode && ['queued', 'running'].includes(d.episode.transcript.status))) pollTranscript(d.id);
@@ -1881,6 +1904,7 @@ function openAa(anchor, opts){
     seg('thmode', [['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], th.mode) +
     '<details class="aamore2"' + (R.aaOpen === 'font' ? ' open' : '') + ' data-aasec="font"><summary><span>Font</span><span class="aaval" style="font-family:' + curFace[2].replace(/"/g, '') + ',serif">' + esc(curFace[1]) + '</span></summary><div class="faces">' + faces.map(faceBtn).join('') + '</div></details>' +
     '<label class="aaline aabio"><input type="checkbox" data-type="bionic"' + (store.get('type', {}).bionic ? ' checked' : '') + '> Bold word starts</label>' +
+    (opts.book ? '' : '<label class="aaline aabio"><input type="checkbox" data-type="codeshape"' + (store.get('type', {}).codeshape ? ' checked' : '') + '> Code shape</label>') +
     (opts.book && (t.flow || 'paginated') === 'paginated' ? '<details class="aamore2"' + (R.aaOpen === 'turn' ? ' open' : '') + ' data-aasec="turn"><summary><span>Page turn</span><span class="aaval">' + turn[1] + '</span></summary>' +
       seg('turn', TURNS, turn[0]) + '</details>' : '') +
     '<details class="aamore2"' + (R.aaOpen === 'fine' ? ' open' : '') + ' data-aasec="fine"><summary><span>Spacing, margins, justify</span></summary>' +
@@ -2140,13 +2164,14 @@ document.addEventListener('click', e => {
       else { try { localStorage.removeItem('daf.' + ok); } catch(e){} }
       applyType(); openAa($('[data-bk="aa"]') || ty, { book: true }); return;
     }
-    const key = ok && store.get(ok, null) && k !== 'theme' && k !== 'turn' && k !== 'bionic' ? ok : 'type';
+    const key = ok && store.get(ok, null) && k !== 'theme' && k !== 'turn' && k !== 'bionic' && k !== 'codeshape' ? ok : 'type';
     const tp = key === 'type' ? store.get('type', {}) : C.typeFor(C.curBook());
     if (k === 'size') tp.size = Math.max(14, Math.min(32, (tp.size || 20) + (+v)));
     else if (k === 'measure') tp.measure = Math.max(26, Math.min(56, (tp.measure || 38) + (+v)));
     else if (k === 'spacing') tp.spacing = Math.round(Math.max(1.2, Math.min(2.2, (tp.spacing || 1.6) + (+v) / 10)) * 10) / 10;
     else if (k === 'justify') tp.justify = ty.checked;
     else if (k === 'bionic') tp.bionic = ty.checked;
+    else if (k === 'codeshape') tp.codeshape = ty.checked;
     else tp[k] = v;
     if (key !== 'type') delete tp.theme;
     store.set(key, tp); applyType(); openAa($('[data-ract="aa"]') || $('[data-bk="aa"]') || ty, { book: R.aaBook }); return;

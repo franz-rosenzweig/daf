@@ -32,6 +32,7 @@ rounds go: **here** means the Mac app has it, **not yet** means it's still to co
 - not yet: scanned books (scans.js): a book of pictures of its pages read as the printed book, two facing, up close
 - not yet: page turns (pageturn.js: None, Slide, Curl, in Aa) and the rooms (themes.js: wood, rustic, gothic, cyber)
 - not yet: Bold word starts in Aa (hl.js H.bionic, bionic reading): the first part of every word drawn heavier, over articles and books, without moving the text; on the Mac an attributed-string stroke over the same ranges (H.bionicEnd's rule: 1, 2, or 2 in 5 letters, Hebrew points kept with their letter)
+- not yet: Code shape in Aa, for articles (hl.js H.shape + H.shapeLines, reader.js shapeBlocks): a sentence a line, side clauses a step in, the steering words coloured (English and Hebrew lists), the paragraph's text unchanged so highlights keep their offsets
 - not needed: underlining with the pen (underline.js) is the tablet's
 - here: next in the series and the Hardcover "finished" question near the end
 - here: the time left in the chapter and the book, the page and the percent
