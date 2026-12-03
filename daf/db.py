@@ -341,6 +341,9 @@ CREATE TABLE IF NOT EXISTS area_items (     -- what's in an area, in the order t
 CREATE TABLE IF NOT EXISTS area_suggest (   -- the helper's suggestions for an area: new until added or set aside
   id TEXT PRIMARY KEY, area_id TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, by TEXT, url TEXT,
   state TEXT NOT NULL DEFAULT 'new', made INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS course_work (    -- what Daf makes from a course's lectures (classroom.py): study notes, homework, papers, the final, with my answers
+  area_id TEXT NOT NULL, key TEXT NOT NULL, data TEXT, answers TEXT, state TEXT NOT NULL DEFAULT 'making', error TEXT, made INTEGER, updated INTEGER,
+  PRIMARY KEY (area_id, key));
 CREATE TABLE IF NOT EXISTS area_chat (      -- what's been asked in an area (areaagent.py): the answer is JSON, paragraphs with where each came from
   id TEXT PRIMARY KEY, area_id TEXT NOT NULL, q TEXT NOT NULL, anywhere INTEGER NOT NULL DEFAULT 0, refs TEXT, a TEXT,
   state TEXT NOT NULL DEFAULT 'asking', made INTEGER NOT NULL);

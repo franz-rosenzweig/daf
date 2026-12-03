@@ -115,6 +115,21 @@ def parse_reading(line):
     return {"text": text, "by": by.strip(), "title": title, "book": title, "essay": False, "note": note.strip(), "url": url}
 
 
+def lecture_numbers(note):
+    """The lectures a reading's note names: "Lecture 2" → [2], "Lectures 5 and 6" → [5, 6], "Lectures 1–3" → [1, 2, 3]."""
+    m = re.match(r"^\s*lectures?\s+([\d\s,–-]+(?:\s*(?:and|&)\s*\d+)?)\s*$", note or "", re.I)
+    if not m:
+        return []
+    out = []
+    for part in re.split(r"\s*(?:,|and|&)\s*", m.group(1)):
+        r = re.match(r"^(\d+)\s*[–-]\s*(\d+)$", part.strip())
+        if r and int(r[1]) <= int(r[2]) <= int(r[1]) + 40:
+            out += list(range(int(r[1]), int(r[2]) + 1))
+        elif part.strip().isdigit():
+            out.append(int(part))
+    return sorted(set(out))
+
+
 def _text(path, n=20000):
     p = lectures.inside(path)
     try:
@@ -159,7 +174,7 @@ def add(conn, folder):
     lines = ex["readings"] if isinstance(ex.get("readings"), list) else next((t for t in (_text(d / n) for n in READING) if t), "").splitlines()
     course = {"folder": rel, "lecturer": first["author"] or "", "provider": first["category"] or "", "url": url or ex.get("url"),
               "readings": [x["text"] for x in (parse_reading(str(l)) for l in lines) if x]}
-    for k in ("code", "about", "subjects", "exam"):
+    for k in ("code", "about", "subjects", "exam", "syllabus"):
         if ex.get(k):
             course[k] = ex[k]
     aid = None
@@ -314,8 +329,9 @@ def view(conn, a, things, today=None):
         have = areas._resolve(conn, "book:" + bid) if bid else None
         # Find looks for the book an essay is in (whoever edited it), else for the reading by its author
         readings.append({"title": p["title"], "by": p["by"], "in": p["book"] if p["essay"] else "", "note": p["note"], "book": have, "url": p["url"],
+                         "lectures": lecture_numbers(p["note"]),
                          "find": "" if p["url"] else p["book"] if p["essay"] and p["book"] else " ".join(x for x in (p["title"], p["by"]) if x)})
     return {"folder": c["folder"], "lecturer": c.get("lecturer") or "", "provider": c.get("provider") or "", "url": c.get("url"),
-            "code": c.get("code") or "", "about": c.get("about") or "", "exam": c.get("exam"),
+            "code": c.get("code") or "", "about": c.get("about") or "", "exam": c.get("exam"), "syllabus": c.get("syllabus") or "",
             "poster": poster, "lectures": lecs, "total": len(lecs), "watched": sum(1 for l in lecs if l["st"] == "Done"),
             "left": areas._hm(left) if left >= 60 else "", "next": nxt, "readings": readings, "pace": pace, "done_today": done_today}
