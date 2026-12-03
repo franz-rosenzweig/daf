@@ -261,6 +261,134 @@ H.sentences = el => {
     clear(){ try { win.CSS.highlights.delete('daf-speaking'); } catch(e){} } };
 };
 
+// Code shape (Aa, articles): a paragraph in the shape of code, for eyes that slide off a block of prose.
+// Each sentence starts a line of its own; a side clause (after "because", "which", a colon, a dash, a
+// long comma) goes on the next line a step in, a parenthesis a step further and fainter, and a new
+// sentence starts again at the left. The words that steer a sentence are coloured: and, but, so,
+// because, if (אבל, או, כי, אם, כאשר) in one colour, not, never, no, without, …n't (לא, אין, בלי,
+// אינו) in another, numbers and "quotations" in their own. In Hebrew a word with ו after a comma
+// starts a line too, as "and" does.
+// The paragraph's text stays exactly as it was, letter for letter: the lines are spans wrapped around
+// it and the colours spans inside them, nothing added or taken away, so a highlight's place (its
+// block and offsets), making a new one, read aloud, search and bold word starts all go on working.
+// The line numbers, the steps and the guides are style.css's (.csl). H.shape(el) shapes el once;
+// drawing it again from its HTML takes the shape away (reader.js shapeBlocks).
+const CS = {
+  coord: new Set('and or but so yet nor however therefore thus instead otherwise אבל אך אולם או אלא לכן לפיכך ואילו אז'.split(' ')),
+  sub: new Set('because although though unless whereas which while since if when whenever where who whom whose until once כי אם כאשר אשר למרות בגלל מפני כדי עד אילו כיוון משום שמא'.split(' ')),
+  kw: new Set('and or but so yet nor however therefore thus instead otherwise because although though unless whereas while since if when whenever until then else אבל אך אולם או אלא לכן לפיכך ואילו כי אם כאשר למרות בגלל מפני כדי אילו כיוון משום'.split(' ')),
+  neg: new Set('not no never none nothing nobody nowhere neither cannot without לא אין אינו אינה אינם אינן איני אינני בלי ללא מעולם שום'.split(' ')),
+  abbr: /(?:^|\s)(?:mr|mrs|ms|dr|st|prof|rev|jr|sr|vs|etc|e\.g|i\.e|cf|no|vol|ch|p|pp)\.$/i,
+};
+// A word as the lists have it: small letters, no vowel points or punctuation around it.
+const csWord = w => w.toLowerCase().replace(/[\p{M}״׳]/gu, '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+// What kind of joint a word makes: 'coord' (and, but), 'sub' (because, which) or ''. A Hebrew word with
+// ו before one of them is the same (ואם, וכי), and any Hebrew word with ו right after a comma is an "and".
+const csJoint = (w, prev) => {
+  const c = csWord(w);
+  if (CS.sub.has(c)) return 'sub';
+  if (CS.coord.has(c)) return 'coord';
+  if (/^ו[א-ת]/.test(c)) { if (CS.sub.has(c.slice(1))) return 'sub'; if (CS.coord.has(c.slice(1))) return 'coord'; }
+  if (/[,;]$/.test(prev) && /^ו[א-ת]/.test(c)) return 'coord';
+  return '';
+};
+// The lines of a paragraph's text: [{ at, lvl, paren }], at = where in the text the line starts.
+H.shapeLines = text => {
+  const lines = [], ends = [0];
+  const re = /[.!?…׃]+["'”’»)\]]*\d{0,3}\s+(?=["“‘«(\[]?[\p{Lu}\p{N}א-ת])/gu;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (CS.abbr.test(text.slice(Math.max(0, m.index - 6), m.index + 1))) continue;     // "Dr. Smith"
+    ends.push(m.index + m[0].length);
+  }
+  ends.push(text.length);
+  for (let k = 0; k < ends.length - 1; k++) {
+    const s0 = ends[k], s1 = ends[k + 1], words = [];
+    const wr = /\S+/g; wr.lastIndex = 0;
+    const sent = text.slice(s0, s1);
+    for (let m = wr.exec(sent); m; m = wr.exec(sent)) words.push({ at: s0 + m.index, w: m[0] });
+    if (!words.length) continue;
+    let lvl = 0, start = words[0].at, inParen = false, outer = 0;
+    lines.push({ at: start, lvl: 0 });
+    const len = (a, b) => text.slice(a, b).replace(/\p{M}/gu, '').length;   // letters, not vowel points
+    const brk = (at, l, paren) => { lines.push({ at, lvl: l, paren: !!paren }); start = at; lvl = l; };
+    words.forEach((x, i) => {
+      if (!i) { if (/^\(/.test(x.w) && !/\)/.test(x.w)) { inParen = true; outer = 0; lines[lines.length - 1].paren = true; } return; }
+      const prev = words[i - 1].w, cur = len(start, x.at), rest = len(x.at, s1);
+      if (inParen) {
+        if (/\)[^\p{L}\p{N}]*$/u.test(prev) && !/^[^\p{L}\p{N}(]+$/u.test(x.w)) { inParen = false; brk(x.at, outer); }
+        return;
+      }
+      if (/^\(/.test(x.w) && !/\)[^\p{L}\p{N}]*$/u.test(x.w) && rest >= 12) { outer = lvl; inParen = true; brk(x.at, Math.min(lvl + 1, 4), true); return; }
+      if (/["”»]$/.test(prev) || /^["“„«]/.test(x.w)) return;                           // not inside a quotation's edge
+      const j = csJoint(x.w, prev), comma = /[,;]$/.test(prev);
+      if (j && (comma || (j === 'sub' ? cur >= 24 && rest >= 14 : cur >= 48 && rest >= 20))) brk(x.at, j === 'sub' ? Math.min(lvl + 1, 3) : Math.max(lvl, 1));
+      else if (/:$/.test(prev) && rest >= 10) brk(x.at, Math.min(lvl + 1, 3));
+      else if (/^[–—]$/.test(x.w) && cur >= 20 && rest >= 12) brk(x.at, Math.min(lvl + 1, 3));
+      else if (comma && cur >= 24 && rest >= 12) brk(x.at, Math.max(lvl, 1));
+    });
+  }
+  return lines;
+};
+// The colours: a word, a number or a "quotation" in one text node, in a span of its kind.
+const CSTOK = /([“"«][^”"»\n]{1,160}[”"»])|(\p{N}(?:[\p{N}.,:]*\p{N})?%?)|([\p{L}\p{M}’'״׳]+)/gu;
+function shapeColours(el){
+  const nodes = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT,
+    { acceptNode: n => n.parentElement.closest('a,code,pre,kbd,.csk,.csn,.csd,.csq') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  for (let n = w.nextNode(); n; n = w.nextNode()) nodes.push(n);
+  nodes.forEach(n => {
+    const s = n.data, hits = [];
+    CSTOK.lastIndex = 0;
+    for (let m = CSTOK.exec(s); m; m = CSTOK.exec(s)) {
+      let cls = '';
+      if (m[1]) cls = 'csq';
+      else if (m[2]) { const before = s[m.index - 1] || ' ', after = s[m.index + m[0].length] || ' '; if (/[\s(\[“"‘$£€₪–—-]/.test(before) && !/\p{L}/u.test(after)) cls = 'csd'; }
+      else { const c = csWord(m[3]); cls = CS.neg.has(c) || /n[’']t$/.test(c) ? 'csn' : CS.kw.has(c) || (/^ו/.test(c) && CS.kw.has(c.slice(1))) ? 'csk' : ''; }
+      if (cls) hits.push([m.index, m.index + m[0].length, cls]);
+    }
+    for (let k = hits.length - 1; k >= 0; k--) {
+      const [a, b, cls] = hits[k], r = document.createRange();
+      r.setStart(n, a); r.setEnd(n, b);
+      const sp = document.createElement('span'); sp.className = cls;
+      try { r.surroundContents(sp); } catch(e){}
+    }
+  });
+}
+H.shape = el => {
+  if (!el || el.dataset.shaped) return;
+  const text = el.textContent;
+  if (!/\p{L}/u.test(text)) return;
+  const lines = H.shapeLines(text);
+  if (!lines.length) return;
+  // each line in turn: what's left of the paragraph up to where the next line starts, lifted out
+  // (an <em> or a link across a line's end is split in two, its text the same) and put in its span
+  const out = [];
+  let done = lines[0].at;
+  const lead = document.createRange(); lead.setStart(el, 0);
+  const point = off => {                         // where in el's text, as (node, offset)
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let pos = 0;
+    for (let n = w.nextNode(); n; n = w.nextNode()) { if (pos + n.data.length >= off) return [n, off - pos]; pos += n.data.length; }
+    return null;
+  };
+  let pre = null;
+  if (done > 0) { const p = point(done); if (p) { lead.setEnd(p[0], p[1]); pre = lead.extractContents(); } }
+  lines.forEach((l, k) => {
+    const span = document.createElement('span');
+    span.className = 'csl' + (l.paren ? ' csp' : '');
+    if (l.lvl) span.style.setProperty('--l', l.lvl);
+    const next = lines[k + 1];
+    if (next) {
+      const p = point(next.at - done), r = document.createRange();
+      r.setStart(el, 0); if (p) r.setEnd(p[0], p[1]); else r.setEnd(el, el.childNodes.length);
+      span.append(r.extractContents()); done = next.at;
+    } else { while (el.firstChild) span.append(el.firstChild); }
+    out.push(span);
+  });
+  if (pre && out[0]) out[0].prepend(pre);
+  el.replaceChildren(...out);
+  el.dataset.shaped = '1';
+  shapeColours(el);
+};
+
 // Bold word starts (Aa): the first part of every word drawn heavier, so the eye has a place to land
 // on each word (what's called bionic reading). It's a CSS highlight over the words, drawn with a thin
 // outline of the letters' own colour (::highlight(daf-bionic) in style.css and book.js's bookCSS),
