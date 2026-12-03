@@ -144,6 +144,21 @@ def put(conn, shelf_id, folder, book_id):
     return how
 
 
+def move_to(conn, folder, book_id):
+    """A book that's on the Kindle, to another of its shelves (a folder there): through its shelf in
+    Daf when there is one, so Books shows it there at once."""
+    r = conn.execute("SELECT id FROM shelves WHERE kindle = ?", (folder,)).fetchone()
+    if r:
+        return put(conn, r["id"], folder, book_id)
+    f = on_kindle(conn, book_id)
+    if not f:
+        raise LookupError(book_id)
+    now = int(time.time())
+    conn.execute("UPDATE kindle_moves SET done = ?, error = 'replaced' WHERE book_id = ? AND done IS NULL", (now, book_id))
+    conn.execute("INSERT INTO kindle_moves (path, dest, book_id, requested) VALUES (?, ?, ?, ?)", (f["path"], folder, book_id, now))
+    return "moves"
+
+
 def take_off(conn, shelf_id, book_id):
     """Off a Kindle shelf: to the Kindle's home folder (or, on its way, not sent after all)."""
     now = int(time.time())

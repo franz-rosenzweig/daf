@@ -167,6 +167,9 @@ def get(conn, do, shelf=None):
             kindlequeue.queue_book(conn, book_id, shelf)                       # Daf has its file already
             conn.commit()
             return {"when": "now"}
+        except kindlequeue.OnKindle:
+            conn.commit()
+            raise
         except (LookupError, OSError):
             conn.commit()
             return {"when": "want"}
