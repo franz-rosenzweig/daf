@@ -2921,6 +2921,16 @@ def kindle_releases(provider: str = "", id: str = "", title: str = "", author: s
         return {"results": [], "failed": [str(e)]}
 
 
+@app.get("/api/kindle/details")
+def kindle_details(since: str = "", name=Depends(kindle_device), c=Depends(conn)):
+    """Each book on the Kindle as Daf has it now (kindlefetch.details), for the plugin to follow Daf's
+    edits; {same: true} when nothing has changed since the answer whose `sig` it sends."""
+    from . import kindlefetch
+    books = kindlefetch.details(c)
+    sig = hashlib.sha1(json.dumps(books, sort_keys=True).encode()).hexdigest()[:16]
+    return {"sig": sig, "same": True} if since == sig else {"sig": sig, "books": books}
+
+
 @app.post("/api/kindle/get")
 def kindle_get(b=Depends(json_body), name=Depends(kindle_device), c=Depends(conn)):
     """{do, shelf}: what a tap on Get books does (kindlefetch.get) → {when: now | later | want}."""
