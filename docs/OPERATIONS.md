@@ -501,6 +501,14 @@ Komga is the library and Daf is where it's read; nothing is copied out of Komga.
   of every file in `/srv/media/manga` (`manga_files`) and ties Daf's book rows to Komga (`manga_books`),
   by md5, by file name, or by `series-map.json` and the volume number. Those rows leave Books, their Kindle
   time is titled by series, and the books goal leaves them out unless manga counts.
+- **Kindle progress → Komga:** KOReader's kosync points at Komga but its automatic sync is off (on a
+  Kindle it needs "turn Wi-Fi on" at every close and sleep, for every book), so it never sent anything.
+  `manga.from_kindle` (right after `refresh_index`) takes each mapped volume's furthest Kindle page from
+  `pages` (the Daf plugin's turns) and PATCHes it to Komga as the Kindle's account: 97% of KOReader's page
+  count = completed (quick last pages go unrecorded), forward only, never below the furthest of any Komga
+  account, and each step once (kv `manga_kindle_sent`, Komga book → `[completed, page]`), so a volume taken
+  back in Daf's reader stays back. kv `manga_kindle_since` is set on the first run; turns from before it
+  are never sent. `manga-track.py` then takes finished volumes to AniList on its next hour.
 - **Keys:** `/srv/docker/manga-import/komga.json` (mode 600, manga-track's), read in place.
 - **AniList (`daf/anilist.py`, `web/anilist.js`, 2026-10-26):** `manga-track.py` (cron, :25 every hour) sets
   progress on AniList with the sign-in Daf keeps in `STATE/anilist/token.json` (mode 600; AniList's implicit

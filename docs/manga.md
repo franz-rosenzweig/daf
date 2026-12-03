@@ -54,6 +54,8 @@ What I draw stays on the drawing itself: zoomed in, fitted to the screen or the 
 
 Where you are goes back to Komga as the Kindle's account, which means the Kindle opens a volume where Daf left off. Daf also reads the progress from my other Komga account and shows whichever is further, so a chapter read in another app shows up too.
 
+It works the other way too. The Daf plugin on the Kindle already sends Daf every page I turn, so when I read a volume on the Kindle, Daf passes the furthest page on to Komga within a few minutes of the Kindle getting online. Reaching 97% of a volume counts as finishing it, because KOReader doesn't record the last few pages when I flip past them quickly. It only ever moves a volume forward, so if I go back to the start of a volume in Daf to read it again, old Kindle pages won't drag it forward.
+
 Time in the reader is "Manga in Daf" on Today, one sitting per series a day, and it counts toward the hour unless you switch it off in **What counts toward the goal**. Volumes read on the Kindle are grouped under their series too. They don't count toward a books goal unless you tick "Manga and comic volumes count as books" in Preferences.
 
 Pages come from Komga shrunk to fit your screen and are kept on the server for next time, and on the device too, so turning pages is quick even on a phone.

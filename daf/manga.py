@@ -1,8 +1,8 @@
 """Manga, read in Daf, with Komga as the library.
 
 Komga (port 25600, /srv/media/manga read-only) already scans the series, serves the pages and
-keeps reading progress, and the Kindle (KOReader's kosync) and the hourly AniList bridge
-(/srv/docker/manga-import/manga-track.py) both work through it. So Daf doesn't copy any of
+keeps reading progress, and the hourly AniList bridge (/srv/docker/manga-import/manga-track.py)
+works from it. The Kindle's reading reaches it through Daf (from_kindle). So Daf doesn't copy any of
 that: it asks Komga for the series, volumes and pages, and writes progress back to it, so a
 volume read in Daf is read on the Kindle and on AniList too.
 
@@ -460,6 +460,62 @@ def _by_series_and_volume(title, by_vol, folders, smap, series_of):
 
 def is_manga(conn):
     return {r[0] for r in conn.execute("SELECT book_id FROM manga_books")}
+
+
+# ---- the Kindle's manga reading, passed on to Komga -----------------------------------------
+# KOReader's own progress sync (kosync) can tell Komga too, but only by turning the Wi-Fi on at
+# every close and every sleep, for every book. The Daf plugin already sends the Kindle's page
+# turns whenever it's online, so Daf passes each volume's furthest page on to Komga itself, as
+# the Kindle's account. It only ever moves a volume forward, never past what Komga already has
+# from any account, and sends each step once, so a volume taken back in Daf's reader isn't
+# pushed forward again by old pages. manga-track then takes a finished volume to AniList.
+
+KINDLE_DONE = 0.97        # KOReader doesn't record a page that's turned past in a second or two, so a
+                          # volume's last pages are often missing: 97% is the end, as for books
+
+
+def from_kindle():
+    """Send the Kindle's furthest page in each manga volume to Komga. Reading from before the
+    first run isn't sent. Returns how many volumes moved."""
+    from . import db
+    with db.session() as conn:
+        r = conn.execute("SELECT v FROM kv WHERE k = 'manga_kindle_since'").fetchone()
+        if not r:
+            conn.execute("INSERT INTO kv (k, v) VALUES ('manga_kindle_since', ?)", (str(int(time.time())),))
+            return 0
+        since = int(float(r[0]))
+        r = conn.execute("SELECT v FROM kv WHERE k = 'manga_kindle_sent'").fetchone()
+        try:
+            sent = json.loads(r[0]) if r else {}
+        except ValueError:
+            sent = {}
+        rows = conn.execute(
+            "SELECT m.komga_book, MAX(p.page), MAX(p.total) FROM manga_books m "
+            "JOIN book_keys k ON k.book_id = m.book_id AND k.key LIKE 'md5:%' "
+            "JOIN pages p ON p.md5 = substr(k.key, 5) "
+            "WHERE m.komga_book IS NOT NULL AND m.komga_book != '' AND p.start >= ? AND p.page > 0 "
+            "GROUP BY m.komga_book", (since,)).fetchall()
+    todo = []
+    for bid, page, total in rows:
+        if not total:
+            continue
+        state = [page >= total * KINDLE_DONE, min(page, total)]
+        if state > (sent.get(bid) or [False, 0]):
+            todo.append((bid, state))
+    if not todo:
+        return 0
+    lib = library(force=True)
+    moved = 0
+    for bid, (done, page) in todo:
+        b = lib["books"].get(bid)
+        if b and [b["completed"], b["page"]] < [done, page]:
+            set_progress(bid, (b["pages"] or page) if done else min(page, b["pages"] or page), done)
+            moved += 1
+        sent[bid] = [done, page]
+    with db.session() as conn:
+        conn.execute("INSERT INTO kv (k, v) VALUES ('manga_kindle_sent', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
+                     (json.dumps(sent),))
+    return moved
 
 
 # ---- the reader's settings, kept on the server so every device reads the same way -------------
