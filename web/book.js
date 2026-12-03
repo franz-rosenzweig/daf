@@ -62,6 +62,7 @@ function bookCSS(){
     ::selection { background: ${v('--hl-yellow')}; }
     .daf-speaking { background: ${v('--speak')} !important; border-radius: 4px; box-shadow: 0 0 0 4px ${v('--speak')}; }
     ::highlight(daf-speaking) { background-color: ${v('--speak-line')}; }
+    ::highlight(daf-bionic) { -webkit-text-stroke: .035em currentColor; }
     ${H.hlCSS()}
     aside[epub|type~="footnote"], aside[epub|type~="endnote"], aside[epub|type~="rearnote"] { display: none; }
     ${(t.flow || 'paginated') === 'scrolled' ? 'body { padding-bottom: 72px !important; }   /* room under the last line for Next */' : ''}
@@ -82,7 +83,9 @@ function applyBookType(){
   v.renderer.setStyles?.(bookCSS());
   document.body.dataset.flow = flow;
 }
-window.addEventListener('daf-type', () => { applyBookType(); setTimeout(redrawAll, 120); });
+// Bold word starts (Aa; hl.js H.bionic), in each chapter's page as it loads and as it's switched.
+const bionicIn = doc => { try { const t = C.typeFor ? C.typeFor(B.id) : store.get('type', {}); if (doc && doc.body) H.bionic(doc.body, !!t.bionic); } catch(e){} };
+window.addEventListener('daf-type', () => { applyBookType(); setTimeout(redrawAll, 120); if (B.view && B.view.renderer) B.view.renderer.getContents().forEach(c => bionicIn(c.doc)); });
 
 /* ---------- open ---------- */
 async function openBook(id, at, notes){
@@ -695,6 +698,7 @@ function offerKindle(mine){
 function onSectionLoad(e){
   const { doc, index } = e.detail;
   Pens.listen(doc, INKSURF);
+  bionicIn(doc);
   if (alongHere()) { alongUnmark(); setTimeout(() => alongTick(C.Player.time()), 80); }    // the audiobook's sentence, in this chapter
   const T = B.tts;
   if (T.on && T.bookId === B.id && index === T.index && !onPage(T.els[0])) {   // back in the book it's reading: mark its paragraph here

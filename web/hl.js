@@ -260,6 +260,39 @@ H.sentences = el => {
     first(k){ let s0 = starts[k]; while (s0 < ends[k] && /\s/.test(text[s0])) s0++; return at(s0); },
     clear(){ try { win.CSS.highlights.delete('daf-speaking'); } catch(e){} } };
 };
+
+// Bold word starts (Aa): the first part of every word drawn heavier, so the eye has a place to land
+// on each word (what's called bionic reading). It's a CSS highlight over the words, drawn with a thin
+// outline of the letters' own colour (::highlight(daf-bionic) in style.css and book.js's bookCSS),
+// not bold type and not new elements, so nothing on the page moves: a book's pages, its place and
+// its highlights stay exactly as they were. One, two, or two in five of a word's letters, Hebrew's
+// vowel points kept with their letter. Above the highlights' colours (priority), so it shows on them.
+// H.bionic(el, true) marks el's words (again, after it changes), H.bionic(el, false) takes them away.
+const BWORD = /\p{L}[\p{L}\p{M}'’]*/gu;
+const bionicEnd = w => {
+  const n = w.replace(/[\p{M}'’]/gu, '').length, k = n <= 3 ? 1 : n <= 5 ? 2 : Math.ceil(n * 0.4);
+  let i = 0, c = 0;
+  while (i < w.length && c < k) { i += w.codePointAt(i) > 0xffff ? 2 : 1; c++; while (i < w.length && /[\p{M}'’]/u.test(w[i])) i++; }
+  return i;
+};
+H.bionicEnd = bionicEnd;
+H.bionic = (el, on) => {
+  const doc = el && el.ownerDocument, win = doc && doc.defaultView;
+  if (!win || !win.CSS || !win.CSS.highlights || typeof win.Highlight !== 'function') return;
+  if (!on) { win.CSS.highlights.delete('daf-bionic'); return; }
+  const set = new win.Highlight(); set.priority = 10;
+  const skip = 'script,style,code,pre,kbd,samp,rt,svg,button,input,textarea,select';
+  const w = doc.createTreeWalker(el, win.NodeFilter.SHOW_TEXT,
+    { acceptNode: n => n.parentElement && n.parentElement.closest(skip) ? win.NodeFilter.FILTER_REJECT : win.NodeFilter.FILTER_ACCEPT });
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const s = n.data; BWORD.lastIndex = 0;
+    for (let m = BWORD.exec(s); m; m = BWORD.exec(s)) {
+      const r = new win.StaticRange({ startContainer: n, startOffset: m.index, endContainer: n, endOffset: m.index + bionicEnd(m[0]) });
+      set.add(r);
+    }
+  }
+  win.CSS.highlights.set('daf-bionic', set);
+};
 // Kokoro speaks at an even pace, so the place in its audio maps to a place in the paragraph by
 // characters (plus a pause per sentence). Returns a function that stops following.
 H.follow = (audio, el, opts) => {

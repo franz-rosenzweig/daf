@@ -40,10 +40,11 @@ The **…** menu has **Listen from here** (l), **The audiobook from here** when 
   - **For books:** the book's own.
 
   They all come from Daf itself, so they work offline too.
+- **Bold word starts** makes the first part of every word heavier, so my eye has somewhere to land on each one and fills in the rest. People call this bionic reading, and plenty of people with ADHD say it helps them stay on the line. It works in articles, transcripts and books, Hebrew too, and with any font, so it goes well with the easier-to-read ones. The letters are only drawn a little thicker, so nothing moves: a book keeps its pages, my place and my highlights. It's one setting for everything I read on that device, not one per book. PDFs show their own pages, so it can't reach them.
 - **Page turn**, for a book in Pages: **None**, and the next page is just there; **Slide**, and the page slides away as the next one comes in beside it; **Curl**, and the page lifts at its corner and turns over like paper, with the next one underneath. With two pages open the right one turns over onto the left, and a Hebrew book turns the other way. Taps, swipes, the arrow keys and the volume buttons all turn it, a page for each, even in quick succession. A swipe holds the page under my finger: let go past about a third of the way, or with a flick, and it turns; short of that it falls back. If I hold the page still before letting go, it goes whichever way it's nearer, and if Android takes the swipe away halfway (its Back gesture from the edge does that), the page settles on a whole page instead of staying stuck between two. It's this device's choice, the same for every book, and if the system asks for reduced motion the pages just turn.
 - **Spacing, margins, justify:** **Font size**, **Line spacing**, **Line width** (Narrow, Medium, Wide), and for books **Justify the text**.
 
-**Just for this book** keeps a book's own typeface, size and layout, while the theme and the page turn stay the same everywhere.
+**Just for this book** keeps a book's own typeface, size and layout, while the theme, the page turn and Bold word starts stay the same everywhere.
 
 For a book there's also **Status bar**, below.
 
