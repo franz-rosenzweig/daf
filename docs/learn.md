@@ -67,7 +67,13 @@ A course's page has its own five tabs instead of an area's: **Syllabus**, **Note
 
 **Homework** comes after each lecture: three questions to answer in my own words and a six-question quiz. **Check** sends an answer to the helper, which says Good, Almost or Not yet in a sentence or two and points to the moment in the lecture to look at again. A quiz shows the right answer and why as soon as I pick one, and **New quiz** makes another. There are two papers, one after the middle lecture and one after the last, and a final exam over the whole course, each made when I ask for it.
 
-**Ask** is the area's Ask, with **Up to where I am**, which leaves out the lectures I haven't watched yet so nothing is spoiled, and **Make**: a study guide from the study notes so far, flashcards from every lecture's terms, and a mixed quiz from the lectures I've done.
+**Ask** is the area's Ask, with **Up to where I am**, which leaves out the lectures I haven't watched yet so nothing is spoiled, and **Make**: a study guide from the study notes so far, flashcards from every lecture's terms, a mixed quiz from the lectures I've done, and three more.
+
+**Listen** is a spoken recap of the course up to the lecture I'm on, four to six minutes long, in the same voice Daf reads aloud with. It goes through the lectures in order, gives the latest one the most time, and ends on the question the course is carrying forward. It plays in Daf's player at the bottom, with a chapter for each lecture, so I can close the sheet and keep listening anywhere in Daf. While it plays, the sheet lights up the paragraph being said, and tapping a paragraph plays from there. **Again** makes a new one.
+
+**Timeline** puts the people, works and events the course talks about in order through history, each with a line on why it matters and the lecture that covers it. Tapping the lecture opens its notes.
+
+**Compare** sets two lectures side by side. I pick them, and Daf names who or what each one is about and gives each one's position in a sentence. Then it answers the same handful of questions for both, with the moment in each lecture where it's said, and ends with where the two agree and where they part. A pair I've already compared comes straight back.
 
 A course with no transcript yet (one that came without subtitles, until Daf has transcribed it) plays and has its syllabus and readings, but its notes and homework wait for the transcript.
 

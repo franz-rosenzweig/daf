@@ -384,9 +384,9 @@ def voice(parts, hosts):
     return bytes(pcm), times, lines
 
 
-def encode(pcm, out, title, chapters):
+def encode(pcm, out, title, chapters, artist=NAME):
     """MP3 (64k mono, louder to the podcast level of -16 LUFS) with ID3 chapters."""
-    meta = [";FFMETADATA1", f"title={_ff(title)}", f"artist={NAME}", f"album={NAME}"]
+    meta = [";FFMETADATA1", f"title={_ff(title)}", f"artist={_ff(artist)}", f"album={_ff(artist)}"]
     for c in chapters:
         meta += ["[CHAPTER]", "TIMEBASE=1/1000", f"START={int(c['start'] * 1000)}", f"END={int(c['end'] * 1000)}", f"title={_ff(c['title'])}"]
     tmp = out.with_suffix(".tmp.mp3")

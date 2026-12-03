@@ -8,6 +8,11 @@ What Daf makes from a course's lectures and keeps beside it, one `course_work` r
 - `paper:1`, `paper:2`: a paper to write after the middle lecture and after the last one, its prompt
   made from the lectures up to there; checked like an answer, at more length.
 - `final`: a quiz over every lecture.
+- `listen:<n>`: a spoken recap of lectures 1 to n, written by the model and read by Kokoro in Listen's
+  voice (edition_audio.voice), kept as an MP3 with a chapter a lecture and each paragraph's time.
+- `timeline`: the people, works and events the course discusses, placed in history, each with its lecture.
+- `compare:<a>-<b>`: two lectures side by side: who or what each is about, their answers to the same
+  questions with where each is said, and where they agree and part.
 Flashcards come from a lecture's terms, each tied to the moment it's said (a highlight on the lecture),
 so they join the daily review. The reading list's free books come from Standard Ebooks or Gutenberg
 (freebooks.py). Making and checking run in the background; the page asks again while one is going.
@@ -18,7 +23,7 @@ import re
 import threading
 import time
 
-from . import ai, areas, db
+from . import ai, areas, config, db
 
 WORDS = 14000           # a lecture's transcript, at most, in what the model reads
 NEAR = 240              # seconds either side of a question's moment, for checking an answer
@@ -142,13 +147,18 @@ def _background(aid, key, fn):
     return True
 
 
-KEY = re.compile(r"^(L(\d{1,3}):(notes|homework)|paper:[12]|final)$")
+KEY = re.compile(r"^(L(\d{1,3}):(notes|homework)|paper:[12]|final|listen:(\d{1,3})|timeline|compare:(\d{1,3})-(\d{1,3}))$")
 
 
 def check_key(key):
-    if not KEY.match(key or ""):
+    m = KEY.match(key or "")
+    if not m or (m.group(5) and int(m.group(5)) >= int(m.group(6))):
         raise KeyError(key)
     return key
+
+
+def audio_dir():
+    return config.STATE / "class-audio"
 
 
 # ---- making ------------------------------------------------------------------------------------
@@ -204,6 +214,30 @@ CHECK_PAPER = ("Course: {course}. The paper's prompt: {q}\nWhat the lectures it 
 def _head(a, k, lec, text):
     return dict(course=a["name"], code=f" ({k['code']})" if k.get("code") else "", lecturer=k.get("lecturer") or "the lecturer",
                 n=lec["n"], title=re.sub(r"^\d+\.\s*", "", lec["title"]), about=_clip(lec.get("about"), 900) or "(not given)", text=text)
+
+
+def _bare(title):
+    return re.sub(r"^\d+\.\s*", "", title or "")
+
+
+def _ideas(c, aid, n):
+    d = (get(c, aid, f"L{n}:notes") or {}).get("data") or {}
+    return "; ".join(i["text"] for i in d.get("ideas") or [])
+
+
+def _overview(c, aid, lecs, about=600, head=700):
+    """Each lecture as a line: its title, what it covers and its key ideas (or, with no notes, the transcript's opening)."""
+    out = []
+    for x in lecs:
+        ideas = _ideas(c, aid, x["n"])[:900]
+        start = transcript(c, x["id"], words=head) if not ideas and head else ""
+        out.append(f"Lecture {x['n']}. {_bare(x['title'])}: {_clip(x.get('about'), about)} {ideas} {start}".strip())
+    return out
+
+
+def _known(c, aid, lec):
+    """Whether there's anything to go on for a lecture beyond its title."""
+    return bool(_clip(lec.get("about"), 10) or _ideas(c, aid, lec["n"]) or transcript(c, lec["id"], words=20))
 
 
 def _quiz(items, top, n):
@@ -274,13 +308,14 @@ def make_now(c, aid, key, run=None):
         _put(c, aid, key, data={"prompt": prompt, "words": 800 if key == "paper:1" else 1200, "after": upto, "uses": uses or list(range(1, upto + 1))},
              state="done", error=None)
         return get(c, aid, key)
+    if m.group(4):
+        return _listen(c, aid, key, a, k, int(m.group(4)), run)
+    if key == "timeline":
+        return _timeline(c, aid, a, k, run)
+    if m.group(5):
+        return _compare(c, aid, key, a, k, int(m.group(5)), int(m.group(6)), run)
     # the final
-    lines = []
-    for x in lecs:
-        n = get(c, aid, f"L{x['n']}:notes")
-        ideas = "; ".join(i["text"] for i in ((n or {}).get("data") or {}).get("ideas") or [])[:900]
-        head = transcript(c, x["id"], words=700) if not ideas else ""
-        lines.append(f"Lecture {x['n']}. {re.sub(r'^\d+\.\s*', '', x['title'])}: {_clip(x.get('about'), 600)} {ideas} {head}".strip())
+    lines = _overview(c, aid, lecs)
     want = min(40, max(12, (k.get("exam") or {}).get("questions") or 20))
     want = min(want, 3 * len(lecs) + 6)
     got = _json(run(FINAL.format(course=a["name"], code=f" ({k['code']})" if k.get("code") else "", lecturer=k.get("lecturer") or "the lecturer",
@@ -301,6 +336,17 @@ def make_start(c, aid, key):
         lec = lecture(k, int(m.group(2)))
         if not transcript(c, lec["id"], words=50):
             raise ValueError("No transcript yet")
+    elif m.group(4):
+        n = int(m.group(4))
+        lecture(k, n)
+        if not any(transcript(c, x["id"], words=50) for x in k["lectures"] if x["n"] <= n):
+            raise ValueError("No transcript yet")
+    elif m.group(5):
+        for n in (int(m.group(5)), int(m.group(6))):
+            if not _known(c, aid, lecture(k, n)):
+                raise ValueError("No transcript yet")
+    elif key == "timeline" and not any(_known(c, aid, x) for x in k["lectures"]):
+        raise ValueError("No transcript yet")
     old = get(c, aid, key)
     _put(c, aid, key, state="making", error=None, **({} if old else {"data": None, "answers": {}}))
     _background(aid, key, lambda c2: make_now(c2, aid, key))
@@ -328,6 +374,146 @@ def new_quiz(c, aid, key, run=None):
     data["quiz"] = quiz
     ans.pop("quiz", None)
     _put(c, aid, key, data=data, answers=ans, state="done", error=None)
+    return get(c, aid, key)
+
+
+# ---- Listen: a spoken recap ------------------------------------------------------------------------
+
+LISTEN = ("Course: {course}{code}, given by {lecturer}.\nThe lectures so far, each with what it covers and its key ideas:\n{lectures}\n\n"
+          "Lecture {m}, the latest one with a transcript, in full (each paragraph with where it starts as (t:SECONDS)):\n{text}\n\n"
+          "Write a spoken recap of lectures 1 to {n}, for the student to listen to before going on: about {words} words for one voice. "
+          "Open with where the course has got to; go through the lectures in order, a few sentences each and the most for the latest; "
+          "end with the question the course carries forward. Talk to the student plainly and warmly, as a good teacher would. "
+          "No headings, lists, markdown, times or stage directions; dates and numbers written as they're said. Return JSON only: "
+          '{{"parts": [{{"lecture": N, "text": "..."}}]}}: a part for each lecture in order, its paragraphs separated by a blank line, '
+          "the opening in the first part and the ending in the last.")
+
+
+def _listen(c, aid, key, a, k, n, run):
+    from . import edition_audio as EA
+    lecs = [x for x in k["lectures"] if x["n"] <= n]
+    with_text = [x for x in lecs if transcript(c, x["id"], words=20)]
+    if not with_text:
+        raise ValueError("No transcript yet")
+    last = with_text[-1]
+    got = _json(run(LISTEN.format(course=a["name"], code=f" ({k['code']})" if k.get("code") else "", lecturer=k.get("lecturer") or "the lecturer",
+                                  lectures="\n".join(_overview(c, aid, lecs, head=0)), m=last["n"], n=n,
+                                  text=transcript(c, last["id"], words=9000), words=min(900, 300 + 60 * n)), timeout=420)) or {}
+    titles = {x["n"]: _bare(x["title"]) for x in lecs}
+    parts = []
+    for p in got.get("parts") or []:
+        if not isinstance(p, dict):
+            continue
+        text = EA.speakable(re.sub(r"\s*\(t:\s*\d+\)", "", str(p.get("text") or "")))
+        try:
+            ln = int(p.get("lecture"))
+        except (TypeError, ValueError):
+            ln = None
+        ln = ln if ln in titles else None
+        if text and parts and ln in (None, parts[-1]["lecture"]):        # (the ending, or a lecture in two parts: one chapter)
+            parts[-1]["text"] += "\n\n" + text
+        elif text:
+            parts.append({"lecture": ln, "text": text})
+    if not parts:
+        raise RuntimeError("The recap came back empty")
+    s = config.load_settings()
+    host = {"name": "", "voice": s.get("tts_voice") or "af_heart", "speed": float(s.get("tts_speed") or 1.0)}
+    pcm, times, lines = EA.voice(parts, [host])
+    out = []
+    for p, (t0, t1) in zip(parts, times):
+        out.append({"lecture": p["lecture"], "title": f"{p['lecture']}. {titles[p['lecture']]}" if p["lecture"] else a["name"],
+                    "start": t0, "end": t1, "lines": [[l[0], l[1], l[2]] for l in lines if t0 <= l[0] <= t1]})
+    d = audio_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    name = f"{re.sub(r'[^A-Za-z0-9_-]', '', aid)[:40]}-{n}-{_now()}.mp3"
+    EA.encode(pcm, d / name, f"{a['name']}: lectures 1 to {n}", [{"start": p["start"], "end": p["end"], "title": p["title"]} for p in out], artist="Daf")
+    old = ((get(c, aid, key) or {}).get("data") or {}).get("file")
+    _put(c, aid, key, data={"file": name, "upto": n, "seconds": round(len(pcm) / 2 / EA.RATE, 1), "parts": out}, state="done", error=None)
+    if old and old != name:
+        (d / old).unlink(missing_ok=True)
+    return get(c, aid, key)
+
+
+def audio_of(c, aid, key):
+    """The recap's MP3 (a `listen:<n>` that's made), or KeyError."""
+    m = KEY.match(key or "")
+    if not m or not m.group(4):
+        raise KeyError(key)
+    name = (((get(c, aid, key) or {}).get("data")) or {}).get("file") or ""
+    p = audio_dir() / name
+    if not re.fullmatch(r"[A-Za-z0-9_-]+\.mp3", name) or not p.is_file():
+        raise KeyError(key)
+    return p
+
+
+# ---- Timeline and Compare ----------------------------------------------------------------------------
+
+TIMELINE = ("Course: {course}{code}, given by {lecturer}.\nEvery lecture, with what it covers and its key ideas:\n{lectures}\n\n"
+            "Make a timeline of the course: the people, works and events its lectures discuss, placed in history. Return JSON only: "
+            '{{"events": [{{"year": YEAR, "when": "...", "who": "...", "what": "...", "lecture": N}}]}}. '
+            "year: a whole number to sort by (negative for BC); when: the date as it's usually written (1785, c. 350 BC, the 1840s); "
+            "who: the person, work or event in a few words; what: one plain sentence on it and why it matters to the course; "
+            "lecture: the lecture that discusses it. 8 to 24 events, only what the lectures discuss.")
+
+COMPARE = ("Course: {course}{code}, given by {lecturer}.\n\nA. {one}\n\nB. {two}\n\n"
+           "Compare these two lectures for a student: what each argues, where they agree and where they part. Return JSON only: "
+           '{{"a": {{"name": "...", "line": "..."}}, "b": {{"name": "...", "line": "..."}}, '
+           '"rows": [{{"point": "...", "a": "...", "b": "...", "ta": SECONDS or null, "tb": SECONDS or null}}], "agree": "...", "differ": "..."}}. '
+           "name: the thinker or view each lecture is about, in a few words; line: its position in one sentence; rows: 4 to 7 questions "
+           "both lectures answer (What makes an act right? Where does knowledge come from?), each lecture's answer in one or two plain "
+           "sentences, ta and tb where in lecture A and in lecture B it's said; agree and differ: one or two sentences each. "
+           "Plain words, no markdown, only what the lectures say.")
+
+
+def _timeline(c, aid, a, k, run):
+    got = _json(run(TIMELINE.format(course=a["name"], code=f" ({k['code']})" if k.get("code") else "", lecturer=k.get("lecturer") or "the lecturer",
+                                    lectures="\n".join(_overview(c, aid, k["lectures"]))), timeout=300)) or {}
+    have = {x["n"] for x in k["lectures"]}
+    events = []
+    for e in got.get("events") or []:
+        if not isinstance(e, dict):
+            continue
+        try:
+            year = int(float(e.get("year")))
+        except (TypeError, ValueError):
+            continue
+        who, what = _clip(e.get("who"), 120), _clip(e.get("what"), 400)
+        try:
+            ln = int(e.get("lecture"))
+        except (TypeError, ValueError):
+            ln = None
+        if who and what and -10000 < year < 3000:
+            events.append({"year": year, "when": _clip(e.get("when"), 40) or (f"{-year} BC" if year < 0 else str(year)), "who": who, "what": what,
+                           "lecture": ln if ln in have else None})
+    if not events:
+        raise RuntimeError("The timeline came back empty")
+    events.sort(key=lambda e: (e["year"], e["lecture"] or 0))
+    _put(c, aid, "timeline", data={"events": events[:30]}, state="done", error=None)
+    return get(c, aid, "timeline")
+
+
+def _side(c, aid, lec, words=7000):
+    text = transcript(c, lec["id"], words=words)
+    ideas = _ideas(c, aid, lec["n"])
+    return (f"Lecture {lec['n']}: {_bare(lec['title'])}\nWhat it covers: {_clip(lec.get('about'), 900) or '(not given)'}\n"
+            + (f"Key ideas: {ideas}\n" if ideas else "")
+            + (f"Its transcript, each paragraph with where it starts as (t:SECONDS):\n{text}" if text else "No transcript yet."))
+
+
+def _compare(c, aid, key, a, k, na, nb, run):
+    la, lb = lecture(k, na), lecture(k, nb)
+    got = _json(run(COMPARE.format(course=a["name"], code=f" ({k['code']})" if k.get("code") else "", lecturer=k.get("lecturer") or "the lecturer",
+                                   one=_side(c, aid, la), two=_side(c, aid, lb)), timeout=360)) or {}
+    top_a, top_b = _duration(c, la["id"]), _duration(c, lb["id"])
+    rows = [{"point": _clip(r.get("point"), 200), "a": _clip(r.get("a"), 500), "b": _clip(r.get("b"), 500),
+             "ta": _t(r.get("ta"), top_a) if top_a else None, "tb": _t(r.get("tb"), top_b) if top_b else None}
+            for r in got.get("rows") or [] if isinstance(r, dict) and _clip(r.get("point"), 200) and _clip(r.get("a"), 500) and _clip(r.get("b"), 500)][:8]
+    side = lambda x, lec: {"n": lec["n"], "name": _clip((x or {}).get("name"), 80) or _bare(lec["title"]), "line": _clip((x or {}).get("line"), 400)}  # noqa: E731
+    if len(rows) < 2:
+        raise RuntimeError("The comparison came back empty")
+    _put(c, aid, key, data={"a": side(got.get("a") if isinstance(got.get("a"), dict) else None, la),
+                            "b": side(got.get("b") if isinstance(got.get("b"), dict) else None, lb),
+                            "rows": rows, "agree": _clip(got.get("agree"), 500), "differ": _clip(got.get("differ"), 500)}, state="done", error=None)
     return get(c, aid, key)
 
 
