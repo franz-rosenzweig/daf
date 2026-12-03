@@ -5,6 +5,7 @@ to read until its file comes.
 
 Hardcover, the public-domain sites, Shelfmark and the book files are stood in for.
 """
+import asyncio
 import os
 import tempfile
 import time
@@ -121,6 +122,35 @@ class GetBooks(unittest.TestCase):
         with mock.patch.object(shelfmark, "download", mock.Mock(side_effect=KeyError("r2"))):
             with self.assertRaises(KeyError):
                 kindlefetch.get(self.c, {"kind": "sm", "release": "r2"}, None)
+
+    def test_one_copy_on_the_kindle(self):
+        """A book the Kindle has under another name (a copy from before Daf sent books) isn't sent again:
+        the book's page moves it instead, and a send queued before the Kindle said so isn't downloaded."""
+        from daf import kindleshelves
+        with self.assertRaises(kindlequeue.OnKindle) as e:
+            kindlequeue.queue_book(self.c, "cal:5", "Recovery")
+        self.assertEqual((e.exception.shelf, str(e.exception)), ("Books", "It's on the Kindle already, in Books"))
+        with mock.patch.object(app, "_body", mock.AsyncMock(return_value={"shelf": "Books"})):
+            self.assertEqual(asyncio.run(app.put_on_kindle("cal:5", None, self.c)), {"there": "Books"})
+        with mock.patch.object(app, "_body", mock.AsyncMock(return_value={"shelf": "Recovery"})):
+            self.assertEqual(asyncio.run(app.put_on_kindle("cal:5", None, self.c)), {"moved": "Recovery"})
+        self.assertEqual([tuple(r) for r in self.c.execute("SELECT path, dest, book_id FROM kindle_moves WHERE done IS NULL")],
+                         [("Books/On the Kindle (5).epub", "Recovery", "cal:5")])
+        self.assertEqual(kindlequeue.on_kindle(self.c, "cal:5"), ("Books/On the Kindle (5).epub", "Books"))
+        # queued before the Kindle reported its own copy: not offered for download
+        f = Path(self.tmp.name) / "x.epub"
+        f.write_bytes(b"PK..")
+        self.c.execute("INSERT INTO kindle_queue (id, kind, ref, name, shelf, path, size, requested) VALUES ('book:cal:5', 'book', 'cal:5', 'On the Kindle - Someone (5).epub', 'Books', ?, 4, ?)", (str(f), NOW - 5))
+        self.c.execute("INSERT INTO kindle_queue (id, kind, ref, name, shelf, path, size, requested) VALUES ('book:cal:4', 'book', 'cal:4', 'Crito - Plato (4).epub', 'Books', ?, 4, ?)", (str(f), NOW))
+        self.assertEqual([x["id"] for x in kindlequeue.inbox(self.c)], ["book:cal:4"])
+        self.assertEqual(self.c.execute("SELECT error FROM kindle_queue WHERE id = 'book:cal:5'").fetchone()[0], "It's on the Kindle already, in Books")
+        # the same name: the plugin sees it's there itself
+        self.c.execute("UPDATE kindle_queue SET error = NULL, name = 'On the Kindle (5).epub' WHERE id = 'book:cal:5'")
+        self.assertEqual([x["id"] for x in kindlequeue.inbox(self.c)], ["book:cal:5", "book:cal:4"])
+        # the bulk send counts it apart
+        with mock.patch.object(app, "_daf_ids", lambda c, cids: {5: "cal:5"}), mock.patch.object(app.catalog, "calibre_rows", lambda: ({5: {"title": "x", "authors": []}},)):
+            r = app.post_catalog_kindle({"ids": [5], "shelf": "Books"}, self.c)
+        self.assertEqual((r["queued"], r["there"], r["skipped"]), (0, [5], []))
 
     def test_the_routes(self):
         with mock.patch.object(kindlequeue, "queue_book", self.queue):

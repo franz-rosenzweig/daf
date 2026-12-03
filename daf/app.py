@@ -1644,15 +1644,17 @@ def post_catalog_kindle(b=Depends(json_body), c=Depends(conn)):
     if new:
         importlist.add_daf_rows(c, new, config.load_settings())
         daf.update(_daf_ids(c, list(new)))
-    queued, skipped = {}, []
+    queued, skipped, there = {}, [], []
     for cid in cids:
         try:
             if cid not in daf:
                 raise LookupError("not in Calibre")
             queued[cid] = kindlequeue.queue_book(c, daf[cid], shelf)
+        except kindlequeue.OnKindle:
+            there.append(cid)
         except (LookupError, OSError):
             skipped.append(cid)
-    return {"queued": len(queued), "skipped": skipped, "books": {str(k): v for k, v in queued.items()}}
+    return {"queued": len(queued), "skipped": skipped, "there": there, "books": {str(k): v for k, v in queued.items()}}
 
 
 @app.post("/api/catalog/save", dependencies=[Depends(user)])
@@ -2951,6 +2953,13 @@ async def put_on_kindle(book_id: str, request: Request, c=Depends(conn)):
     shelf = str((await _body(request)).get("shelf") or "").strip() or kindlequeue.DEFAULT_SHELF
     try:
         return {"kindle": kindlequeue.queue_book(c, book_id, shelf)}
+    except kindlequeue.OnKindle as e:                  # one copy is enough: moved to that shelf instead, if it's another
+        want = kindlequeue._shelf(shelf)
+        if e.shelf == want:
+            return {"there": e.shelf}
+        from . import kindleshelves
+        kindleshelves.move_to(c, want, book_id)
+        return {"moved": want}
     except LookupError:
         b = c.execute("SELECT hc_id FROM books WHERE id = ?", (book_id,)).fetchone()
         if not b:
@@ -3019,6 +3028,8 @@ def get_book(book_id: str, c=Depends(conn)):
     card["has_file"] = bool(b["calibre_id"])
     from . import kindlequeue
     card["kindle"] = kindlequeue.state(c, book_id)
+    there = kindlequeue.on_kindle(c, book_id)
+    card["on_kindle"] = {"path": there[0], "shelf": there[1]} if there else None
     if not card["kindle"]:                                  # waiting for its file, then the Kindle
         w = c.execute("SELECT kindle_shelf FROM book_files WHERE book_id = ? AND kindle_shelf IS NOT NULL AND cal_id IS NULL AND error IS NULL", (book_id,)).fetchone() \
             or (c.execute("SELECT kindle_shelf FROM book_adds WHERE hc_id = ? AND kindle_shelf IS NOT NULL", (b["hc_id"],)).fetchone() if b["hc_id"] else None)

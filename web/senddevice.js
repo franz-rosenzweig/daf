@@ -68,8 +68,8 @@ async function send(){
   try {
     const r = await api('/api/catalog/kindle', { method: 'POST', body: JSON.stringify({ ids, shelf: M.shelf }) });
     M.busy = false; close();
-    const bad = (r.skipped || []).length;
-    toast((r.queued === 1 ? 'Queued for the Kindle' : r.queued + ' queued for the Kindle') + (bad ? ' · ' + bad + ' without a file' : ''));
+    const bad = (r.skipped || []).length, there = (r.there || []).length;
+    toast((r.queued === 1 ? 'Queued for the Kindle' : r.queued + ' queued for the Kindle') + (there ? ' · ' + there + ' on it already' : '') + (bad ? ' · ' + bad + ' without a file' : ''));
     if (C.Catalog) C.Catalog.reload();
   } catch(e){ M.busy = false; draw(); toast(e.message); }
 }

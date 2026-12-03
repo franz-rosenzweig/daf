@@ -7,6 +7,11 @@ Kindle's home folder (Libros/<shelf>), and says so (POST …/done). The plugin a
 shelves the Kindle has (POST /api/kindle/shelves), so the shelf menu in Daf is the Kindle's own.
 A book still waiting for its file (sent to the import folder, not in Calibre yet) is queued by `follow_up`
 once Calibre has it.
+
+One copy on the Kindle is enough: a book the Kindle already has, under any file name (its report ties
+files to books by KOReader's fingerprint), isn't queued again (`OnKindle`), and one queued before the
+Kindle said so isn't offered for download. A copy from before Daf sent books has another name, so the
+plugin's own same-name check missed it once (2026-12-03).
 """
 import json
 import re
@@ -16,6 +21,18 @@ from pathlib import Path
 from . import config
 
 DEFAULT_SHELF = "Books"
+
+
+class OnKindle(LookupError):
+    """The Kindle has this book already (`path`, on `shelf`; "" is its home folder)."""
+    def __init__(self, path, shelf):
+        super().__init__(f"It's on the Kindle already, in {shelf or 'its home folder'}")
+        self.path, self.shelf = path, shelf
+
+
+def on_kindle(conn, book_id):
+    r = conn.execute("SELECT path, shelf FROM kindle_files WHERE book_id = ? ORDER BY path LIMIT 1", (book_id,)).fetchone()
+    return (r["path"], r["shelf"]) if r else None
 
 
 def _safe(s, n=110):
@@ -43,8 +60,12 @@ def _shelf(name):
 
 
 def queue_book(conn, book_id, shelf=None):
-    """The book's Calibre file to the Kindle. Raises LookupError when Daf has no file for it yet."""
+    """The book's Calibre file to the Kindle. Raises OnKindle when the Kindle has it already, and
+    LookupError when Daf has no file for it yet."""
     from . import ebooks
+    there = on_kindle(conn, book_id)
+    if there:
+        raise OnKindle(*there)
     path, fmt = ebooks.book_file(conn, book_id)
     if not path:
         raise LookupError("Daf doesn't have this book's file yet")
@@ -107,6 +128,10 @@ def inbox(conn):
             continue
         if size != r["size"]:
             conn.execute("UPDATE kindle_queue SET size = ? WHERE id = ?", (size, r["id"]))
+        there = on_kindle(conn, r["ref"]) if r["kind"] == "book" and r["ref"] else None
+        if there and Path(there[0]).name != r["name"]:      # (the same name: the plugin sees it's there itself)
+            conn.execute("UPDATE kindle_queue SET error = ? WHERE id = ?", (str(OnKindle(*there)), r["id"]))
+            continue
         out.append({"id": r["id"], "name": r["name"], "shelf": r["shelf"], "size": size})
     return out
 

@@ -116,6 +116,8 @@ The download happens in the background, which means I can keep reading or tappin
 
 The Kindle also tells Daf which shelves it has, so the shelf list in Daf is the Kindle's real one.
 
+One copy is enough. If the Kindle already has a book, under any file name (an older copy from before Daf sent books has a different name), Daf won't send it again. The book's page says "On the Kindle, in Recovery." instead, and picking another shelf there with **Move** moves the copy that's there, with its place and highlights.
+
 ## Get books
 
 I can also ask for a book from the Kindle itself. **Get** in the bar (or Tools → Daf → Get books) opens a page with four places across the top, and a search under them.

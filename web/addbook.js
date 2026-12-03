@@ -193,9 +193,13 @@ function sections(b){
 }
 function kindleSection(b){
   const k = b.kindle;
-  if (!b.has_file && !(b.file && !b.file.error) && !k) return '';
+  const on = b.on_kindle, waiting = k && !k.delivered && !k.error;
+  if (!b.has_file && !(b.file && !b.file.error) && !k && !on) return '';
   let state, acts = '';
-  if (k && k.delivered) { state = 'On the Kindle, in ' + esc(k.shelf) + ', since ' + esc(C.ago(k.delivered)) + '.'; acts = '<button class="btn sm" data-kput="' + esc(b.id) + '" data-again="' + esc(k.shelf) + '">Send it again</button>'; }
+  if (on && !waiting) { state = 'On the Kindle, in ' + esc(on.shelf || 'its home folder') + '.';
+    acts = '<select class="field" id="kshelf" style="width:auto"><option>' + esc(on.shelf || 'Books') + '</option></select><button class="btn sm" data-kput="' + esc(b.id) + '">Move</button>';
+    kindleShelves().then(list => { const sel = $('#kshelf'); if (sel) sel.innerHTML = shelfOptions(list, list.includes(on.shelf) ? on.shelf : list[0]); }); }
+  else if (k && k.delivered) { state = 'On the Kindle, in ' + esc(k.shelf) + ', since ' + esc(C.ago(k.delivered)) + '.'; acts = '<button class="btn sm" data-kput="' + esc(b.id) + '" data-again="' + esc(k.shelf) + '">Send it again</button>'; }
   else if (k && k.after_file) { state = 'Waiting for Calibre · ' + esc(k.shelf); acts = '<button class="btn sm" data-kcancel="' + esc(b.id) + '">Don’t</button>'; }
   else if (k && k.error) { state = 'The Kindle couldn’t take it: ' + esc(k.error) + '.'; acts = '<button class="btn sm" data-kput="' + esc(b.id) + '" data-again="' + esc(k.shelf) + '">Try again</button><button class="btn sm" data-kcancel="' + esc(b.id) + '">Forget it</button>'; }
   else if (k) { state = 'Waiting for the Kindle · ' + esc(k.shelf); acts = '<button class="btn sm" data-kcancel="' + esc(b.id) + '">Cancel</button>'; }
@@ -244,7 +248,7 @@ document.addEventListener('click', async e => {
       if (k.dataset.kcancel) { await api('/api/books/' + encodeURIComponent(k.dataset.kcancel) + '/kindle', { method: 'DELETE' }); toast('Cancelled'); }
       else { const shelf = k.dataset.again || (($('#kshelf') || {}).value || 'Books');
         const r = await api('/api/books/' + encodeURIComponent(k.dataset.kput) + '/kindle', { method: 'POST', body: JSON.stringify({ shelf }) });
-        toast(r.kindle && r.kindle.after_file ? 'Waiting for Calibre' : 'Queued for the Kindle'); }
+        toast(r.moved ? 'Moving it to ' + r.moved : r.there ? 'It’s on the Kindle already' : r.kindle && r.kindle.after_file ? 'Waiting for Calibre' : 'Queued for the Kindle'); }
       C.load(true);
     } catch(err){ toast(err.message); }
     return;
