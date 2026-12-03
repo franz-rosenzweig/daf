@@ -3026,6 +3026,77 @@ def post_course(b=Depends(json_body), c=Depends(conn)):
     return dict(r, areas=areas.list_areas(c))
 
 
+@app.get("/api/areas/{aid}/class", dependencies=[Depends(user)])
+def get_class(aid: str, c=Depends(conn)):
+    """A course's classroom at a glance (classroom.summary): each lecture's work, the totals, the papers and the final."""
+    from . import classroom
+    try:
+        a, k = classroom.course(c, aid)
+    except KeyError:
+        raise HTTPException(404, "No such course")
+    return classroom.summary(c, aid, k)
+
+
+@app.get("/api/areas/{aid}/class/{key}", dependencies=[Depends(user)])
+def get_class_work(aid: str, key: str, c=Depends(conn)):
+    """One thing made for a course (classroom.py: L<n>:notes, L<n>:homework, paper:1|2, final), with my answers;
+    for a lecture, also my highlights and notes on it and whether it has a transcript."""
+    from . import classroom
+    try:
+        classroom.check_key(key)
+        a, k = classroom.course(c, aid)
+        out = {"work": classroom.get(c, aid, key)}
+        m = classroom.KEY.match(key)
+        if m.group(2):
+            lec = classroom.lecture(k, int(m.group(2)))
+            out.update(lecture=lec, mine=classroom.mine(c, lec["id"]), transcript=bool(classroom.transcript(c, lec["id"], words=20)))
+    except KeyError:
+        raise HTTPException(404, "Not found")
+    w = out["work"]
+    if w and not w["busy"] and w["state"] == "making":          # (a making that was cut off by a restart)
+        w["state"], w["error"] = "error", "Stopped: Again"
+    return out
+
+
+@app.post("/api/areas/{aid}/class/{key}", dependencies=[Depends(user)])
+def post_class_work(aid: str, key: str, b=Depends(json_body), c=Depends(conn)):
+    """{make: true} makes it (again) in the background; {quiz: i, choice: n} answers a quiz question; {answer: i, text}
+    keeps an answer (or a paper, i 0) and checks it in the background; {new_quiz: true} a lecture's quiz again;
+    {cards: true} a lecture's terms as flashcards."""
+    from . import classroom
+    b = b if isinstance(b, dict) else {}
+    try:
+        classroom.check_key(key)
+        if b.get("make"):
+            return {"work": classroom.make_start(c, aid, key)}
+        if b.get("quiz") is not None:
+            return classroom.choose(c, aid, key, int(b["quiz"]), int(b.get("choice", -1)))
+        if b.get("answer") is not None:
+            return {"work": classroom.answer(c, aid, key, int(b["answer"]), str(b.get("text") or ""))}
+        if b.get("new_quiz"):
+            return {"work": classroom.new_quiz(c, aid, key)}
+        if b.get("cards"):
+            m = classroom.KEY.match(key)
+            if not m.group(2):
+                raise ValueError("Cards come from a lecture")
+            return {"made": classroom.cards(c, config.load_settings(), aid, int(m.group(2)))}
+    except KeyError:
+        raise HTTPException(404, "Not found")
+    except (ValueError, RuntimeError) as e:
+        raise HTTPException(400, str(e))
+    raise HTTPException(400, "What to do?")
+
+
+@app.get("/api/areas/{aid}/class-free", dependencies=[Depends(user)])
+def get_class_free(aid: str, c=Depends(conn)):
+    """The course's readings that Standard Ebooks or Gutenberg have (classroom.free)."""
+    from . import classroom
+    try:
+        return {"free": classroom.free(c, aid)}
+    except KeyError:
+        raise HTTPException(404, "No such course")
+
+
 @app.put("/api/areas/{aid}/pace", dependencies=[Depends(user)])
 def put_course_pace(aid: str, b=Depends(json_body), c=Depends(conn)):
     """A course's pace: {days: [0 Sunday … 6], per, finish?} or {clear: true} (courses.set_pace)."""
