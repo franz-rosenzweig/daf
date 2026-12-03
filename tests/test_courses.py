@@ -313,6 +313,27 @@ class Courses(unittest.TestCase):
             self.assertEqual(lectures.extra("../../etc"), {})                 # (never outside its own folder)
         self.assertEqual(sorted(x.name for x in d.iterdir()), before)
 
+    def test_a_transcript_daf_keeps(self):
+        """A lecture with no subtitles beside it reads the transcript tools/lecture_whisper.py kept for it."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("lw", HERE.parent / "tools" / "lecture_whisper.py")
+        lw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lw)
+        folder = "Peterson Academy/Someone/Another Course"
+        video = self.root / folder / "1 One.mp4"
+        extra = Path(self.tmp.name) / "extra"
+        with mock.patch.object(config, "COURSE_EXTRA", extra):
+            self.assertEqual(lectures._subtitles(video), "")
+            out = lectures.kept_srt(video)
+            self.assertEqual(out, (extra / folder / "1 One.en.srt").resolve())
+            out.parent.mkdir(parents=True)
+            out.write_text(lw.srt([{"start_ms": 0, "end_ms": 4200, "text": " Good evening. "}, {"start_ms": 4200, "end_ms": 3_725_010, "text": "Kant."}]))
+            self.assertEqual(lectures._subtitles(video), "1\n00:00:00,000 --> 00:00:04,200\nGood evening.\n\n2\n00:00:04,200 --> 01:02:05,010\nKant.\n\n")
+            courses.add(self.c, folder)
+            did = lectures.doc_id(folder + "/1 One.mp4")
+            blocks = json.loads(self.c.execute("SELECT blocks FROM doc_content WHERE id = ?", (did,)).fetchone()[0])
+            self.assertIn("Good evening.", json.dumps(blocks))
+
 
 if __name__ == "__main__":
     unittest.main()
