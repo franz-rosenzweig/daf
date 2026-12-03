@@ -22,7 +22,7 @@ In the Mac and Android apps, every volume on a series page has a download button
 - **Download** (Next 5, Unread or All), or the arrow on one chapter, saves chapters on the server as CBZ files. They go into Komga's **Sources** library, so the Kindle can download them over OPDS like my volumes. A chapter I finish on the Kindle is marked read in Daf too.
 - **AniList:** for a series I follow, finishing a chapter (or marking it read) sets the series' progress on AniList to that chapter's number, if that's further than AniList has it. A series I'm only trying out never goes to AniList. Daf links a series to AniList when its title is AniList's name for exactly one manga. When it isn't sure, the series' **…** menu has **Link to AniList**, where I paste the AniList address; a series linked by hand goes to AniList even if I don't follow it.
 
-Downloaded series stay under Sources, not in the Library, so a series isn't there twice.
+Downloaded series stay under Sources, not in the Library, so a series isn't there twice. The Mac app has the same Sources (see [The Mac app](mac.md#mangas-sources)).
 
 ## The reader
 

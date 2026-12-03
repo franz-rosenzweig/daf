@@ -23,6 +23,7 @@ struct MainView: View {
         case .recovery: RecoveryView()
         case .podcasts: PodcastsView()
         case .sources: SourcesView()
+        case .msrc: MangaSourcesView()
         default: StatsView()
         }
     }
@@ -251,6 +252,9 @@ struct ItemList: View {
                     Button("Update the View") { Task { await model.updateView() } }
                         .help("Keep this order and these filters in the view")
                 }
+            }
+            if model.place == .manga {
+                ToolbarItem { MangaTabs() }
             }
             if model.place == .paper {
                 ToolbarItem {

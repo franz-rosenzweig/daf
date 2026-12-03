@@ -95,6 +95,8 @@ struct MoreMenu: View {
             Button("Review More") { model.startReview(themed: "n=10") }
         case .manga?:
             Button("AniList…") { prefs("connections") }
+        case .msrc?:
+            MsrcMenu()
         case .home?, .library?, .kind?, .view?, .shortlist?:
             Button("Sync Now") { Task { await model.syncNow() } }
         default:

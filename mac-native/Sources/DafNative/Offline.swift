@@ -105,7 +105,7 @@ final class Outbox {
 
     /// What can wait: everything but what needs Daf's answer then and there.
     static func canWait(_ method: String, _ path: String) -> Bool {
-        let now = ["/api/login", "/api/sync", "/api/feed/refresh", "/api/add/feed", "/api/kindle/send", "/api/devices", "/api/tts"]
+        let now = ["/api/login", "/api/sync", "/api/feed/refresh", "/api/add/feed", "/api/kindle/send", "/api/devices", "/api/tts", "/api/msrc"]
         return method != "GET" && !now.contains { path.hasPrefix($0) } && !path.hasSuffix("/ask")
     }
 

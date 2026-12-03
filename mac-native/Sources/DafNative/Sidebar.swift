@@ -130,6 +130,7 @@ struct Sidebar: View {
     /// category: a show sits under Shows and one of Audiobookshelf's recordings under Recordings, as on the web.
     private var chosen: Binding<Place?> {
         Binding(get: {
+            if model.place == .msrc { return .manga }          // manga's Sources sit under Manga
             guard model.place == .podcasts else { return model.place }
             if Side.shared.mini { return .listen("") }
             switch model.podNav {
