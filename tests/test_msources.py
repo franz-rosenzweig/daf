@@ -63,6 +63,16 @@ class FromTheKindle(unittest.TestCase):
         al.assert_called_once_with(3)
 
 
+class AniList(unittest.TestCase):
+    def test_a_series_only_tried_out_stays_off_anilist(self):
+        with mock.patch.object(S, "_token", return_value="t"), mock.patch.object(S, "_links", return_value={}), \
+                mock.patch("daf.db.session"), mock.patch.object(S, "gql", return_value={"manga": {"inLibrary": False}}) as g, \
+                mock.patch("daf.anilist._gql") as al:
+            self.assertIsNone(S.to_anilist(3))
+        self.assertEqual(g.call_count, 1)
+        al.assert_not_called()
+
+
 class Langs(unittest.TestCase):
     def test_languages_and_18_plus(self):
         p = {"langs": ["en", "all"], "nsfw": False}

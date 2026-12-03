@@ -18,8 +18,9 @@ screen (web/msources.js) and talks to it over its GraphQL API:
   as its own "Sources" library, so the Kindle gets them over OPDS. Daf's Library shelf leaves that
   library out (the same series are under Sources), and a chapter finished there (on the Kindle) is
   marked read here on the next sync (from_komga).
-- AniList: a series is linked when its title is one of AniList's names for exactly one manga (or by
-  hand); a chapter finished moves AniList's progress to that chapter's number, never back.
+- AniList: a series you follow is linked when its title is one of AniList's names for exactly one
+  manga (or by hand); a chapter finished moves AniList's progress to that chapter's number, never back.
+  A series you haven't followed (or linked by hand) never goes to AniList.
 """
 import base64
 import json
@@ -541,7 +542,8 @@ def push_later(mid):
 
 def to_anilist(mid):
     """The highest chapter read in this series, to AniList, when that's further than AniList has it.
-    (Its own short database sessions: no write is held open while AniList answers.)"""
+    Only a series you follow, or one linked to AniList by hand: one you're only trying out stays off
+    AniList. (Its own short database sessions: no write is held open while AniList answers.)"""
     from . import anilist, db
     tok = _token()
     if not tok:
@@ -549,6 +551,8 @@ def to_anilist(mid):
     with db.session() as c:
         link = _links(c).get(str(mid))
     try:
+        if not (link or {}).get("by") == "hand" and not gql("query($id: Int!) { manga(id: $id) { inLibrary } }", id=int(mid))["manga"]["inLibrary"]:
+            return None
         if link is None:
             title = gql("query($id: Int!) { manga(id: $id) { title } }", id=int(mid))["manga"]["title"]
             link = find_on_anilist(title) or {"id": None}
