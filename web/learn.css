@@ -234,7 +234,7 @@ body.lndragging,body.lndragging *{user-select:none;-webkit-user-select:none;curs
 
 /* a course (courses.py): its band, its lectures and its reading list */
 .lncourse{flex-wrap:wrap}
-.lnbpic{flex:none;width:112px;height:63px;object-fit:cover;border-radius:10px;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.lnbpic{flex:none;width:auto;max-width:112px;height:84px;object-fit:cover;border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.28)}      /* (a course's poster, standing up or lying down, whole) */
 .lnbbar{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.22);margin-top:8px;overflow:hidden;max-width:420px}
 .lnbbar span{display:block;height:100%;background:#fff;border-radius:3px}
 .lnbgo{flex:none;display:flex;flex-direction:column;gap:1px;max-width:280px;padding:10px 16px;border-radius:14px;background:#fff;color:var(--a1);text-decoration:none;box-shadow:0 6px 16px rgba(0,0,0,.18)}
@@ -267,5 +267,5 @@ body.lndragging,body.lndragging *{user-select:none;-webkit-user-select:none;curs
   .lnbgo{max-width:none;flex:1 1 100%}
 }
 @media (max-width:700px){
-  .lnbpic{width:80px;height:45px}
+  .lnbpic{max-width:80px;height:64px}
 }

@@ -39,6 +39,7 @@ L.load = async () => {
   return L.areas;
 };
 // Into an area: { ref } (book:, doc:, feed:), { url } (saved to the Library first) or { feed } (followed first)
+L.page = () => P.data;
 L.put = (aid, what) => api('/api/areas/' + enc(aid) + '/items', { method: 'POST', body: JSON.stringify(what) });
 
 function sheet(html, wide){
@@ -101,7 +102,7 @@ const P = { id: null, tab: 'overview', kind: 'all', editing: false, data: null, 
 const offKey = id => 'lnoff.' + id;
 async function area(id, tab){
   if (P.id !== id) Object.assign(P, { id, kind: 'all', editing: false, data: null, again: false, off: new Set(C.lsGet ? C.lsGet(offKey(id), []) : []) });
-  const was = P.tab; P.tab = TABS.some(t => t[0] === tab) ? tab : 'overview';
+  const was = P.tab; P.tab = TABS.concat(C.Classroom ? C.Classroom.tabs : []).some(t => t[0] === tab) ? tab : 'overview';
   if (was !== P.tab) { P.editing = false; P.again = false; }
   $('#main').innerHTML = '<div class="top"><a class="btn sm lnback" href="#learn' + (isCourse(id) ? '/courses' : '') + '" aria-label="' + (isCourse(id) ? 'Courses' : 'Areas') + '">' + C.I.back + '</a><h1>…</h1><span class="spacer"></span>' +
     '<button class="btn sm" data-ln="add">Add</button><button class="btn sm" data-ln="aedit">' + (P.editing ? 'Done' : 'Edit') + '</button></div><div class="page lnarea"></div>';
@@ -146,7 +147,9 @@ function draw(){
   if (P.editing && !det) bar.insertAdjacentHTML('beforebegin', '<button class="btn sm" data-ln="details">Details</button>'); else if (!P.editing && det) det.remove();
   // what's being typed in Ask stays as it was
   const q = $('#lnaskq'), typed = q ? q.value : '', had = q && document.activeElement === q;
-  const k = p.course;                  // a course (courses.py): its picture, who gives it, how far along, and the lecture to go on with
+  const k = p.course, CR = k && C.Classroom, tabs = CR ? CR.tabs : TABS;     // a course's tabs are its classroom's (classroom.js)
+  if (!tabs.some(t => t[0] === P.tab)) P.tab = 'overview';
+  const keep = CR ? CR.keep() : null;                  // a course (courses.py): its picture, who gives it, how far along, and the lecture to go on with
   const band = (k ? '<section class="lnband lncourse" style="' + tint(a) + '">' + (k.poster ? '<img class="lnbpic" src="' + esc(k.poster) + '" alt="" onerror="this.remove()">' : '') +
       '<span class="lnbt"><h2>' + esc(a.name) + '</h2><span>' + esc([k.lecturer, k.provider, k.code].filter(Boolean).join(' · ') || a.goal) + '</span>' +
       '<span class="lnbbar"><span style="width:' + (k.total ? Math.round(k.watched / k.total * 100) : 0) + '%"></span></span></span>' +
@@ -155,9 +158,13 @@ function draw(){
       (k.next ? '<a class="lnbgo" href="#' + esc(k.next.go) + '"><i>' + esc(k.next.pct >= 1 ? 'Continue' : k.pace && k.next.when ? k.next.when : k.watched ? 'Next' : 'Start') + '</i><b>' + esc(k.next.title) + '</b></a>' : '') + '</section>'
     : '<section class="lnband" style="' + tint(a) + '"><span class="lnbt"><h2>' + esc(a.name) + '</h2>' + (a.goal ? '<span>' + esc(a.goal) + '</span>' : '') + '</span>' +
     '<span class="lnbstat"><b>' + a.done + ' of ' + a.n + '</b>' + (a.month ? '<span>' + esc(a.month) + '</span>' : '') + '</span></section>') +
-    '<nav class="lntabs" aria-label="' + esc(a.name) + '">' + TABS.map(t => '<a class="lntab' + (t[0] === P.tab ? ' on' : '') + '" href="#learn/' + enc(a.id) + (t[0] === 'overview' ? '' : '/' + t[0]) + '"' +
+    '<nav class="lntabs" aria-label="' + esc(a.name) + '">' + tabs.map(t => '<a class="lntab' + (t[0] === P.tab ? ' on' : '') + '" href="#learn/' + enc(a.id) + (t[0] === 'overview' ? '' : '/' + t[0]) + '"' +
       (t[0] === P.tab ? ' aria-current="page"' : '') + '>' + t[1] + (t[0] === 'ask' && p.chat.some(x => x.state === 'asking') || t[0] === 'plan' && p.working.plan ? '<span class="lndotw"></span>' : '') + '</a>').join('') + '</nav>';
-  page.innerHTML = band + '<div class="lntabbody">' + ({ overview, all: everything, plan: planTab, ask: askTab }[P.tab])(p) + '</div>';
+  const upto = CR ? CR.upto(p) : [];
+  page.innerHTML = band + '<div class="lntabbody">' + (CR ? (P.tab === 'ask' ? '<div class="crask">' + askTab(p) + CR.askExtras(p, upto.length > 0 && upto.every(r => P.off.has(r))) + '</div>' : CR.body(P.tab, p))
+    : ({ overview, all: everything, plan: planTab, ask: askTab }[P.tab])(p)) + '</div>';
+  if (keep) keep();
+  if (CR && P.tab !== 'ask') CR.after(P.tab, p);
   const q2 = $('#lnaskq'); if (q2) { q2.value = typed; if (had) q2.focus(); }
   if (P.goQ) { const el = document.getElementById('lnq-' + P.goQ); P.goQ = ''; if (el) el.scrollIntoView({ block: 'start' }); }
 }
@@ -636,7 +643,7 @@ async function takeOut(ref, bad){
 /* ---------- clicks ---------- */
 document.addEventListener('click', async e => {
   const t = e.target.closest && e.target.closest('[data-ln],[data-ln-color],[data-ln-del],[data-ln-move],[data-ln-kind],[data-ln-up],[data-ln-down],[data-ln-rm],[data-ln-take],[data-ln-skip],[data-ln-pick],[data-ln-addref],[data-ln-find],' +
-    '[data-ln-course],[data-ln-pday],[data-ln-pper],[data-ln-sup],[data-ln-sdown],[data-ln-srm],[data-ln-addsec],[data-ln-tick],[data-ln-padd],[data-ln-mins],[data-ln-weeks],[data-ln-forget],[data-ln-oadd],[data-ln-any],[data-ln-goq],[data-ln-mkarea],[data-ln-to],[data-ln-x],[data-ln-out],[data-ln-sx]');
+    '[data-ln-course],[data-ln-upto],[data-ln-pday],[data-ln-pper],[data-ln-sup],[data-ln-sdown],[data-ln-srm],[data-ln-addsec],[data-ln-tick],[data-ln-padd],[data-ln-mins],[data-ln-weeks],[data-ln-forget],[data-ln-oadd],[data-ln-any],[data-ln-goq],[data-ln-mkarea],[data-ln-to],[data-ln-x],[data-ln-out],[data-ln-sx]');
   if (!t) return;
   const d = t.dataset, cardId = (t.closest('[data-id]') || {}).dataset;
   try {
@@ -754,6 +761,11 @@ document.addEventListener('click', async e => {
       L.areas = r.areas; await L.load(); location.hash = 'learn/' + enc(r.id);
     }
     else if (d.lnGoq) P.goQ = d.lnGoq;           // (the link goes to Ask, which shows that one)
+    else if (d.lnUpto != null && C.Classroom) {     // a course's Ask: only the lectures watched so far, or all of them
+      C.Classroom.upto(P.data).forEach(r => d.lnUpto === '1' ? P.off.add(r) : P.off.delete(r));
+      if (C.lsSet) C.lsSet(offKey(P.id), [...P.off]);
+      draw();
+    }
   } catch(err){ toast(err.message); }
 });
 // renaming an area in place: on Enter, or when the box is left
