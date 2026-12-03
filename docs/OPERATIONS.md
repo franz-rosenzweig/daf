@@ -530,8 +530,8 @@ published on 127.0.0.1:4567 only). Daf talks to its GraphQL API (`gql()`); no re
   leaves that library out (found by its folder, which only an admin account is told).
 - **From the Kindle:** after each sync, `msources.from_komga()` marks read the downloaded chapters that Komga
   has as completed (series folder = the engine's title with `\/:*?"<>|` as `_`, book number = chapter number).
-- **AniList:** a finished chapter pushes the highest read chapter number (forward only, on a thread of its
-  own). Links live in kv `msrc_anilist` (`{manga id: {id, title, url}}`, `{id: null}` = no match or unlinked);
+- **AniList:** a finished chapter (or one marked read) pushes the highest read chapter number (forward only,
+  on a thread of its own), only for a followed series (`inLibrary`) or one linked by hand (`by: hand`). Links live in kv `msrc_anilist` (`{manga id: {id, title, url}}`, `{id: null}` = no match or unlinked);
   automatic only when the title is AniList's name for exactly one manga. Daf's choices are kv `msrc_prefs`.
 
 ## Offline
