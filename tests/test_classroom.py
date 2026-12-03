@@ -10,7 +10,7 @@ from unittest import mock
 HERE = Path(__file__).parent
 os.environ.setdefault("DAF_STATE", str(HERE / "state-unused"))
 
-from daf import classroom, config, courses, db, lectures  # noqa: E402
+from daf import classroom, config, courses, db, edition_audio, lectures  # noqa: E402
 
 SRT = ("1\n00:00:00,000 --> 00:00:20,000\nToday, Kant and the good will.\n\n2\n00:05:00,000 --> 00:05:30,000\nOnly a good will is good.\n\n"
        "3\n00:10:00,000 --> 00:10:30,000\nDuty, not inclination, gives an act its worth.\n\n")
@@ -114,6 +114,58 @@ class Classroom(unittest.TestCase):
         w = classroom.make_now(self.c, self.aid, "final", run=self.model({"quiz": quiz}))
         self.assertEqual(len(w["data"]["quiz"]), 18)                          # (3 a lecture and 6 more, for 4 lectures)
         self.assertEqual(w["data"]["quiz"][3]["lecture"], 4)
+
+    def test_a_spoken_recap(self):
+        made = []
+        clock = iter(range(1000, 2000))
+
+        def encode(pcm, out, title, chapters, artist=None):
+            made.append((title, chapters))
+            out.write_bytes(b"ID3")
+        parts = {"parts": [{"lecture": 1, "text": "Where we are.\n\nLocke said the mind starts blank (t:40)."},
+                           {"lecture": 2, "text": "Kant: only a good will is good."}, {"lecture": 9, "text": ""},
+                           {"lecture": 2, "text": "So, the question we carry on with."}]}
+        with mock.patch.object(edition_audio, "speak", lambda text, v, sp: b"\x01\x00" * edition_audio.RATE), \
+                mock.patch.object(edition_audio, "encode", encode), mock.patch.object(classroom, "_now", lambda: next(clock)):
+            w = classroom.make_now(self.c, self.aid, "listen:3", run=self.model(parts))
+            first = classroom.audio_of(self.c, self.aid, "listen:3")
+            classroom.make_now(self.c, self.aid, "listen:3", run=self.model(parts))
+        d = w["data"]
+        self.assertEqual([(p["lecture"], p["title"], len(p["lines"])) for p in d["parts"]], [(1, "1. Locke", 2), (2, "2. Kant", 2)])
+        self.assertEqual(d["parts"][0]["lines"][1][2], "Locke said the mind starts blank.")        # (no times read out)
+        self.assertEqual(made[0], ("Ethics: lectures 1 to 3", [{"start": p["start"], "end": p["end"], "title": p["title"]} for p in d["parts"]]))
+        self.assertIn("(t:600) Duty", self.asked[0])                        # the latest lecture with a transcript, in full
+        self.assertIn("Lecture 3. Kierkegaard", self.asked[0])
+        self.assertFalse(first.exists())                                     # made again: the old recording goes
+        self.assertTrue(classroom.audio_of(self.c, self.aid, "listen:3").exists())
+        with self.assertRaises(KeyError):
+            classroom.audio_of(self.c, self.aid, "timeline")
+
+    def test_a_timeline_in_order(self):
+        w = classroom.make_now(self.c, self.aid, "timeline", run=self.model({"events": [
+            {"year": 1785, "when": "1785", "who": "Kant's Groundwork", "what": "Duty as the test.", "lecture": 2},
+            {"year": "1689", "who": "Locke", "what": "The blank slate.", "lecture": 1},
+            {"year": -350, "when": "c. 350 BC", "who": "Aristotle", "what": "Virtue as habit.", "lecture": 9},
+            {"when": "someday", "who": "No year", "what": "x"}]}))
+        self.assertEqual([(e["when"], e["who"], e["lecture"]) for e in w["data"]["events"]],
+                         [("c. 350 BC", "Aristotle", None), ("1689", "Locke", 1), ("1785", "Kant's Groundwork", 2)])
+
+    def test_two_lectures_compared(self):
+        w = classroom.make_now(self.c, self.aid, "compare:1-2", run=self.model({
+            "a": {"name": "Locke", "line": "Experience makes the mind."}, "b": {"line": "Reason gives the law."},
+            "rows": [{"point": "Where does the moral law come from?", "a": "From God and nature.", "b": "From reason itself.", "ta": 12, "tb": 9000},
+                     {"point": "What counts?", "a": "Consequences, partly.", "b": "The will.", "ta": None, "tb": 600}, {"point": "Half", "a": "only a"}],
+            "agree": "Both trust reason.", "differ": "Kant leaves out consequences."}))
+        d = w["data"]
+        self.assertEqual((d["a"]["name"], d["b"]["name"], d["b"]["n"]), ("Locke", "Kant", 2))
+        self.assertEqual([(r["ta"], r["tb"]) for r in d["rows"]], [(12, None), (None, 600)])          # (past the end: no moment)
+        self.assertIn("A. Lecture 1: Locke", self.asked[0])
+        self.assertIn("B. Lecture 2: Kant", self.asked[0])
+        with self.assertRaises(ValueError):
+            classroom.make_start(self.c, self.aid, "compare:3-4")             # nothing to go on yet
+        for bad in ("compare:2-2", "compare:2-1", "listen:", "timeline:1"):
+            with self.assertRaises(KeyError):
+                classroom.check_key(bad)
 
     def test_a_readings_lectures(self):
         n = courses.lecture_numbers

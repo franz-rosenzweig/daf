@@ -3039,7 +3039,8 @@ def get_class(aid: str, c=Depends(conn)):
 
 @app.get("/api/areas/{aid}/class/{key}", dependencies=[Depends(user)])
 def get_class_work(aid: str, key: str, c=Depends(conn)):
-    """One thing made for a course (classroom.py: L<n>:notes, L<n>:homework, paper:1|2, final), with my answers;
+    """One thing made for a course (classroom.py: L<n>:notes, L<n>:homework, paper:1|2, final, listen:<n>, timeline,
+    compare:<a>-<b>), with my answers;
     for a lecture, also my highlights and notes on it and whether it has a transcript."""
     from . import classroom
     try:
@@ -3085,6 +3086,16 @@ def post_class_work(aid: str, key: str, b=Depends(json_body), c=Depends(conn)):
     except (ValueError, RuntimeError) as e:
         raise HTTPException(400, str(e))
     raise HTTPException(400, "What to do?")
+
+
+@app.get("/api/areas/{aid}/class/{key}/audio", dependencies=[Depends(user)])
+def get_class_audio(aid: str, key: str, c=Depends(conn)):
+    """A course's spoken recap (classroom.py, listen:<n>) as its MP3; FileResponse answers Range requests, so it seeks."""
+    from . import classroom
+    try:
+        return FileResponse(classroom.audio_of(c, aid, key), media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
+    except KeyError:
+        raise HTTPException(404, "Not found")
 
 
 @app.get("/api/areas/{aid}/class-free", dependencies=[Depends(user)])

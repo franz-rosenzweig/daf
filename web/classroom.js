@@ -8,10 +8,12 @@
                                     Get, or Get the free ones), a paper's link, or Find
    Homework   #learn/<id>/homework  after each lecture three questions (checked) and a quiz; two papers
                                     and the final
-   Ask is learn.js's, with Up to where I am and Make (a study guide, flashcards, a quiz) beside it. */
+   Ask is learn.js's, with Up to where I am and Make beside it: a study guide, flashcards, a quiz, Listen
+   (a spoken recap of the lectures so far, played in Daf's player, its words lit as they're said), a
+   Timeline of the people and works in history, and Compare (two lectures side by side). */
 (() => {
 const C = window.DafCore, { $, esc, api, toast, S } = C;
-const K = C.Classroom = { aid: null, sum: null, open: null, lec: null, hw: null, work: {}, free: null, poll: 0, guide: null };
+const K = C.Classroom = { aid: null, sum: null, open: null, lec: null, hw: null, work: {}, free: null, poll: 0, guide: null, cmp: null, recap: null, sheetKey: null, spoll: 0 };
 const enc = encodeURIComponent;
 const CHECK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const spin = w => '<p class="lnlook"><span class="spin"></span>' + esc(w) + '</p>';
@@ -31,7 +33,7 @@ K.tabs = [['overview', 'Syllabus'], ['notes', 'Notes'], ['readings', 'Readings']
 
 // learn.js draws the band and the tabs, then this
 K.body = (tab, p) => {
-  if (K.aid !== p.area.id) Object.assign(K, { aid: p.area.id, sum: null, open: null, lec: null, hw: null, work: {}, free: null, guide: null });
+  if (K.aid !== p.area.id) Object.assign(K, { aid: p.area.id, sum: null, open: null, lec: null, hw: null, work: {}, free: null, guide: null, cmp: null, recap: null });
   const k = p.course;
   if (K.lec == null) K.lec = (k.next || k.lectures[k.lectures.length - 1] || { n: 1 }).n;
   if (K.hw == null) { const w = k.lectures.filter(l => l.st === 'Done').pop(); K.hw = 'L' + (w ? w.n : K.lec) + ':homework'; }
@@ -207,17 +209,19 @@ function quizHTML(key, w, lec, k){
 }
 
 /* ---------- Ask's extras: Up to where I am, and Make ---------- */
+const mk = (attr, name, sub) => '<button ' + attr + '><b>' + name + '</b><span>' + esc(sub) + '</span></button>';
 K.askExtras = (p, upto) => {
-  const k = p.course, cur = k.next ? k.next.n : k.lectures.length;
+  const k = p.course, cur = k.next ? k.next.n : k.lectures.length, span = n => n > 1 ? 'Lectures 1–' + n : 'Lecture 1';
   return '<section class="card crmake"><div class="lnseg crupto"><button class="' + (upto ? 'on' : '') + '" data-ln-upto="1">Up to where I am</button><button class="' + (upto ? '' : 'on') + '" data-ln-upto="0">All lectures</button></div>' +
     '<div class="crtop"><h2 class="crh">Make</h2></div><div class="crmakes">' +
-    '<button data-cr-guide><b>Study guide</b><span>Lectures 1–' + cur + '</span></button>' +
-    '<button data-cr-allcards><b>Flashcards</b><span>To Review</span></button>' +
-    '<button data-cr-mixquiz><b>Quiz</b><span>10 questions</span></button></div></section>';
+    mk('data-cr-guide', 'Study guide', span(cur)) + mk('data-cr-allcards', 'Flashcards', 'To Review') + mk('data-cr-mixquiz', 'Quiz', '10 questions') +
+    mk('data-cr-listen', 'Listen', span(cur)) + mk('data-cr-timeline', 'Timeline', span(k.lectures.length)) +
+    (k.lectures.length > 1 ? mk('data-cr-compare', 'Compare', 'Two lectures') : '') + '</div></section>';
 };
 K.upto = p => { const k = p.course, cur = k.next ? k.next.n : k.lectures.length; return k.lectures.filter(l => l.n > cur).map(l => l.ref); };
 
 async function guide(p){
+  K.sheetKey = null;
   const k = p.course, cur = k.next ? k.next.n : k.lectures.length, parts = [];
   for (const l of k.lectures.filter(x => x.n <= cur)) {
     try { const r = await api('/api/areas/' + enc(p.area.id) + '/class/' + enc('L' + l.n + ':notes')); if (r.work && r.work.data) parts.push([l, r.work.data]); } catch(e){}
@@ -227,6 +231,7 @@ async function guide(p){
     '<div class="lnbtns"><span class="spacer"></span><button class="btn" data-act="close">Close</button></div>');
 }
 async function mixQuiz(p){
+  K.sheetKey = null;
   const k = p.course, cur = k.next ? k.next.n : k.lectures.length, pool = [];
   for (const l of k.lectures.filter(x => x.n <= cur)) {
     try { const r = await api('/api/areas/' + enc(p.area.id) + '/class/' + enc('L' + l.n + ':homework')); if (r.work && r.work.data) r.work.data.quiz.forEach(q => pool.push(Object.assign({ lec: l }, q))); } catch(e){}
@@ -243,21 +248,133 @@ function drawMix(){
       (q.pick != null ? '<p class="crwhy">' + esc(q.why || '') + ' ' + at(q.lec, q.t) + '</p>' : '') + '</div>').join('') + '</div>' +
     '<div class="lnbtns"><span class="spacer"></span><button class="btn" data-act="close">Close</button></div>', true);
 }
-function sheet(html, keep){
+function sheet(html, keep, wide){
   const m = $('#modal'), top = keep && !m.hidden ? m.scrollTop : 0;
-  $('#scrim').hidden = false; m.hidden = false; m.classList.add('wide'); m.innerHTML = '<div class="crsheet">' + html + '</div>'; m.scrollTop = top;
+  $('#scrim').hidden = false; m.hidden = false; m.classList.add('wide', 'crm'); m.classList.toggle('crx', !!wide); m.innerHTML = '<div class="crsheet">' + html + '</div>'; m.scrollTop = top;
+}
+function shut(){ const m = $('#modal'); m.hidden = true; $('#scrim').hidden = true; m.classList.remove('wide', 'crm', 'crx'); }
+// (a classroom sheet scrolls in itself, and Compare's is wider: both gone when anything closes it)
+new MutationObserver(() => { const m = $('#modal'); if (m && m.hidden) m.classList.remove('crm', 'crx'); }).observe($('#modal'), { attributes: true, attributeFilter: ['hidden'] });
+const sheetTop = (name, again) => '<div class="crtop"><h2>' + name + '</h2><span class="spacer"></span>' + (again ? '<button class="btn sm" data-cr-again="' + esc(again) + '">Again</button>' : '') + '</div>';
+const CLOSE = '<div class="lnbtns"><span class="spacer"></span><button class="btn" data-act="close">Close</button></div>';
+const failed = (msg, key) => '<p class="mute tiny">' + esc(msg || '') + '</p><button class="btn primary" data-cr-again="' + esc(key) + '">Again</button>';
+
+// One thing made for the whole course, in the sheet: asked for, made when it isn't (make), and asked
+// again while it's being made, for as long as the sheet is open on it.
+async function made(p, key, make, draw, again){
+  const url = '/api/areas/' + enc(p.area.id) + '/class/' + enc(key), mine = () => K.sheetKey === key && !$('#modal').hidden;
+  K.sheetKey = key; clearTimeout(K.spoll);
+  let w;
+  try {
+    w = again ? null : (await api(url)).work;
+    if (!mine()) return;
+    if (make && (again || !w || (!w.data && w.state !== 'making'))) w = (await api(url, { method: 'POST', body: JSON.stringify({ make: true }) })).work;
+  } catch(e){ if (mine()) draw(null, e.message); return; }
+  const step = w => {
+    if (!mine()) return;
+    draw(w);
+    if (w && w.state === 'making') K.spoll = setTimeout(async () => { if (!mine()) return; try { step((await api(url)).work); } catch(e){ if (mine()) draw(null, e.message); } }, 3000);
+  };
+  step(w);
+}
+
+/* Listen: the recap, played in Daf's player; a paragraph's words lit while it's said, a tap plays from it */
+const recapId = (p, d) => 'recap:' + p.area.id + ':' + d.file;
+function listen(p, again){
+  const k = p.course, key = 'listen:' + (k.next ? k.next.n : k.lectures.length);
+  K.sheetKey = key; sheet(sheetTop('Listen') + spin('…') + CLOSE);
+  made(p, key, true, (w, err) => drawListen(p, key, w, err), again);
+}
+function drawListen(p, key, w, err){
+  const d = w && w.data, ready = d && w.state === 'done';
+  let main;
+  if (err || (w && w.state === 'error')) main = failed(err || w.error, key);
+  else if (!ready) main = spin('Making the recap…');
+  else {
+    K.recap = d;
+    main = '<div class="crlisten" data-id="' + esc(recapId(p, d)) + '"><div class="crplay"><button class="btn primary" data-cr-play>Play</button><span class="mute">' + (d.upto > 1 ? 'Lectures 1–' + d.upto : 'Lecture 1') + ' · ' + Math.max(1, Math.round(d.seconds / 60)) + ' min</span></div>' +
+      d.parts.map(x => '<h3>' + esc(x.title) + '</h3>' + x.lines.map(l => '<p class="crline" data-cr-seek="' + l[0] + '" data-a="' + l[0] + '" data-b="' + l[1] + '">' + esc(l[2]) + '</p>').join('')).join('') + '</div>';
+  }
+  sheet(sheetTop('Listen', ready ? key : null) + main + CLOSE, true);
+  follow();
+}
+function playRecap(p, d, at){
+  const id = recapId(p, d), Pl = C.Player;
+  if (Pl.cur && Pl.cur.id === id) { if (at != null) { Pl.seek(at); if (!Pl.playing()) Pl.toggle(); } else Pl.toggle(); return; }
+  Pl.play({ id, kind: 'recap', title: 'Recap · ' + (d.upto > 1 ? 'lectures 1–' + d.upto : 'lecture 1'), sub: p.area.name, art: p.course.poster || '', open: '#learn/' + enc(p.area.id) + '/ask',
+    url: '/api/areas/' + enc(p.area.id) + '/class/' + enc('listen:' + d.upto) + '/audio?v=' + enc(d.file), duration: d.seconds,
+    chapters: d.parts.map(x => ({ t: x.start, title: x.title })) }, { at: at || 0 });
+}
+let lit = null;
+function follow(){
+  const m = $('#modal'), box = m && !m.hidden && m.querySelector('.crlisten'); if (!box) return;
+  const Pl = C.Player, on = Pl.cur && Pl.cur.id === box.dataset.id, t = on ? Pl.time() : -1, b = box.querySelector('[data-cr-play]');
+  if (b) b.textContent = on && Pl.playing() ? 'Pause' : 'Play';
+  let now = null;
+  box.querySelectorAll('.crline').forEach(el => { const yes = t >= +el.dataset.a && t < +el.dataset.b + 0.4; el.classList.toggle('on', yes); if (yes) now = el; });
+  if (now && now !== lit && Pl.playing()) now.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  lit = now;
+}
+['timeupdate', 'play', 'pause', 'ended'].forEach(ev => C.Player.audio.addEventListener(ev, follow));
+
+/* Timeline: the course's people, works and events in history, each leading to its lecture's notes */
+function timeline(p, again){
+  K.sheetKey = 'timeline'; sheet(sheetTop('Timeline') + spin('…') + CLOSE);
+  made(p, 'timeline', true, (w, err) => drawTimeline(p, w, err), again);
+}
+function drawTimeline(p, w, err){
+  const d = w && w.data, ready = d && w.state === 'done';
+  let main;
+  if (err || (w && w.state === 'error')) main = failed(err || w.error, 'timeline');
+  else if (!ready) main = spin('Making the timeline…');
+  else main = '<ol class="crtl">' + d.events.map(e => '<li><span class="crtlw">' + esc(e.when) + '</span><span class="crtld"></span><div class="crtlb"><b>' + esc(e.who) + '</b><span>' + esc(e.what) + '</span>' +
+    (e.lecture ? '<button class="crchip" data-cr-notes="' + e.lecture + '">Lecture ' + e.lecture + '</button>' : '') + '</div></li>').join('') + '</ol>';
+  sheet(sheetTop('Timeline', ready ? 'timeline' : null) + main + CLOSE, true);
+}
+
+/* Compare: two lectures side by side */
+const cmpKey = () => { const [a, b] = K.cmp.slice().sort((x, y) => x - y); return 'compare:' + a + '-' + b; };
+function compare(p, again){
+  const k = p.course, cur = k.next ? k.next.n : k.lectures.length;
+  if (!K.cmp) K.cmp = cur > 1 ? [cur - 1, cur] : [1, 2];
+  const key = cmpKey(); K.sheetKey = key;
+  if (K.cmp[0] === K.cmp[1]) { drawCompare(p, null); return; }
+  sheet(cmpHead(p, null) + spin('…') + CLOSE, !$('#modal').hidden, true);
+  made(p, key, !!again, (w, err) => drawCompare(p, w, err), again);
+}
+function cmpHead(p, w){
+  const k = p.course, opts = sel => k.lectures.map(l => '<option value="' + l.n + '"' + (l.n === sel ? ' selected' : '') + '>' + l.n + '. ' + esc(bare(l.title)) + '</option>').join('');
+  const busy = w && w.state === 'making', same = K.cmp[0] === K.cmp[1];
+  return '<div class="crtop"><h2>Compare</h2></div><div class="crcmpsel"><select class="field" data-cr-cmpsel="0" aria-label="First lecture">' + opts(K.cmp[0]) + '</select>' +
+    '<select class="field" data-cr-cmpsel="1" aria-label="Second lecture">' + opts(K.cmp[1]) + '</select>' +
+    '<button class="btn primary" data-cr-cmp' + (busy || same ? ' disabled' : '') + '>' + (w && w.data && !busy ? 'Again' : 'Compare') + '</button></div>';
+}
+function drawCompare(p, w, err){
+  const k = p.course, d = w && w.data, ready = d && w.state === 'done';
+  let main = '';
+  if (err || (w && w.state === 'error')) main = '<p class="mute tiny">' + esc(err || w.error || '') + '</p>';
+  else if (w && w.state === 'making') main = spin('Comparing…');
+  else if (ready) {
+    const la = k.lectures.find(l => l.n === d.a.n), lb = k.lectures.find(l => l.n === d.b.n);
+    const who = x => '<div><b>' + esc(x.name) + '</b><i>' + esc(x.line) + '</i><span class="mute tiny">Lecture ' + x.n + '</span></div>';
+    main = '<div class="crcmp"><div class="crcmpr head"><span></span>' + who(d.a) + who(d.b) + '</div>' +
+      d.rows.map(r => '<div class="crcmpr"><b class="crcmpq">' + esc(r.point) + '</b><div><i class="crcmpwho">' + esc(d.a.name) + '</i>' + esc(r.a) + ' ' + at(la, r.ta) + '</div>' +
+        '<div><i class="crcmpwho">' + esc(d.b.name) + '</i>' + esc(r.b) + ' ' + at(lb, r.tb) + '</div></div>').join('') + '</div>' +
+      '<div class="crcmpend">' + (d.agree ? '<div><h3>Where they agree</h3><p>' + esc(d.agree) + '</p></div>' : '') + (d.differ ? '<div><h3>Where they part</h3><p>' + esc(d.differ) + '</p></div>' : '') + '</div>';
+  }
+  sheet(cmpHead(p, w) + main + CLOSE, true, true);
 }
 
 /* ---------- clicks ---------- */
 document.addEventListener('click', async e => {
-  const t = e.target.closest && e.target.closest('[data-cr-open],[data-cr-hw],[data-cr-notes],[data-cr-lec],[data-cr-make],[data-cr-cards],[data-cr-get],[data-cr-getall],[data-cr-ans],[data-cr-pick],[data-cr-newquiz],[data-cr-guide],[data-cr-allcards],[data-cr-mixquiz],[data-cr-mix]');
-  if (!t) return;
+  const t = e.target.closest && e.target.closest('[data-cr-open],[data-cr-hw],[data-cr-notes],[data-cr-lec],[data-cr-make],[data-cr-cards],[data-cr-get],[data-cr-getall],[data-cr-ans],[data-cr-pick],[data-cr-newquiz],[data-cr-guide],[data-cr-allcards],[data-cr-mixquiz],[data-cr-mix],[data-cr-listen],[data-cr-timeline],[data-cr-compare],[data-cr-again],[data-cr-play],[data-cr-seek],[data-cr-cmp]');
+  if (!t) { if (e.target.closest && e.target.closest('#modal .crsheet a.crat')) shut(); return; }     // (a moment in a lecture: the sheet makes way)
   const d = t.dataset, p = C.Learn.page(); if (!p || !p.course) return;
   const base = '/api/areas/' + enc(p.area.id) + '/class/';
   try {
     if (d.crOpen) { K.open = +d.crOpen; redraw(); }
     else if (d.crHw) { K.hw = d.crHw; if (!/\/homework$/.test(location.hash)) location.hash = 'learn/' + enc(p.area.id) + '/homework'; else { redraw(); loadWork(p, K.hw); } }
-    else if (d.crNotes) { K.lec = +d.crNotes; location.hash = 'learn/' + enc(p.area.id) + '/notes'; }
+    else if (d.crNotes) { if (t.closest('#modal')) shut(); K.lec = +d.crNotes; location.hash = 'learn/' + enc(p.area.id) + '/notes'; }
     else if (d.crLec) { K.lec = +d.crLec; redraw(); loadWork(p, 'L' + K.lec + ':notes'); }
     else if (d.crMake) { t.disabled = true; const r = await api(base + enc(d.crMake), { method: 'POST', body: JSON.stringify({ make: true }) }); K.work[d.crMake] = Object.assign(K.work[d.crMake] || {}, { work: r.work }); redraw(); loadWork(p, d.crMake); }
     else if (d.crCards) { t.disabled = true; const r = await api(base + enc('L' + d.crCards + ':notes'), { method: 'POST', body: JSON.stringify({ cards: true }) }); toast(r.made + ' in Review'); loadWork(p, 'L' + d.crCards + ':notes'); }
@@ -276,6 +393,13 @@ document.addEventListener('click', async e => {
     else if (d.crGuide != null) guide(p);
     else if (d.crMixquiz != null) mixQuiz(p);
     else if (d.crMix) { const [i, j] = d.crMix.split(':').map(Number); if (K.mix && K.mix[i].pick == null) { K.mix[i].pick = j; drawMix(); } }
+    else if (d.crListen != null) listen(p);
+    else if (d.crTimeline != null) timeline(p);
+    else if (d.crCompare != null) compare(p);
+    else if (d.crCmp != null) compare(p, true);
+    else if (d.crAgain) { const a = d.crAgain; if (/^listen:/.test(a)) listen(p, true); else if (a === 'timeline') timeline(p, true); else compare(p, true); }
+    else if (d.crPlay != null) { if (K.recap) playRecap(p, K.recap); }
+    else if (d.crSeek != null) { if (K.recap) playRecap(p, K.recap, +d.crSeek); }
     else if (d.crAllcards != null) {
       t.disabled = true; let n = 0;
       for (const l of p.course.lectures) { try { const r = await api(base + enc('L' + l.n + ':notes'), { method: 'POST', body: JSON.stringify({ cards: true }) }); n += r.made; } catch(err){} }
@@ -287,6 +411,12 @@ async function getFree(f){
   try { await api('/api/free/add', { method: 'POST', body: JSON.stringify({ source: f.source, id: f.id, title: f.title, author: f.author }) }); }
   catch(e){ if (!/already|have it/i.test(e.message)) throw e; }
 }
+// Compare's two lectures: a pair already compared shows; a new pair waits for Compare
+document.addEventListener('change', e => {
+  const t = e.target.closest && e.target.closest('[data-cr-cmpsel]'); if (!t || !K.cmp) return;
+  const p = C.Learn.page(); if (!p || !p.course) return;
+  K.cmp[+t.dataset.crCmpsel] = +t.value; compare(p);
+});
 // a paper's words, counted as it's written
 document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('crpaperans') && $('#crwords')) $('#crwords').textContent = e.target.value.split(/\s+/).filter(Boolean).length + ' words'; });
 })();
