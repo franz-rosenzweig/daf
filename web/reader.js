@@ -1130,7 +1130,7 @@ async function readView(id){
   if (d.episode) startPod(d);
   if (d.preparing || (d.episode && ['queued', 'running'].includes(d.episode.transcript.status))) pollTranscript(d.id);
   const main = $('#main');
-  if (d.progress > 3 && d.progress < 98) setTimeout(() => { R.lastY = (main.scrollHeight - main.clientHeight) * d.progress / 100; main.scrollTop = R.lastY; }, 50);   // (picking up isn't reading on: the bar stays)
+  if (d.progress > 3 && d.progress < 98 && !(d.kind === 'video' && VV.mode === 'theater')) setTimeout(() => { R.lastY = (main.scrollHeight - main.clientHeight) * d.progress / 100; main.scrollTop = R.lastY; }, 50);   // (picking up isn't reading on: the bar stays)
   main.onscroll = onScroll; R.lastActive = Date.now();
   markSpeaking();
   if (C.Ink) C.Ink.open(d);                           // what's written on it with a pen (ink.js)
@@ -1270,26 +1270,27 @@ const ytId = u => (String(u || '').match(/(?:v=|youtu\.be\/|\/shorts\/|\/embed\/
 function reelHead(d){
   if (!d.media) return '<div class="vhead"><div class="vctl"><a class="btn sm primary" href="' + esc(d.url) + '" target="_blank" rel="noopener">Open on Instagram</a></div></div>';
   return '<div class="vhead"><div class="vframe tall">' +
-      '<video id="lvp" controls playsinline preload="metadata"' + (d.thumb ? ' poster="' + esc(d.thumb) + '"' : '') + ' src="' + esc(d.media) + '"></video></div><div class="vctl">' +
+      '<video id="lvp" controls playsinline preload="metadata"' + (d.thumb ? ' poster="' + esc(d.thumb) + '"' : '') + ' src="' + esc(d.media) + '"></video>' + VCAP + '</div><div class="vctl">' + vAudioBar() +
     '<button class="btn sm" data-vclip="30" title="Highlight the last 30 seconds (c)">Clip 30s</button>' +
       '<label class="tiny mute" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vfollow" checked> Follow along</label>' +
-    '<span class="spacer"></span><a class="tiny" href="' + esc(d.url) + '" target="_blank" rel="noopener">Open on Instagram</a></div></div>';
+    vviewBtn() + '<span class="spacer"></span><a class="tiny" href="' + esc(d.url) + '" target="_blank" rel="noopener">Open on Instagram</a></div></div>';
 }
 // A lecture (lectures.py), wide, in the same <video>: Jellyfin's copy when the server gave one (through
 // the public address), else Daf's own file, which is also where it falls back to if Jellyfin's won't play.
 function lectureSrc(d){ return d.media_jf || d.media; }
 function lectureHead(d){
   return '<div class="vhead"><div class="vframe">' +
-      '<video id="lvp" controls playsinline preload="metadata"' + (d.thumb ? ' poster="' + esc(d.thumb) + '"' : '') + ' src="' + esc(lectureSrc(d)) + '"></video></div><div class="vctl">' +
+      '<video id="lvp" controls playsinline preload="metadata"' + (d.thumb ? ' poster="' + esc(d.thumb) + '"' : '') + ' src="' + esc(lectureSrc(d)) + '"></video>' + VCAP + '</div><div class="vctl">' + vAudioBar() +
     '<button class="btn sm" data-vclip="30" title="Highlight the last 30 seconds (c)">Clip 30s</button>' +
       '<label class="tiny mute" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vfollow" checked> Follow along</label>' +
-    '<span class="spacer"></span>' + (d.url ? '<a class="tiny" href="' + esc(d.url) + '" target="_blank" rel="noopener">Course page</a>' : '') + '</div></div>';
+    vviewBtn() + '<span class="spacer"></span>' + (d.url ? '<a class="tiny" href="' + esc(d.url) + '" target="_blank" rel="noopener">Course page</a>' : '') + '</div></div>';
 }
 function startReel(){
   const el = $('#lvp'); if (!el) return;
   V.player = { getCurrentTime: () => el.currentTime || 0, getDuration: () => el.duration || 0, seekTo: t => { el.currentTime = t; },
-               playVideo: () => { const p = el.play(); if (p && p.catch) p.catch(() => {}); }, pauseVideo: () => el.pause() };
-  const on = e => { V.playing = !el.paused && !el.ended; R.lastActive = Date.now(); if (e && e.type === 'pause') keepAt(); };
+               playVideo: () => { const p = el.play(); if (p && p.catch) p.catch(() => {}); }, pauseVideo: () => el.pause(),
+               setPlaybackRate: r => { el.playbackRate = r; }, getPlayerState: () => el.paused ? 2 : 1 };
+  const on = e => { V.playing = !el.paused && !el.ended; R.lastActive = Date.now(); vAudioDraw(); if (e && e.type === 'pause') keepAt(); };
   // opened at a moment (#read/<id>/t:<seconds>, from Learn's Ask), else where it was left
   const asked = R.podAt != null && V.doc && !V.doc.episode ? Math.floor(R.podAt) : null;
   if (asked != null) { R.podAt = null; R.podPlay = false; setTimeout(() => { const i = cueAt(asked); if (i >= 0) setFocus(i, true); }, 300); }
@@ -1300,6 +1301,7 @@ function startReel(){
     el.src = V.doc.media; el.addEventListener('loadedmetadata', () => { el.currentTime = t; if (go) V.player.playVideo(); }, { once: true });
   }, { once: true });
   ['play', 'playing', 'pause', 'ended'].forEach(ev => el.addEventListener(ev, on));
+  el.addEventListener('loadedmetadata', vApply, { once: true });
   // a post that's square or wide (Instagram's feed has both) gets a frame its own shape
   el.addEventListener('loadedmetadata', () => {
     const f = el.parentNode, w = el.videoWidth, h = el.videoHeight;
@@ -1311,9 +1313,9 @@ function videoHead(d){
   if (d.lecture) return lectureHead(d);
   if (d.reel) return reelHead(d);
   const id = ytId(d.url);
-  return '<div class="vhead"><div class="vframe"><div id="ytp"></div></div><div class="vctl">' +
+  return '<div class="vhead"><div class="vframe"><div id="ytp"></div>' + VCAP + '</div><div class="vctl">' + vAudioBar() +
     '<button class="btn sm" data-vclip="30" title="Highlight the last 30 seconds (c)">Clip 30s</button>' +
-    '<label class="tiny mute" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vfollow" checked> Follow along</label><span class="spacer"></span>' +
+    '<label class="tiny mute" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="vfollow" checked> Follow along</label>' + vviewBtn() + '<span class="spacer"></span>' +
     (id ? '<a class="tiny" href="https://tube.tiresia.xyz/watch/' + id + '" target="_blank" rel="noopener">Watch in Materialious</a>' : '') + '</div></div>';
 }
 function startPlayer(d){
@@ -1328,22 +1330,114 @@ function startPlayer(d){
   const make = () => {
     V.player = new YT.Player('ytp', { videoId: id, host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%',
       playerVars: Object.assign({ rel: 0, modestbranding: 1, playsinline: 1 }, at ? { start: at } : {}),
-      events: { onStateChange: e => { V.playing = e.data === 1; R.lastActive = Date.now(); if (e.data === 2 || e.data === 0) keepAt(); } } });
+      events: { onReady: vApply, onStateChange: e => { V.playing = e.data === 1; R.lastActive = Date.now(); vAudioDraw(); if (e.data === 2 || e.data === 0) keepAt(); } } });
     V.timer = setInterval(syncCue, 500);
   };
   if (window.YT && window.YT.Player) make();
   else { window.onYouTubeIframeAPIReady = make; if (!document.getElementById('ytapi')) { const s = document.createElement('script'); s.id = 'ytapi'; s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s); } }
 }
 function curTime(){ try { return V.player && V.player.getCurrentTime ? V.player.getCurrentTime() : 0; } catch(e){ return 0; } }
+
+/* ---------- how a video is watched (View, beside Clip) ----------
+   Side by side: the video at the top of the text, as it always was. Theater: as wide as the page and as
+   tall as the screen allows, on a dark band, scrolling away with the text (Follow along then leaves the
+   page where it is and the captions carry the line). Audio: no picture, a play button and the time.
+   Captions: the transcript's line over the picture, full screen too. Speed, picture in picture (Daf's
+   own videos), full screen and a sleep timer. Kept per device (daf.vview, daf.vcaps, daf.vrate). */
+const VV = { mode: store.get('vview', 'side'), caps: store.get('vcaps', false), rate: +store.get('vrate', 1) || 1, sleep: 0, sleepT: null, sleepAt: 0 };
+const VRATES = [1, 1.25, 1.5, 1.75, 2];
+const VCAP = '<div class="vcap" id="vcap" hidden></div>';
+const VICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18"/></svg>';
+function vviewBtn(){ return '<button class="btn sm vviewb" data-vview title="View (t: theater)">' + VICON + 'View</button>'; }
+function vAudioBar(){ return '<span class="vaudio"><button class="round" data-vaplay aria-label="Play">' + ICON.play + '</button><span class="tiny mute" id="vatime"></span></span>'; }
+function vApply(){
+  const rv = $('#main .rv'); if (!rv || !V.doc) return;
+  rv.classList.toggle('vtheater', VV.mode === 'theater'); rv.classList.toggle('vaudiomode', VV.mode === 'audio');
+  try { if (V.player && V.player.setPlaybackRate) V.player.setPlaybackRate(VV.rate); } catch(e){}
+  const c = $('#vcap'); if (c) c.hidden = !VV.caps || !c.textContent;
+  vAudioDraw();
+}
+// A transcript paragraph has one time, where it starts; the sentence being said is guessed from how far
+// the video is between it and the next paragraph, by length.
+function vCaption(i){
+  const c = $('#vcap'), d = R.doc; if (!c) return;
+  const b = VV.caps && d && i >= 0 ? d.blocks[i] : null;
+  let line = '';
+  if (b) {
+    const text = (b.x || '').replace(/\s+/g, ' ').trim(), next = d.blocks.slice(i + 1).find(x => x.t === 'cue');
+    let dur = 0; try { dur = V.player.getDuration() || 0; } catch(e){}
+    const end = next ? next.ts : dur || b.ts + 30, frac = Math.max(0, Math.min(1, (curTime() - b.ts) / Math.max(1, end - b.ts)));
+    const parts = text.match(/[^.!?]+[.!?]+["”’']?\s*|[^.!?]+$/g) || [text], at = frac * text.length;
+    let pos = 0; line = parts[parts.length - 1];
+    for (const x of parts) { if (at <= pos + x.length) { line = x; break; } pos += x.length; }
+    line = line.trim();
+    if (line.length > 170) { const words = line.split(' '), per = Math.ceil(words.length / Math.ceil(line.length / 150)), k = Math.min(Math.floor((at - pos) / line.length * words.length / per), Math.ceil(words.length / per) - 1); line = words.slice(k * per, (k + 1) * per).join(' '); }
+  }
+  if (c.textContent !== line) c.textContent = line;
+  c.hidden = !line;
+}
+function vAudioDraw(){
+  const b = $('[data-vaplay]'); if (!b) return;
+  b.innerHTML = V.playing ? ICON.pause : ICON.play; b.setAttribute('aria-label', V.playing ? 'Pause' : 'Play');
+  const t = $('#vatime'); let dur = 0; try { dur = V.player && V.player.getDuration ? V.player.getDuration() || 0 : 0; } catch(e){}
+  if (t) t.textContent = fmtT(curTime()) + (dur ? ' / ' + fmtT(dur) : '');
+}
+setInterval(() => { if (VV.mode === 'audio' && V.doc && $('[data-vaplay]')) vAudioDraw(); }, 1000);
+function vSet(k, v){
+  if (k === 'mode') { VV.mode = v; store.set('vview', v); if (v === 'theater') setTimeout(() => { const m = $('#main'); if (m) m.scrollTo({ top: 0 }); }, 0); }
+  else if (k === 'caps') { VV.caps = v; store.set('vcaps', v); vCaption(V.cur); }
+  else if (k === 'rate') { VV.rate = v; store.set('vrate', v); }
+  else if (k === 'sleep') {
+    clearTimeout(VV.sleepT); VV.sleep = v; VV.sleepAt = v ? Date.now() + v * 60000 : 0;
+    if (v) VV.sleepT = setTimeout(() => { try { V.player && V.player.pauseVideo(); } catch(e){} VV.sleep = 0; toast('Paused'); }, v * 60000);
+  }
+  vApply();
+}
+function vMenu(anchor){
+  const p = $('#pop'), r = anchor.getBoundingClientRect(), vid = $('#lvp');
+  const seg = (k, opts, cur) => '<div class="vvseg">' + opts.map(o => '<button data-vv="' + k + '" data-v="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + o[1] + '</button>').join('') + '</div>';
+  const left = VV.sleep ? Math.max(1, Math.round((VV.sleepAt - Date.now()) / 60000)) : 0;
+  p.onclick = p.oninput = p.onkeydown = null;
+  p.innerHTML = '<div class="menu vvmenu">' +
+    '<div class="vvh">Layout</div>' + seg('mode', [['side', 'Side by side'], ['theater', 'Theater'], ['audio', 'Audio']], VV.mode) +
+    '<label class="vvrow"><span>Captions</span><input type="checkbox" data-vv="caps"' + (VV.caps ? ' checked' : '') + '></label>' +
+    '<div class="vvh">Speed</div>' + seg('rate', VRATES.map(x => [x, x + '×']), VV.rate) +
+    '<div class="vvh">Sleep' + (left ? ' · ' + left + ' min left' : '') + '</div>' + seg('sleep', [[0, 'Off'], [15, '15'], [30, '30'], [60, '60']], VV.sleep) +
+    '<hr>' + (vid && document.pictureInPictureEnabled ? '<button data-vv="pip"><span>Picture in picture</span></button>' : '') +
+    '<button data-vv="full"><span>Full screen</span></button></div>';
+  p.hidden = false;
+  const w = p.offsetWidth || 300;
+  p.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
+  p.style.top = (r.bottom + 8 + (p.offsetHeight || 360) < window.innerHeight ? r.bottom + 8 : Math.max(8, r.top - (p.offsetHeight || 360) - 8)) + 'px';
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-vview], #pop [data-vv], [data-vaplay]'); if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  if (t.dataset.vview != null) { const p = $('#pop'); if (!p.hidden && p.querySelector('.vvmenu')) { p.hidden = true; return; } vMenu(t); return; }
+  if (t.dataset.vaplay != null) { try { V.playing ? V.player.pauseVideo() : V.player.playVideo(); } catch(err){} return; }
+  const k = t.dataset.vv, b = $('[data-vview]');
+  if (k === 'mode') vSet('mode', t.dataset.v);
+  else if (k === 'rate') vSet('rate', +t.dataset.v);
+  else if (k === 'sleep') vSet('sleep', +t.dataset.v);
+  else if (k === 'caps') { vSet('caps', t.checked); return; }
+  else if (k === 'pip') { $('#pop').hidden = true; const v = $('#lvp'); if (v) (document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()).catch(err => toast(err.message)); return; }
+  else if (k === 'full') { $('#pop').hidden = true; const f = $('.vframe'); if (f && f.requestFullscreen) f.requestFullscreen().catch(err => toast(err.message)); return; }
+  if (b) vMenu(b);
+}, true);
+document.addEventListener('keydown', e => {
+  if (e.key !== 't' || e.metaKey || e.ctrlKey || e.altKey || C.S.route[0] !== 'read' || !V.doc || !$('[data-vview]')) return;
+  if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+  vSet('mode', VV.mode === 'theater' ? 'side' : 'theater');
+});
 function cueAt(t){ const d = R.doc; let best = -1; if (!d) return -1; d.blocks.forEach((b, i) => { if (b.t === 'cue' && b.ts <= t) best = i; }); return best; }
 function syncCue(){
   if (C.S.route[0] !== 'read' || !R.doc || !['video', 'podcast'].includes(R.doc.kind) || (P.doc && R.doc.id !== P.doc.id)) {
     clearInterval(V.timer); P.doc = null; return; }
   if (V.playing) { R.lastActive = Date.now(); if (Date.now() - V.keptT > 10000) { V.keptT = Date.now(); keepAt(); } }
-  const i = cueAt(curTime()); if (i === V.cur) return;
+  const i = cueAt(curTime()); vCaption(i); if (i === V.cur) return;
   V.cur = i; $$('#docbody .tl.now').forEach(x => x.classList.remove('now'));
   const el = $('#docbody .tl[data-li="' + i + '"]');
-  if (el) { el.classList.add('now'); if (V.follow && V.playing && !(C.Pens && C.Pens.busy())) { const r = el.getBoundingClientRect(); const top = ($('.vhead') || { getBoundingClientRect: () => ({ bottom: 0 }) }).getBoundingClientRect().bottom; if (r.top < top + 10 || r.bottom > window.innerHeight - 60) $('#main').scrollBy({ top: r.top - top - 100, behavior: 'smooth' }); } }
+  if (el) { el.classList.add('now'); if (V.follow && V.playing && VV.mode !== 'theater' && !(C.Pens && C.Pens.busy())) { const r = el.getBoundingClientRect(); const top = ($('.vhead') || { getBoundingClientRect: () => ({ bottom: 0 }) }).getBoundingClientRect().bottom; if (r.top < top + 10 || r.bottom > window.innerHeight - 60) $('#main').scrollBy({ top: r.top - top - 100, behavior: 'smooth' }); } }
 }
 function seek(t){ if (V.player && V.player.seekTo) { V.player.seekTo(t, true); if (!V.playing && V.player.playVideo) V.player.playVideo(); } }
 async function clipVideo(sec){
