@@ -5,7 +5,8 @@ import PDFKit
 
 /// The app testing itself against a sandbox Daf, never the real one:
 ///   DafNative -SelfTestBase http://… -SelfTestCookie c:<cookie> -SelfTestOut <dir>
-/// With -SelfTestOnly frame it stops after the window's frame (Today, the Library, the sidebar): under a minute.
+/// With -SelfTestOnly frame it stops after the window's frame (Today, the Library, the sidebar): under a minute;
+/// with -SelfTestOnly msrc, the frame and then manga's Sources.
 /// Each check is a PASS or FAIL line in <dir>/log.txt, with a picture of the window at each step;
 /// it ends with "SELFTEST passed" or "SELFTEST n failed" and quits.
 @MainActor
@@ -305,6 +306,10 @@ enum SelfTest {
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "newer" { await newer(m); return finish(nil, only: "the frame, Bold Word Starts, Imports and Sefaria's library") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "look" { await look(m); return finish(nil, only: "the frame and the new look") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "notebook" { await notebook(m); return finish(nil, only: "the frame and the Notebook") }
+        if UserDefaults.standard.string(forKey: "SelfTestOnly") == "msrc" {
+            await mangaSources(m)
+            return finish(nil, only: "the frame and manga's sources")
+        }
         // Library › Articles, with Inbox, Later and Archive
         await go(m, .kind("article"))
         let arts = m.items
@@ -1023,6 +1028,9 @@ enum SelfTest {
                 closeOthers()
             }
         }
+
+        // manga's sources (the sandbox's made-up engine)
+        await mangaSources(m)
 
         // Torah: the week's readings, opened in the native reader (a fresh sandbox fetches the week first, slowly)
         await go(m, .torah)

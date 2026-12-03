@@ -11,10 +11,11 @@
 #   ./selftest.sh BASE COOKIE TOKEN learn   → the frame, then Learn's Courses and a course's classroom (the same made-up course)
 #   ./selftest.sh BASE COOKIE TOKEN newer   → the frame, then Bold Word Starts, ⋯ › Imports and Sefaria's library (Sefaria answers)
 #   ./selftest.sh BASE COOKIE TOKEN look    → the frame, then the new look: Today, Books, a book's page, Stats, the four Rooms and Preferences
+#   ./selftest.sh BASE COOKIE TOKEN msrc    → the frame, then manga's Sources (the sandbox's made-up engine)
 #   ./selftest.sh BASE COOKIE TOKEN notebook → the frame, then the Notebook beside an article, in an article's own window and beside a lecture
 set -euo pipefail
 cd "${0:A:h}"
-(( $# >= 2 )) || { sed -n 2,14p $0 >&2; exit 2; }
+(( $# >= 2 )) || { sed -n 2,15p $0 >&2; exit 2; }
 mkdir -p build
 DAF_TEST=1 ./build.sh > build/test-build.log 2>&1 || { echo "SELFTEST: the build failed" >&2; grep -E "error:" -A3 build/test-build.log | head -60 >&2; exit 1; }
 APP="build/test/Daf Test.app"

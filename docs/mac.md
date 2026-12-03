@@ -129,6 +129,12 @@ Under the band is the classroom, the page's tabs across the top: **Syllabus** (e
 
 Areas that aren't courses are cards on **Areas**, each opening a simple page of what's next, everything in it and its feeds. An area's own pages, Overview, Everything, Plan and Ask, are still the page's for now.
 
+## Manga's Sources
+
+**Sources** sits next to **Library** at the top of Manga, the same as on the page (see [Sources](manga.md#sources)), and it's also in the Go menu as **Manga Sources**. It's a page of its own: what's downloading, the series I follow with how many chapters I haven't read, and my sources. **Extensions** in the toolbar has the repos, the extensions and the settings for languages, 18+ and new chapters.
+
+A source opens on **Popular**, with **Latest** beside it in the toolbar, and the search field searches that source. On the Sources page the search field searches every source at once. A series has **Read** or **Keep Reading**, **Follow** and **Download**, and its chapters newest or oldest first, each with its download arrow and a **…** menu (a right-click has the same). The window's **⋯** menu has **Check for New Chapters**, **Mark All Read**, **Open on the Web** and the AniList link. A chapter opens in the manga reader in a window of its own, and closing it shows on the series where I got to. Back and Forward step through Sources' pages like everywhere else in Daf.
+
 ## Searching
 
 Every list and page has a search in its toolbar. In the Library and the Feed it asks Daf, which reads the text too, and the Inbox, Later and Archive (or Unseen and Seen) say how many it found; inside a kind or a folder it can widen to **All of the Library** or **All Feeds**. Books looks through titles, authors, series and shelves, Home through the whole Library, and the rest filter as I type. ⌘K still searches everything at once.
