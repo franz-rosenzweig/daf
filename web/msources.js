@@ -27,7 +27,8 @@ M.tabs = on => '<div class="seg sm sftabs" role="tablist" aria-label="Manga">' +
 const top = (extra, title) => '<div class="top">' + (title ? '<button class="btn sm" data-ms="back">' + C.I.back + '</button><h1>' + esc(title) + '</h1>' : '<h1>Manga</h1>' + M.tabs('msrc')) +
   '<span class="spacer"></span>' + (extra || '') + '</div>';
 const field = (kind, ph, v) => '<input class="field msx-q" type="search" data-msq="' + kind + '" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" enterkeyhint="search" autocomplete="off" value="' + esc(v || '') + '">';
-const page = html => { const p = $('#main .page'); if (p) p.innerHTML = html; };
+const page = html => { const p = $('#main .msx-body') || $('#main .page'); if (p) p.innerHTML = html; };
+const withFind = f => '<div class="page"><div class="msx-find">' + f + '</div><div class="msx-body"><span class="mute">Loading…</span></div></div>';
 const fail = e => page('<p class="mute">' + esc(e.message) + '</p>');
 const loading = () => '<div class="page"><span class="mute">Loading…</span></div>';
 const card = m => '<a class="mcard" href="#msrc/m/' + m.id + '"><span class="mcov"><img src="' + thumb(m.id) + '" alt="" loading="lazy"></span><b>' + esc(m.title) + '</b>' +
@@ -40,7 +41,7 @@ async function sourcesList(){
 
 /* ---------- Sources: what you follow, the sources, downloads ---------- */
 async function home(){
-  $('#main').innerHTML = top(field('find', 'Search every source') + '<a class="btn sm" href="#msrc/ext">Extensions</a>') + loading();
+  $('#main').innerHTML = top('<a class="btn sm" href="#msrc/ext">Extensions</a>') + withFind(field('find', 'Search every source'));
   let d;
   try { d = await C.swr('/api/msrc'); } catch(e){ fail(e); return; }
   X.home = d; X.srcs = d.sources;
@@ -78,7 +79,7 @@ async function browseView(sid, kind, q){
   const s = (await sourcesList()).find(x => x.id === sid) || { id: sid, label: 'Source', latest: true };
   const tabs = '<div class="seg sm sftabs" role="tablist">' + [['popular', 'Popular']].concat(s.latest ? [['latest', 'Latest']] : [])
     .map(t => '<button type="button" role="tab" data-go="msrc/s/' + sid + (t[0] === 'latest' ? '/latest' : '') + '" class="' + (kind === t[0] ? 'on' : '') + '">' + t[1] + '</button>').join('') + '</div>';
-  $('#main').innerHTML = top(tabs + field('src:' + sid, 'Search ' + s.name, q), s.label) + loading();
+  $('#main').innerHTML = top(tabs, s.label) + withFind(field('src:' + sid, 'Search ' + s.name, q));
   const key = sid + '|' + kind + '|' + (q || '');
   const st = X.more[key] = { page: 0, items: [], more: true };
   page('<div class="mgrid" id="msgrid"></div><div class="msx-more"></div>');
@@ -154,11 +155,17 @@ async function watchDownloads(){
   const s = X.series; if (!s || C.S.route[1] !== 'm' || C.S.route[2] !== String(s.id)) return;
   let q; try { q = await api('/api/msrc/downloads'); } catch(e){ return; }
   if (X.series !== s) return;
-  const before = X.dl || new Map();
+  const before = X.dl || new Map(), now = Date.now();
   X.dl = new Map(q.items.filter(x => x.manga === s.id).map(x => [x.id, x]));
-  let changed = false;
-  for (const id of before.keys()) if (!X.dl.has(id)) { const c = s.chapters.find(c => c.id === id); if (c && before.get(id).state !== 'error') { c.downloaded = true; changed = true; } }
+  let changed = false, lost = false;
+  for (const [id, v] of before) {
+    if (X.dl.has(id)) continue;
+    if (v.asked && now - v.asked < 8000) { X.dl.set(id, v); continue; }       // just asked for: not in the engine's queue yet
+    if (v.asked || v.state === 'error') { lost = true; continue; }           // never queued, or failed: ask the series again
+    const c = s.chapters.find(c => c.id === id); if (c) { c.downloaded = true; changed = true; }
+  }
   if (changed) s.downloaded = s.chapters.filter(c => c.downloaded).length;
+  if (lost && !X.dl.size) return reloadSeries();
   $$('.msx-ch').forEach(r => { const c = s.chapters.find(c => c.id === +r.dataset.ch); if (c) { const h = chRow(c); if (r.outerHTML !== h) r.outerHTML = h; } });
   if (X.dl.size) X.dlT = setTimeout(watchDownloads, 2000);
 }
@@ -266,6 +273,7 @@ document.addEventListener('click', async e => {
         default: return;
       }
     } catch(err){ toast(err.message); return; }
+    if (/^dl/.test(t.dataset.msp)) await new Promise(r => setTimeout(r, 600));    // the engine's queue has them by then
     return reloadSeries();
   }
   e.preventDefault();
@@ -283,9 +291,10 @@ document.addEventListener('click', async e => {
       const id = +t.dataset.id, st = t.dataset.state;
       if (st === 'busy') return;
       if (st === 'done') { pop(t, [{ a: 'deldl', id, label: 'Delete download' }]); return; }
-      await post({ ids: [id], download: true });
-      X.dl = X.dl || new Map(); X.dl.set(id, { id, state: 'queued', progress: 0 });
+      X.dl = X.dl || new Map(); X.dl.set(id, { id, state: 'queued', progress: 0, asked: Date.now() });
       const r = t.closest('.msx-ch'), c = s.chapters.find(c => c.id === id); if (r && c) r.outerHTML = chRow(c);
+      try { await post({ ids: [id], download: true }); }
+      catch(err){ X.dl.delete(id); const r2 = $('.msx-ch[data-ch="' + id + '"]'); if (r2 && c) r2.outerHTML = chRow(c); throw err; }
       watchDownloads();
     }
     else if (a === 'chmore') {

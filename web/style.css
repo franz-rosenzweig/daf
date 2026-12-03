@@ -1312,7 +1312,8 @@ html.focus.ftoc .pdfv.pgrid .pdfside{width:auto;right:0}
 @media (max-width:600px){.mhead img{width:90px}.mgrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}}
 
 /* manga sources (web/msources.js): Mihon's extensions, through the engine */
-.msx-q{flex:0 1 260px;min-width:0;min-height:36px;padding:0 12px}
+.msx-find{padding:0 0 14px}
+.msx-q{width:100%;max-width:520px;min-height:40px;padding:0 14px}
 .mcov{position:relative}
 .msx-badge{position:absolute;top:6px;right:6px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--accent);color:var(--on-accent);font:600 12px/22px inherit;font-style:normal;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .msx-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 12px}
@@ -1330,7 +1331,9 @@ html.focus.ftoc .pdfv.pgrid .pdfside{width:auto;right:0}
 .msx-rowc{display:grid;grid-auto-flow:column;grid-auto-columns:120px;gap:14px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
 .msx-rowc .mcard{scroll-snap-align:start}
 .msx-none{margin:4px 4px 20px}
-.msx-btns{display:flex;gap:8px;flex-wrap:wrap}
+.msx-btns{display:flex;gap:8px;flex-wrap:wrap;max-width:100%}
+.msx-btns .btn{max-width:100%;min-width:0}
+.msx-btns .btn.primary{display:block;overflow:hidden;text-overflow:ellipsis;line-height:38px}
 .msx-btns .btn.on{border-color:var(--accent);color:var(--accent);font-weight:600}
 .msx-chs .mvol{padding:10px 6px;min-height:52px}
 .msx-ch.read .mvt b{color:var(--fg-3);font-weight:500}
@@ -1344,8 +1347,8 @@ html.focus.ftoc .pdfv.pgrid .pdfside{width:auto;right:0}
 .msx-langs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .msx-langs .chip{background:var(--bg);color:var(--fg-2);border:1px solid var(--line-2);padding:5px 12px;border-radius:999px;font-size:13px;cursor:pointer;min-height:32px}
 .msx-langs .chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-@media (max-width:600px){.msx-q{flex-basis:150px}.msx-rowc{grid-auto-columns:104px}.msx-btns .btn.primary{flex:1 1 100%}}
-@media (hover:none) and (pointer:coarse){.msx-langs .chip{min-height:38px;padding:0 14px}.msx-q{min-height:40px}}
+@media (max-width:600px){.msx-rowc{grid-auto-columns:104px}.msx-btns .btn.primary{flex:1 1 100%}}
+@media (hover:none) and (pointer:coarse){.msx-langs .chip{min-height:38px;padding:0 14px}.msx-q{min-height:44px}}
 
 /* the reader (web/mreader.js): Mihon's feel, Suwayomi's settings, Komga's thumbnails */
 .mreader{--mbg:#000;--mfg:#eceef1;--mfg2:#a9adb5;--mpanel:rgba(22,23,26,.94);--mline:rgba(255,255,255,.12);--macc:#57b3d7;
