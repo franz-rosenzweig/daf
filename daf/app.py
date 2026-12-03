@@ -508,6 +508,13 @@ def get_today(d: str | None = None, c=Depends(conn)):
     out["streak"] = {"goal": st["goal"], "any": st["any"]}
     out["goals"] = goals.summary(c, s, day if day <= T.today(s) else None)
     out["main"] = goals.main_of(out["goals"])
+    out["courses"] = []
+    if day == T.today(s):
+        try:
+            from . import courses
+            out["courses"] = courses.due(c)       # each paced course's lecture for today
+        except Exception:  # noqa: BLE001 - a course must never cost Today its page
+            logging.getLogger("daf").exception("courses.due")
     recent = (T.today(s) - timedelta(days=3)).isoformat()
     out["milestones_new"] = [m for m in goals.milestones(c, s) if m["reached"] and m["reached"] >= recent]
     return out
@@ -2835,7 +2842,11 @@ async def post_book_file(book_id: str, request: Request, c=Depends(conn)):
 
 @app.get("/api/kindle/inbox")
 def kindle_inbox(name=Depends(kindle_device), c=Depends(conn)):
-    from . import kindlequeue
+    from . import courses, kindlequeue
+    try:
+        courses.kindle_readings(c)              # a course's readings, the day before their lecture
+    except Exception:  # noqa: BLE001 - the Kindle's own downloads come first
+        logging.getLogger("daf").exception("courses.kindle_readings")
     return {"files": kindlequeue.inbox(c)}
 
 
@@ -2876,6 +2887,55 @@ async def kindle_move_done(move_id: int, request: Request, name=Depends(kindle_d
     if not kindleshelves.done(c, move_id, b.get("error"), b.get("path")):
         raise HTTPException(404, "No such move")
     return {"ok": True}
+
+
+# ---- Get books on the Kindle (kindlefetch.py): Daf's books that aren't on it, and Add a book's searches ----
+@app.get("/api/kindle/library")
+def kindle_library(q: str = "", name=Depends(kindle_device), c=Depends(conn)):
+    from . import kindlefetch
+    return {"results": kindlefetch.library(c, q)}
+
+
+@app.get("/api/kindle/find")
+def kindle_find(src: str = "hc", q: str = "", name=Depends(kindle_device), c=Depends(conn)):
+    """src: hc (Hardcover), free (Standard Ebooks and Gutenberg) or sm (Shelfmark)."""
+    from . import kindlefetch, shelfmark
+    try:
+        return kindlefetch.find(c, src, q)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except shelfmark.Unavailable as e:
+        return {"results": [], "failed": [str(e)]}
+
+
+@app.get("/api/kindle/releases")
+def kindle_releases(provider: str = "", id: str = "", title: str = "", author: str = "", name=Depends(kindle_device)):
+    from . import kindlefetch, shelfmark
+    try:
+        return kindlefetch.releases(provider, id, title, author)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except shelfmark.Unavailable as e:
+        return {"results": [], "failed": [str(e)]}
+
+
+@app.post("/api/kindle/get")
+def kindle_get(b=Depends(json_body), name=Depends(kindle_device), c=Depends(conn)):
+    """{do, shelf}: what a tap on Get books does (kindlefetch.get) → {when: now | later | want}."""
+    from . import freebooks, hardcover, kindlefetch, shelfmark
+    b = b if isinstance(b, dict) else {}
+    try:
+        return kindlefetch.get(c, b.get("do"), b.get("shelf"))
+    except KeyError:
+        raise HTTPException(410, "That file has gone stale. Search again")
+    except LookupError as e:
+        raise HTTPException(409, str(e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except (hardcover.HardcoverError, shelfmark.Unavailable) as e:
+        raise HTTPException(502, str(e))
+    except OSError as e:
+        raise HTTPException(502, f"The download didn't work: {e}")
 
 
 @app.get("/api/kindle/shelves", dependencies=[Depends(user)])
@@ -3119,6 +3179,17 @@ def put_course_pace(aid: str, b=Depends(json_body), c=Depends(conn)):
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"ok": True}
+
+
+@app.put("/api/areas/{aid}/kindle", dependencies=[Depends(user)])
+def put_course_kindle(aid: str, b=Depends(json_body), c=Depends(conn)):
+    """A course's To the Kindle switch: {on} (courses.set_kindle) → the readings it sent at once."""
+    from . import courses
+    try:
+        sent = courses.set_kindle(c, aid, bool((b or {}).get("on")))
+    except KeyError:
+        raise HTTPException(404, "No such course")
+    return {"ok": True, "sent": len(sent)}
 
 
 @app.put("/api/areas/order", dependencies=[Depends(user)])

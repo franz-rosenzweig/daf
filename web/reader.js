@@ -1342,9 +1342,11 @@ function curTime(){ try { return V.player && V.player.getCurrentTime ? V.player.
    Side by side: the video at the top of the text, as it always was. Theater: as wide as the page and as
    tall as the screen allows, on a dark band, scrolling away with the text (Follow along then leaves the
    page where it is and the captions carry the line). Audio: no picture, a play button and the time.
-   Captions: the transcript's line over the picture, full screen too. Speed, picture in picture (Daf's
-   own videos), full screen and a sleep timer. Kept per device (daf.vview, daf.vcaps, daf.vrate). */
-const VV = { mode: store.get('vview', 'side'), caps: store.get('vcaps', false), rate: +store.get('vrate', 1) || 1, sleep: 0, sleepT: null, sleepAt: 0 };
+   Captions: the transcript's line over the picture, full screen too. Dim the room: the whole page around
+   the video goes dark, whatever the theme, until the video is left (html[data-vdim]). Speed, picture in
+   picture (Daf's own videos), full screen and a sleep timer. Kept per device (daf.vview, daf.vcaps,
+   daf.vdim, daf.vrate). */
+const VV = { mode: store.get('vview', 'side'), caps: store.get('vcaps', false), dim: store.get('vdim', false), rate: +store.get('vrate', 1) || 1, sleep: 0, sleepT: null, sleepAt: 0 };
 const VRATES = [1, 1.25, 1.5, 1.75, 2];
 const VCAP = '<div class="vcap" id="vcap" hidden></div>';
 const VICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 15h18"/></svg>';
@@ -1355,8 +1357,14 @@ function vApply(){
   rv.classList.toggle('vtheater', VV.mode === 'theater'); rv.classList.toggle('vaudiomode', VV.mode === 'audio');
   try { if (V.player && V.player.setPlaybackRate) V.player.setPlaybackRate(VV.rate); } catch(e){}
   const c = $('#vcap'); if (c) c.hidden = !VV.caps || !c.textContent;
-  vAudioDraw();
+  vAudioDraw(); vDim();
 }
+// on while this video's page is the one showing (#read/<its id>), in Side by side or Theater
+function vDim(){
+  const r = location.hash.slice(1).split('/'), on = !!(VV.dim && VV.mode !== 'audio' && V.doc && r[0] === 'read' && decodeURIComponent(r[1] || '') === V.doc.id && $('#main .rv .vhead'));
+  if (document.documentElement.hasAttribute('data-vdim') !== on) document.documentElement.toggleAttribute('data-vdim', on);
+}
+window.addEventListener('hashchange', () => setTimeout(vDim, 0));
 // A transcript paragraph has one time, where it starts; the sentence being said is guessed from how far
 // the video is between it and the next paragraph, by length.
 function vCaption(i){
@@ -1386,6 +1394,7 @@ setInterval(() => { if (VV.mode === 'audio' && V.doc && $('[data-vaplay]')) vAud
 function vSet(k, v){
   if (k === 'mode') { VV.mode = v; store.set('vview', v); if (v === 'theater') setTimeout(() => { const m = $('#main'); if (m) m.scrollTo({ top: 0 }); }, 0); }
   else if (k === 'caps') { VV.caps = v; store.set('vcaps', v); vCaption(V.cur); }
+  else if (k === 'dim') { VV.dim = v; store.set('vdim', v); }
   else if (k === 'rate') { VV.rate = v; store.set('vrate', v); }
   else if (k === 'sleep') {
     clearTimeout(VV.sleepT); VV.sleep = v; VV.sleepAt = v ? Date.now() + v * 60000 : 0;
@@ -1401,6 +1410,7 @@ function vMenu(anchor){
   p.innerHTML = '<div class="menu vvmenu">' +
     '<div class="vvh">Layout</div>' + seg('mode', [['side', 'Side by side'], ['theater', 'Theater'], ['audio', 'Audio']], VV.mode) +
     '<label class="vvrow"><span>Captions</span><input type="checkbox" data-vv="caps"' + (VV.caps ? ' checked' : '') + '></label>' +
+    '<label class="vvrow"><span>Dim the room</span><input type="checkbox" data-vv="dim"' + (VV.dim ? ' checked' : '') + '></label>' +
     '<div class="vvh">Speed</div>' + seg('rate', VRATES.map(x => [x, x + '×']), VV.rate) +
     '<div class="vvh">Sleep' + (left ? ' · ' + left + ' min left' : '') + '</div>' + seg('sleep', [[0, 'Off'], [15, '15'], [30, '30'], [60, '60']], VV.sleep) +
     '<hr>' + (vid && document.pictureInPictureEnabled ? '<button data-vv="pip"><span>Picture in picture</span></button>' : '') +
@@ -1420,6 +1430,7 @@ document.addEventListener('click', e => {
   else if (k === 'rate') vSet('rate', +t.dataset.v);
   else if (k === 'sleep') vSet('sleep', +t.dataset.v);
   else if (k === 'caps') { vSet('caps', t.checked); return; }
+  else if (k === 'dim') { vSet('dim', t.checked); return; }
   else if (k === 'pip') { $('#pop').hidden = true; const v = $('#lvp'); if (v) (document.pictureInPictureElement ? document.exitPictureInPicture() : v.requestPictureInPicture()).catch(err => toast(err.message)); return; }
   else if (k === 'full') { $('#pop').hidden = true; const f = $('.vframe'); if (f && f.requestFullscreen) f.requestFullscreen().catch(err => toast(err.message)); return; }
   if (b) vMenu(b);

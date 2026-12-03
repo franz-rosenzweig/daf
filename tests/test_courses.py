@@ -213,6 +213,53 @@ class Courses(unittest.TestCase):
         app.put_course_pace(aid, {"days": [2], "per": 2}, self.c)
         self.assertEqual(areas.page(self.c, aid)["course"]["pace"]["per"], 2)
 
+    def test_todays_lecture_on_today(self):
+        aid = self.add()["area"]
+        self.assertEqual(courses.due(self.c, today=self.MON), [])                       # no pace, nothing on Today
+        courses.set_pace(self.c, aid, {"days": [1, 3], "per": 2}, today=self.MON)
+        got = courses.due(self.c, today=self.MON)
+        self.assertEqual([(x["area"], x["n"], x["today"], x["status"]) for x in got], [(aid, 1, 2, "on")])
+        self.assertEqual(courses.due(self.c, today=date(2026, 12, 1)), [])               # Tuesday isn't a study day
+        x = courses.due(self.c, today=date(2026, 12, 2))[0]                              # Wednesday, Monday's two not watched
+        self.assertEqual((x["n"], x["status"], x["off"]), (1, "behind", 2))
+
+    def test_readings_to_the_kindle_the_day_before(self):
+        from daf import kindlequeue
+        (self.course / "Recommended Reading.txt").write_text(READING + "Plato, Crito - Lecture 2\nThomas Nagel, Mortal Questions - Lecture 3\n")
+        aid = self.add()["area"]
+        self.c.execute("INSERT INTO books (id, kind, title, author) VALUES ('cal:9', 'book', 'Crito', 'Plato')")
+        self.c.commit()
+        queued = []
+        def queue(c, bid, shelf=None):
+            if bid == "cal:6":
+                raise LookupError("no file yet")
+            queued.append((bid, shelf))
+        with mock.patch.object(kindlequeue, "queue_book", queue), mock.patch.object(kindlequeue, "on_device", lambda c: {}):
+            self.assertEqual(courses.kindle_readings(self.c, today=self.MON), [])        # off: nothing
+            with self.assertRaises(KeyError):
+                courses.set_kindle(self.c, areas.create(self.c, "Birds", suggest=False), True)
+            courses.set_pace(self.c, aid, {"days": [1, 3], "per": 1}, today=self.MON)  # lecture 2 is Wednesday's, lecture 3 the Monday after
+            self.assertEqual(courses.set_kindle(self.c, aid, True), [])                  # Monday: Wednesday's is two days off
+            self.assertTrue(areas.page(self.c, aid)["course"]["kindle"])
+            first = self.paced(aid, self.MON)["lectures"][0]["id"]                          # Monday's watched
+            self.c.execute("UPDATE docs SET progress = 100 WHERE id = ?", (first,))
+            self.c.execute("INSERT INTO kv (k, v) VALUES (?, ?)", (courses.DONE + first, str(int(time.mktime(self.MON.timetuple())) + 3600)))
+            self.assertEqual(courses.kindle_readings(self.c, today=date(2026, 12, 1)), ["cal:9"])
+            self.assertEqual(queued, [("cal:9", "Courses/Death")])
+            self.assertEqual(courses.kindle_readings(self.c, today=date(2026, 12, 2)), [])   # each once
+            self.assertEqual(courses.kindle_readings(self.c, today=date(2026, 12, 6)), [])   # lecture 3's book has no file yet: tried again
+            self.assertFalse(self.c.execute("SELECT 1 FROM kv WHERE k = ?", (courses.KINDLE + aid + ":cal:6",)).fetchone())
+            courses.set_kindle(self.c, aid, False)
+            self.assertFalse(areas.page(self.c, aid)["course"]["kindle"])
+        # without a pace: the next lecture's readings, at once
+        courses.set_pace(self.c, aid, {"clear": True})
+        self.c.execute("DELETE FROM kv WHERE k LIKE ?", (courses.KINDLE + "%",))
+        queued.clear()
+        with mock.patch.object(kindlequeue, "queue_book", queue), mock.patch.object(kindlequeue, "on_device", lambda c: {"cal:9": {"state": "Kindle"}}):
+            self.assertEqual(courses.set_kindle(self.c, aid, True), [])                  # lecture 2 is next; Crito is on the Kindle already
+            self.assertEqual(queued, [])
+            self.assertTrue(self.c.execute("SELECT 1 FROM kv WHERE k = ?", (courses.KINDLE + aid + ":cal:9",)).fetchone())
+
     def test_when_a_lecture_was_watched_is_kept(self):
         aid = self.add()["area"]
         lid = areas.page(self.c, aid)["course"]["lectures"][0]["id"]

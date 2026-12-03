@@ -9,7 +9,12 @@ next one to go on with, and the reading list, each line tied to the book in Daf 
 
 A course can have a pace (`set_pace`): the days of the week I study and how many lectures on each
 (or the day to be finished by, and Daf works the number out). `view` then gives every lecture left
-its day, counting what was watched today, says when it ends, and whether I'm on pace.
+its day, counting what was watched today, says when it ends, and whether I'm on pace. `due` is what
+Today shows of it: each paced course's lecture for today.
+
+To the Kindle (`set_kindle`): each lecture's readings that Daf has go to the Kindle the day before its
+day (with a pace), or once it's the next lecture (without one), onto the Kindle's shelf
+Courses/<the course>. `kindle_readings` sends them, each book once, when the Kindle asks what's waiting.
 
 The reading list is `Recommended Reading.txt` beside the lectures, a line a reading:
     Plato, Phaedo
@@ -293,6 +298,81 @@ def _paced(pace, lecs, today, done_today):
     return out
 
 
+def due(conn, today=None):
+    """Today's lecture in each course with a pace (the first of them, and how many are today), for Today."""
+    today = today or date.today()
+    out = []
+    for a in conn.execute("SELECT * FROM areas WHERE course IS NOT NULL AND course != '' ORDER BY ord, created").fetchall():
+        c = _of(a)
+        if not c or not c.get("pace"):
+            continue
+        k = view(conn, a, areas._items(conn, a["id"]), today=today)
+        todays = [l for l in (k or {}).get("lectures", []) if l["st"] != "Done" and l.get("due") == today.isoformat()]
+        if not todays:
+            continue
+        l = todays[0]
+        out.append({"area": a["id"], "name": a["name"], "n": l["n"], "title": l["title"], "go": l["go"], "len": l["len"], "pct": l["pct"],
+                    "today": len(todays), "status": k["pace"]["status"], "off": k["pace"]["off"]})
+    return out
+
+
+# ---- its readings to the Kindle ------------------------------------------------------------------------
+
+KINDLE = "kread:"                      # kv: kread:<area>:<book id> = when that reading was sent to the Kindle
+
+
+def set_kindle(conn, aid, on):
+    a = conn.execute("SELECT * FROM areas WHERE id = ?", (aid,)).fetchone()
+    c = _of(a) if a else None
+    if not c:
+        raise KeyError(aid)
+    if on:
+        c["kindle"] = True
+    else:
+        c.pop("kindle", None)
+    conn.execute("UPDATE areas SET course = ? WHERE id = ?", (json.dumps(c, ensure_ascii=False), aid))
+    conn.commit()
+    return kindle_readings(conn, only=aid) if on else []
+
+
+def kindle_readings(conn, today=None, only=None):
+    """Readings to send now, from every course with To the Kindle on (or only that one) → the book ids queued."""
+    from . import kindlequeue
+    today = today or date.today()
+    soon = {today.isoformat(), (today + timedelta(1)).isoformat()}
+    sent, on_kindle = [], None
+    for a in conn.execute("SELECT * FROM areas WHERE course IS NOT NULL AND course != ''" + (" AND id = ?" if only else ""), (only,) if only else ()).fetchall():
+        c = _of(a)
+        if not c or not c.get("kindle"):
+            continue
+        k = view(conn, a, areas._items(conn, a["id"]), today=today)
+        if not k:
+            continue
+        if k["pace"]:
+            up = {l["n"] for l in k["lectures"] if l["st"] != "Done" and l.get("due") in soon}
+        else:
+            up = {k["next"]["n"]} if k["next"] else set()
+        shelf = "Courses/" + kindlequeue._safe(a["name"], 60)
+        for r in k["readings"]:
+            b = r.get("book")
+            if not b or not b.get("id") or not up.intersection(r["lectures"] or []):
+                continue
+            mark = f"{KINDLE}{a['id']}:{b['id']}"
+            if conn.execute("SELECT 1 FROM kv WHERE k = ?", (mark,)).fetchone():
+                continue
+            if on_kindle is None:
+                on_kindle = kindlequeue.on_device(conn)
+            if b["id"] not in on_kindle:
+                try:
+                    kindlequeue.queue_book(conn, b["id"], shelf)
+                except (LookupError, OSError):
+                    continue                    # no file in Daf yet: looked at again next time
+                sent.append(b["id"])
+            conn.execute("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", (mark, str(int(time.time()))))
+    conn.commit()
+    return sent
+
+
 # ---- what its page shows ---------------------------------------------------------------------------
 
 def view(conn, a, things, today=None):
@@ -334,4 +414,5 @@ def view(conn, a, things, today=None):
     return {"folder": c["folder"], "lecturer": c.get("lecturer") or "", "provider": c.get("provider") or "", "url": c.get("url"),
             "code": c.get("code") or "", "about": c.get("about") or "", "exam": c.get("exam"), "syllabus": c.get("syllabus") or "",
             "poster": poster, "lectures": lecs, "total": len(lecs), "watched": sum(1 for l in lecs if l["st"] == "Done"),
-            "left": areas._hm(left) if left >= 60 else "", "next": nxt, "readings": readings, "pace": pace, "done_today": done_today}
+            "left": areas._hm(left) if left >= 60 else "", "next": nxt, "readings": readings, "pace": pace, "done_today": done_today,
+            "kindle": bool(c.get("kindle"))}

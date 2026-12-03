@@ -2,7 +2,7 @@
 What Home (home.lua) and a shelf (shelf.lua) share: a full screen that draws itself at fixed
 places, designed at the Paperwhite's 1236 px wide and scaled to the screen, with a list of tap
 areas; the type (Literata and Atkinson Hyperlegible, with Noto in reserve); the status line and
-the bar of Home, Shelves, History, Daf and Search; book covers (covers.lua says where they come
+the bar of Home, Shelves, History, Daf, Get and Search; book covers (covers.lua says where they come
 from); and what a book's notes file says about it.
 
 Night mode inverts it like the rest of KOReader: covers keep their look (ImageWidget's
@@ -491,6 +491,7 @@ function Canvas:navBar(active)
         { "shelves", _("Shelves"), function() self:openShelf(C.homeDir()) end },
         { "history", _("History"), function() self:history() end },
         { "daf", _("Daf"), function() self.daf:showScreen() end },
+        { "get", _("Get"), function() self:getBooks() end },
         { "search", _("Search"), function() self:search() end },
     }
     local tw = math.floor(W / #tabs)
@@ -718,6 +719,12 @@ end
 function Canvas:history()
     local ui = self:ui()
     if ui and ui.history then ui.history:onShowHist() end
+end
+
+function Canvas:getBooks()
+    if self.name == "daf_getbooks" then return end
+    UIManager:close(self)
+    self.daf:showGetBooks()
 end
 
 function Canvas:search()

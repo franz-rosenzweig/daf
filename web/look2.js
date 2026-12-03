@@ -342,7 +342,10 @@ L.todayCards = (d, sessHTML, srcRows, rv) => {
   const row = (go, title, sub) => '<a class="l2nx" href="#' + go + '"><span><b>' + title + '</b><i>' + esc(sub) + '</i></span><span class="l2chev">›</span></a>';
   const ed = d.edition && (d.edition.on || d.edition.total) ? d.edition : null;
   const left = rv && rv.total ? rv.total - rv.done : 0, cards = d.cards_due || 0;
-  const next = (ed ? row('edition', 'The Edition', ed.total ? (ed.total - ed.done > 0 ? (ed.total - ed.done) + ' of ' + ed.total + ' left' : 'Read') : 'Not out yet') : '') +
+  const bare = t => String(t || '').replace(/^\d+\.\s*/, '');
+  const lec = (d.courses || []).map(k => row(k.go, esc(bare(k.title)), [k.name, 'Lecture ' + k.n, k.today > 1 ? k.today + ' today' : '',
+    k.status === 'behind' ? k.off + ' behind' : k.status === 'late' ? k.off + (k.off === 1 ? ' day' : ' days') + ' late' : ''].filter(Boolean).join(' · '))).join('');
+  const next = lec + (ed ? row('edition', 'The Edition', ed.total ? (ed.total - ed.done > 0 ? (ed.total - ed.done) + ' of ' + ed.total + ' left' : 'Read') : 'Not out yet') : '') +
     (rv && rv.total ? row('review', 'Daily Review', left > 0 || cards ? [left > 0 ? left + ' highlight' + (left === 1 ? '' : 's') : '', cards ? cards + ' flashcard' + (cards === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') : 'Done for today') : '') +
     (C.pinsOn().includes('torah') ? row('torah', 'Torah', 'This week’s parasha') : '');
   const stand = (d.nightstand.length ? d.nightstand : d.nightstand_suggested || []).filter(b => !hero || b.id !== hero.id);

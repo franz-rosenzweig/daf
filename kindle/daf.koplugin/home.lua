@@ -3,7 +3,7 @@ Home: the Kindle's front page, opened when KOReader starts, after a book closes,
 file browser's house icon (Tools → Daf has the switches). From the top: the time, the date with
 the Hebrew date, and the battery; today's minutes toward the Daf goal, with a bar (and this Shabbat's
 parasha, which opens the Torah shelf); the book in hand with Resume; the books read lately;
-and the bar of Home, Shelves, History, Daf and Search. The review is on the Daf tab and the
+and the bar of Home, Shelves, History, Daf, Get and Search. The review is on the Daf tab and the
 shelves on Shelves.
 
 Drawn with canvas.lua. Books on Daf's private list (home.private_md5s) never show here.

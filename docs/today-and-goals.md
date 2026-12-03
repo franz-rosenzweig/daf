@@ -35,6 +35,7 @@ Beside it, **Sittings** lists each stretch of reading with its time, its book an
 
 ## The rest of the page
 
+- **Next:** today's lecture in each course that has a pace (more in [Learn](learn.md)), the Edition, the day's review and the parasha, one tap each.
 - **Daily Review:** today's highlights, how many there are, and the first one. **Review** starts it, and once you're done it says so, with the review streak. More in [Highlights and review](highlights-and-review.md).
 - **On this day:** highlights you made on this date in earlier years, when there are any, with a link to **Stats**.
 - **Nightstand:** the three books you're reading now, with their progress on the Kindle, in Daf and in the audiobook. **Change** picks different ones.

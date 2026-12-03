@@ -35,7 +35,7 @@ Home is what the Kindle opens to: when KOReader starts and whenever I close a bo
 - **Today:** today's minutes toward my goal in Daf ("2 of 90 minutes") with a bar under it, how many are left, and Year 30 so far. The goal is whatever the main minutes goal is in Daf's Goals, and the Kindle picks up a change the next time it's on Wi-Fi. Tap it for the Daf tab. On the right, "Shabbat: Lech-Lecha ›" opens the Torah shelf.
 - **Continue reading:** the book I was in last, big, with how far I am, when I last read it, and **Resume**.
 - **Lately:** the next five books from KOReader's history, with how far I am in each, and **History ›**.
-- **The bar at the bottom:** Home, **Shelves**, **History**, **Daf** (the review and the nightstand) and **Search**.
+- **The bar at the bottom:** Home, **Shelves**, **History**, **Daf** (the review and the nightstand), **Get** (books from Daf, below) and **Search**.
 
 That's all on purpose: the review lives on the Daf tab and the shelves on Shelves. The house icon at the top of KOReader's file browser opens Home too, so it's always one tap away.
 
@@ -115,6 +115,20 @@ Syncthing is off on the Kindle, so the Kindle picks up new books from Daf by its
 The download happens in the background, which means I can keep reading or tapping around while a big file comes in, and it never downloads while the Kindle is going to sleep. If the book is already on that shelf, the Kindle just tells Daf it's there. If a DIFFERENT file by that name is already there, it leaves the one on the Kindle alone, and the same goes for a file over 200 MB, one there isn't room for, or one that comes in broken: Daf gets told why, and the book's page in Daf has **Try again**. If the Wi-Fi just drops in the middle, the Kindle quietly tries again on the next sync, and only tells Daf if it fails three times in a row.
 
 The Kindle also tells Daf which shelves it has, so the shelf list in Daf is the Kindle's real one.
+
+## Get books
+
+I can also ask for a book from the Kindle itself. **Get** in the bar (or Tools → Daf → Get books) opens a page with four places across the top, and a search under them.
+
+**Not on this Kindle** is every book in Daf with a file that isn't on the Kindle, the ones I'm reading and want to read first. **Hardcover**, **Free** and **Shelfmark** search the same places as Add a book in Daf: Hardcover's books, the public-domain ones at Standard Ebooks and Project Gutenberg, and Shelfmark's downloads. What I typed stays when I switch places, so one search can be tried in all of them.
+
+Tapping a book asks which shelf, and then:
+
+- a book Daf already has starts downloading right away;
+- a free book, or a file from Shelfmark (a Shelfmark book shows its files first, under **Files**), goes into Calibre first, and the Kindle keeps checking every minute for ten minutes, so it usually arrives within a couple of minutes; otherwise it comes with the next sync;
+- a Hardcover book Daf has no file for goes into Daf on Want to read, and comes to the Kindle once Daf gets its file.
+
+Searches run in the background behind a small message, and tapping the message stops one that's taking too long. Everything here needs Wi-Fi, and the page asks to turn it on if it's off.
 
 ## Articles on the Kindle
 
