@@ -15,19 +15,24 @@ The reading list is `Recommended Reading.txt` beside the lectures, a line a read
     Plato, Phaedo
     Shelly Kagan, Death (Yale University Press, 2012) - the book of this course
     Thomas Nagel, "Death," in Mortal Questions (1979)
-Nothing is written into the folder.
+    Thinking Fast and Slow by Daniel Kahneman
+    Calomiris and Jaremski, "Florida (Un)chained," in Journal of Financial Intermediation (2023) - https://doi.org/…
+Nothing is written into the folder. A course that came without .nfo files or a reading list can have
+Daf keep them (lectures.extra: its code, about, each lecture's about, the reading list, a poster), and
+that list then wins over the folder's.
 """
 import json
 import math
 import os
 import re
 import time
+import urllib.parse
 from datetime import date, timedelta
 from pathlib import Path
 
 from . import areas, lectures
 
-READING = "Recommended Reading.txt"
+READING = ("Recommended Reading.txt", "Recomended Reading.txt")
 ABOUT = "About this course.txt"
 
 
@@ -73,22 +78,41 @@ _ESSAY = re.compile(r"^(?P<by>[^,\"“]+?),\s*[\"“](?P<title>.+?)[\"”],?\s*(
 _TAIL = re.compile(r"(\s*\([^()]*\)|,\s*(?:ed|eds|trans|tr)\.?\s.+|,\s*(?:part|chapter|book|vol|volume)\b.+)+$", re.I)
 
 
+_URL = re.compile(r"https?://[^\s<>\"]+")
+_BY = re.compile(r"^(?P<title>.+?)\s+by\s+(?:dr\.?\s+)?(?P<by>[A-Z][\w.'’-]*(?:\s+[\w.'’-]+){0,7})$", re.I)
+
+
 def parse_reading(line):
-    """One line of a reading list → {text, by, title, book, essay, note}: `title` is what the line names,
-    `book` the book to look for (the reading itself, or the one an essay is in: "" when it names none)."""
+    """One line of a reading list → {text, by, title, book, essay, note, url}: `title` is what the line names,
+    `book` the book to look for (the reading itself, or the one an essay is in: "" when it names none), `url`
+    a link on the line (a paper online). `Author, Title`, `Title by Author`, `Author, "Essay," in Book` and
+    a bare link all work; anything after " - " is a note."""
     text = line.strip().lstrip("-•*").strip()
     if not text:
         return None
-    body, _, note = text.partition(" - ")
-    m = _ESSAY.match(body.strip())
+    m = _URL.search(text)
+    url = m.group(0).rstrip(").,;") if m else ""
+    rest = _URL.sub("", text).strip().rstrip("-–·:").strip() if url else text
+    if not rest:                                       # a link alone: its site, until it's opened
+        host = urllib.parse.urlsplit(url).hostname or url
+        return {"text": text, "by": "", "title": host.removeprefix("www."), "book": "", "essay": False, "note": "", "url": url}
+    body, _, note = rest.partition(" - ")
+    body = body.strip()
+    m = _ESSAY.match(body)
     if m:
         book = _TAIL.sub("", (m["book"] or "").strip()).strip()
-        return {"text": text, "by": m["by"].strip(), "title": m["title"].strip().rstrip(","), "book": book, "essay": True, "note": note.strip()}
+        return {"text": text, "by": m["by"].strip(), "title": m["title"].strip().rstrip(","), "book": book, "essay": True, "note": note.strip(), "url": url}
+    m = _BY.match(body)
+    if m and "," in m["title"] and len(m["by"].split()) < 2:
+        m = None                                       # ("Calomiris and Haber, Fragile by Design" is Author, Title)
+    if m:
+        title = _TAIL.sub("", m["title"].strip()).strip() or m["title"].strip()
+        return {"text": text, "by": m["by"].strip(), "title": title, "book": title, "essay": False, "note": note.strip(), "url": url}
     by, _, title = body.partition(",")
     if not title.strip():
         by, title = "", by
     title = _TAIL.sub("", title.strip()).strip() or title.strip()
-    return {"text": text, "by": by.strip(), "title": title, "book": title, "essay": False, "note": note.strip()}
+    return {"text": text, "by": by.strip(), "title": title, "book": title, "essay": False, "note": note.strip(), "url": url}
 
 
 def _text(path, n=20000):
@@ -131,8 +155,13 @@ def add(conn, folder):
     first = conn.execute("SELECT author, category, source FROM docs WHERE id = ?", (res["lectures"][0],)).fetchone()
     about = _text(d / ABOUT)
     url = next(iter(re.findall(r"https?://\S+", about)), None)
-    course = {"folder": rel, "lecturer": first["author"] or "", "provider": first["category"] or "", "url": url,
-              "readings": [x["text"] for x in (parse_reading(l) for l in _text(d / READING).splitlines()) if x]}
+    ex = lectures.extra(rel)                          # (what Daf keeps about it: its list wins over the folder's)
+    lines = ex["readings"] if isinstance(ex.get("readings"), list) else next((t for t in (_text(d / n) for n in READING) if t), "").splitlines()
+    course = {"folder": rel, "lecturer": first["author"] or "", "provider": first["category"] or "", "url": url or ex.get("url"),
+              "readings": [x["text"] for x in (parse_reading(str(l)) for l in lines) if x]}
+    for k in ("code", "about", "subjects", "exam"):
+        if ex.get(k):
+            course[k] = ex[k]
     aid = None
     for a in conn.execute("SELECT id, course FROM areas WHERE course IS NOT NULL"):
         c = _of(a)
@@ -258,7 +287,7 @@ def view(conn, a, things, today=None):
         return None
     by_ref = {x["ref"]: x for x in things}
     under = c["folder"] + "/"                         # the videos right in the folder, in their order
-    rows = [r for r in conn.execute("SELECT id, ext_id, duration, thumb FROM docs WHERE id LIKE 'lec:%' AND COALESCE(status, '') != 'deleted'")
+    rows = [r for r in conn.execute("SELECT id, ext_id, duration, thumb, summary FROM docs WHERE id LIKE 'lec:%' AND COALESCE(status, '') != 'deleted'")
             if (r["ext_id"] or "").startswith(under) and "/" not in r["ext_id"][len(under):]]
     rows.sort(key=lambda r: lectures.order_key(Path(r["ext_id"]).name))
     lecs, left, poster = [], 0.0, ""
@@ -268,7 +297,7 @@ def view(conn, a, things, today=None):
             continue
         poster = poster or r["thumb"] or ""
         lecs.append({"n": len(lecs) + 1, "id": r["id"], "ref": x["ref"], "title": x["title"], "len": x["len"], "st": x["st"],
-                     "pct": round(x["pct"] or 0), "go": x["go"]})
+                     "pct": round(x["pct"] or 0), "go": x["go"], "about": r["summary"] or ""})
         if x["st"] != "Done":
             left += (r["duration"] or 0) * (1 - (x["pct"] or 0) / 100)
     today = today or date.today()
@@ -284,8 +313,9 @@ def view(conn, a, things, today=None):
         bid = _book_for(conn, p, books)
         have = areas._resolve(conn, "book:" + bid) if bid else None
         # Find looks for the book an essay is in (whoever edited it), else for the reading by its author
-        readings.append({"title": p["title"], "by": p["by"], "in": p["book"] if p["essay"] else "", "note": p["note"], "book": have,
-                         "find": p["book"] if p["essay"] and p["book"] else " ".join(x for x in (p["title"], p["by"]) if x)})
+        readings.append({"title": p["title"], "by": p["by"], "in": p["book"] if p["essay"] else "", "note": p["note"], "book": have, "url": p["url"],
+                         "find": "" if p["url"] else p["book"] if p["essay"] and p["book"] else " ".join(x for x in (p["title"], p["by"]) if x)})
     return {"folder": c["folder"], "lecturer": c.get("lecturer") or "", "provider": c.get("provider") or "", "url": c.get("url"),
+            "code": c.get("code") or "", "about": c.get("about") or "", "exam": c.get("exam"),
             "poster": poster, "lectures": lecs, "total": len(lecs), "watched": sum(1 for l in lecs if l["st"] == "Done"),
             "left": areas._hm(left) if left >= 60 else "", "next": nxt, "readings": readings, "pace": pace, "done_today": done_today}

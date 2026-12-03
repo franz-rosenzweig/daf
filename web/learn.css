@@ -262,6 +262,7 @@ body.lndragging,body.lndragging *{user-select:none;-webkit-user-select:none;curs
 .lncrow{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line);min-height:44px}
 .lncrow:last-child{border-bottom:0}
 .lnlec .lnrt b{white-space:normal}
+.lnlec .lnlabout{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;font-style:normal;font-size:13px;line-height:1.35;color:var(--fg-2);margin-top:2px}
 @media (max-width:900px){
   .lnbgo{max-width:none;flex:1 1 100%}
 }

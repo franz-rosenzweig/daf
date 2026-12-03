@@ -1,6 +1,7 @@
 """A course in Learn (daf/courses.py): a folder of lectures becomes an area with its lectures in
 order and the books of its reading list; its page says how far along it is and what's next."""
 import asyncio
+import json
 import os
 import tempfile
 import time
@@ -73,6 +74,20 @@ class Courses(unittest.TestCase):
         e = p('Paul Edwards, "Existentialism and Death: A Survey of Some Confusions and Absurdities" (1969)')
         self.assertEqual((e["title"], e["book"], e["essay"]), ("Existentialism and Death: A Survey of Some Confusions and Absurdities", "", True))
         self.assertIsNone(p("   "))
+        # Title by Author, a long title with a comma in it, a "Dr" before the name
+        t = p("Power Failure, The Rise and Fall of General Electric by William D. Cohan")
+        self.assertEqual((t["title"], t["by"], t["book"]), ("Power Failure, The Rise and Fall of General Electric", "William D. Cohan", "Power Failure, The Rise and Fall of General Electric"))
+        self.assertEqual((p("Its Not You by Dr Ramani Durvasula")["by"], p("Beyond Good and Evil")["title"]), ("Ramani Durvasula", "Beyond Good and Evil"))
+        f = p("Charles W. Calomiris and Stephen H. Haber, Fragile by Design")
+        self.assertEqual((f["by"], f["title"]), ("Charles W. Calomiris and Stephen H. Haber", "Fragile by Design"))
+        self.assertEqual(p("Flow The Psychology of Optimal Experience by Csikszentmihalyi")["by"], "Csikszentmihalyi")
+        # a paper with its link, and a link alone
+        q = p('Calomiris and Jaremski, "Florida (Un)chained," in Journal of Financial Intermediation (2023) - https://doi.org/10.1016/j.jfi.2023.101043')
+        self.assertEqual((q["by"], q["title"], q["book"], q["url"], q["note"]),
+                         ("Calomiris and Jaremski", "Florida (Un)chained", "Journal of Financial Intermediation", "https://doi.org/10.1016/j.jfi.2023.101043", ""))
+        b = p("https://www.sciencedirect.com/science/article/abs/pii/S1042957324000184")
+        self.assertEqual((b["title"], b["url"][:26], b["book"]), ("sciencedirect.com", "https://www.sciencedirect.", ""))
+        self.assertEqual(p("Kant, Groundwork of the Metaphysics of Morals - Lecture 2")["note"], "Lecture 2")
 
     def test_the_folders_there_are(self):
         fs = courses.folders(self.c)
@@ -259,6 +274,44 @@ class Courses(unittest.TestCase):
         self.assertEqual([x["course"] for x in areas.list_areas(self.c)], [False, True, False])
         areas.reorder(self.c, [b, k, a])                                 # Areas' two cards changed places; the course is where it was
         self.assertEqual([x["id"] for x in areas.list_areas(self.c)], [b, k, a])
+
+    def test_what_daf_keeps_about_a_course(self):
+        """A course without .nfo files or a reading list: Daf's own course.json gives its lectures' titles and
+        abouts, its code, its reading list (in place of the folder's) and its poster; the folder is never written."""
+        folder = "Peterson Academy/Someone/Another Course"
+        d = self.root / folder
+        (d / "1 One.mp4").rename(d / "1 One - Another Course Peterson Academy.mp4")
+        (d / "2 Two - Another Course Peterson Academy.mp4").write_bytes(b"\x00")
+        (d / "Recomended Reading.txt").write_text("Some Book by A. Writer\n")
+        extra = Path(self.tmp.name) / "extra"
+        kept = extra / folder
+        kept.mkdir(parents=True)
+        before = sorted(x.name for x in d.iterdir())
+        with mock.patch.object(config, "COURSE_EXTRA", extra):
+            r = courses.add(self.c, folder)                                 # (no course.json yet: the folder's own list, misspelt name and all)
+            k = areas.page(self.c, r["area"])["course"]
+            self.assertEqual([(x["title"], x["by"]) for x in k["readings"]], [("Some Book", "A. Writer")])
+            self.assertEqual(k["lectures"][0]["title"], "1. One - Another Course Peterson Academy")
+            self.assertIsNone(lectures.poster_of(self.c, k["lectures"][0]["id"]))
+            (kept / "course.json").write_text(json.dumps({
+                "title": "Another Course, Its Real Name", "code": "PSYC 999", "url": "https://example.org/another-course", "about": "What the course is.",
+                "exam": {"minutes": 40, "questions": 46},
+                "lectures": [{"n": 1, "title": "One", "about": "The first."}, {"n": 2, "title": "Two", "about": "The second."}],
+                "readings": ['Kant, Groundwork of the Metaphysics of Morals - Lecture 2',
+                             'Someone, "A Paper," in A Journal (2020) - https://doi.org/10.1/x']}))
+            (kept / "poster.jpg").write_bytes(b"\xff\xd8\xff")
+            courses.add(self.c, folder)                                      # Read again
+            k = areas.page(self.c, r["area"])["course"]
+        self.assertEqual([(x["title"], x["about"]) for x in k["lectures"]], [("1. One", "The first."), ("2. Two", "The second.")])
+        self.assertEqual(self.c.execute("SELECT source FROM docs WHERE id = ?", (k["lectures"][0]["id"],)).fetchone()[0], "Another Course, Its Real Name")
+        self.assertEqual((k["code"], k["about"], k["url"], k["exam"]["questions"]), ("PSYC 999", "What the course is.", "https://example.org/another-course", 46))
+        self.assertEqual([(x["title"], x["note"], x["url"], x["find"]) for x in k["readings"]],
+                         [("Groundwork of the Metaphysics of Morals", "Lecture 2", "", "Groundwork of the Metaphysics of Morals Kant"),
+                          ("A Paper", "", "https://doi.org/10.1/x", "")])
+        with mock.patch.object(config, "COURSE_EXTRA", extra):
+            self.assertEqual(lectures.poster_of(self.c, k["lectures"][0]["id"]), (kept / "poster.jpg").resolve())
+            self.assertEqual(lectures.extra("../../etc"), {})                 # (never outside its own folder)
+        self.assertEqual(sorted(x.name for x in d.iterdir()), before)
 
 
 if __name__ == "__main__":
