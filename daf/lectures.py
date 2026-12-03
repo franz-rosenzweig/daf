@@ -217,6 +217,8 @@ def blocks(srt_text, chapters):
 
 
 def _subtitles(video):
+    """The subtitles beside the video, else the transcript Daf keeps for it (tools/lecture_whisper.py
+    writes `<COURSE_EXTRA>/<folder>/<name>.en.srt` for a course that came without any)."""
     stem = video.with_suffix("")
     for cand in (Path(str(stem) + ".en.srt"), Path(str(stem) + ".srt"), Path(str(stem) + ".eng.srt")):
         q = inside(cand)
@@ -225,7 +227,20 @@ def _subtitles(video):
                 return q.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 return ""
-    return ""
+    r = root()
+    d = _extra_dir(video.parent.relative_to(r).as_posix()) if r else None
+    q = d / (video.stem + ".en.srt") if d else None
+    try:
+        return q.read_text(encoding="utf-8", errors="replace") if q and q.is_file() else ""
+    except OSError:
+        return ""
+
+
+def kept_srt(video):
+    """Where Daf keeps a transcript it made for this video (see _subtitles), or None."""
+    r = root()
+    d = _extra_dir(Path(video).parent.relative_to(r).as_posix()) if r else None
+    return d / (Path(video).stem + ".en.srt") if d else None
 
 
 def _when(s):
