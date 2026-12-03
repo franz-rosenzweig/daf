@@ -38,6 +38,7 @@ local Covers = require("covers")
 local DataStorage = require("datastorage")
 local DafScreen = require("dafscreen") -- must load here, while the plugin folder is on package.path
 local Home = require("home")
+local GetBooks = require("getbooks")
 local Inbox = require("inbox")
 local ReaderPrefs = require("readerprefs")
 local Shelf = require("shelf")
@@ -169,7 +170,8 @@ local function denull(v)
     return v
 end
 
-local function request(method, url, token, body)
+-- → Daf's answer, or nil, the HTTP code (or the error) and Daf's own words for it when it gave them.
+local function request(method, url, token, body, timeout)
     local http = require("socket.http")
     local ltn12 = require("ltn12")
     local socket = require("socket")
@@ -184,16 +186,19 @@ local function request(method, url, token, body)
         headers["Content-Length"] = tostring(#data)
         source = ltn12.source.string(data)
     end
-    socketutil:set_timeout(5, 15)
+    socketutil:set_timeout(timeout and 10 or 5, timeout or 15)
     local code, resp_headers = socket.skip(1, http.request({ url = url, method = method, headers = headers, source = source, sink = ltn12.sink.table(sink) }))
     socketutil:reset_timeout()
     if resp_headers == nil or code ~= 200 then
-        return nil, code
+        local ok, err = pcall(JSON.decode, table.concat(sink))
+        return nil, code, ok and type(err) == "table" and type(err.detail) == "string" and err.detail or nil
     end
     local ok, result = pcall(JSON.decode, table.concat(sink))
     if ok then return denull(result) end
     return nil, "bad json"
 end
+
+Daf.http = request          -- for getbooks.lua
 
 local function online()
     local ok, res = pcall(function()
@@ -863,6 +868,43 @@ function Daf:showShelf(path)
     return shelf
 end
 
+function Daf:showGetBooks()
+    self:closeCanvases(nil)
+    local ok, screen = pcall(function() return GetBooks:new{ daf = self } end)
+    if not ok then
+        logger.warn("[Daf] get books:", screen)
+        return nil
+    end
+    self.canvases = { screen }
+    UIManager:show(screen)
+    return screen
+end
+
+-- What Get books asked for: the inbox sync at once (the shelves, then the downloads, inbox.lua).
+function Daf:inboxNow()
+    if not (online() and self:configured()) then return end
+    UIManager:scheduleIn(0.2, function()
+        local ok, err = pcall(Inbox.sync, self, request)
+        if not ok then logger.warn("[Daf] inbox:", err) end
+    end)
+end
+
+-- A book on its way into Calibre first: the inbox is asked every minute, for this many minutes, while
+-- there's Wi-Fi, and synced as soon as something's waiting.
+function Daf:watchInbox(minutes)
+    self.watch_until = os.time() + minutes * 60
+    if self.watch_fn then return end
+    self.watch_fn = function()
+        if os.time() > (self.watch_until or 0) or not self:configured() then self.watch_fn = nil; return end
+        if online() and not Inbox.busy() then
+            local res = request("GET", self.settings:readSetting("url") .. "/api/kindle/inbox", self.settings:readSetting("token"))
+            if res and type(res.files) == "table" and #res.files > 0 then self:inboxNow() end
+        end
+        UIManager:scheduleIn(60, self.watch_fn)
+    end
+    UIManager:scheduleIn(60, self.watch_fn)
+end
+
 function Daf:onDafHome()
     self:showHome()
     return true
@@ -1228,6 +1270,10 @@ function Daf:addToMainMenu(menu_items)
             {
                 text = _("Open Daf"),
                 callback = function() self:showScreen() end,
+            },
+            {
+                text = _("Get books"),
+                callback = function() self:showGetBooks() end,
             },
             {
                 text = _("Get my place and highlights from Daf"),

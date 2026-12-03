@@ -5,7 +5,8 @@
    Notes      #learn/<id>/notes     a lecture's study notes (key ideas and terms, each with its moment),
                                     Flashcards from the terms, and my highlights and notes on it
    Readings   #learn/<id>/readings  the reading list by lecture: in Daf, free (Standard Ebooks or Gutenberg:
-                                    Get, or Get the free ones), a paper's link, or Find
+                                    Get, or Get the free ones), a paper's link, or Find; To the Kindle sends
+                                    each lecture's readings that Daf has the day before (courses.kindle_readings)
    Homework   #learn/<id>/homework  after each lecture three questions (checked) and a quiz; two papers
                                     and the final
    Ask is learn.js's, with Up to where I am and Make beside it: a study guide, flashcards, a quiz, Listen
@@ -148,7 +149,8 @@ function readings(p){
   const have = k.readings.filter(r => r.book).length, nfree = free.length, find = k.readings.length - have - nfree - k.readings.filter(r => !r.book && r.url).length;
   return '<div class="crreads"><section class="card crmainc">' + (groups.length ? groups.map(g => '<div class="crgroup"><div class="crgh"><h2 class="crh' + (g.cur ? ' now' : '') + '">' + esc(g.head) + '</h2><span class="mute tiny">' + esc(g.when) + '</span></div>' + g.rs.map(row).join('') + '</div>').join('') : '<p class="mute">No reading list</p>') + '</section>' +
     '<aside class="crside"><section class="card crcard"><h2 class="crh">All ' + k.readings.length + '</h2><div class="crstats three"><div><b>' + have + '</b><span>In Daf</span></div><div><b>' + (K.free ? nfree : '…') + '</b><span>Free</span></div><div><b>' + Math.max(0, find) + '</b><span>To find</span></div></div>' +
-      (nfree ? '<button class="btn primary wide" data-cr-getall>Get the free ones</button>' : '') + '</section></aside></div>';
+      (nfree ? '<button class="btn primary wide" data-cr-getall>Get the free ones</button>' : '') + '</section>' +
+      '<section class="card crcard"><h2 class="crh">To the Kindle</h2><label class="crkin"><input type="checkbox" data-cr-kindle' + (k.kindle ? ' checked' : '') + '><span>Each lecture’s reading, the day before</span></label></section></aside></div>';
 }
 
 /* ---------- Homework ---------- */
@@ -412,7 +414,18 @@ async function getFree(f){
   catch(e){ if (!/already|have it/i.test(e.message)) throw e; }
 }
 // Compare's two lectures: a pair already compared shows; a new pair waits for Compare
-document.addEventListener('change', e => {
+document.addEventListener('change', async e => {
+  const kin = e.target.closest && e.target.closest('[data-cr-kindle]');
+  if (kin) {
+    const p = C.Learn.page(); if (!p || !p.course) return;
+    const on = kin.checked; kin.disabled = true;
+    try {
+      const r = await api('/api/areas/' + enc(p.area.id) + '/kindle', { method: 'PUT', body: JSON.stringify({ on }) });
+      p.course.kindle = on;
+      if (r.sent) toast(r.sent === 1 ? 'One reading to the Kindle' : r.sent + ' readings to the Kindle');
+    } catch(err){ kin.checked = !on; toast(err.message); }
+    kin.disabled = false; return;
+  }
   const t = e.target.closest && e.target.closest('[data-cr-cmpsel]'); if (!t || !K.cmp) return;
   const p = C.Learn.page(); if (!p || !p.course) return;
   K.cmp[+t.dataset.crCmpsel] = +t.value; compare(p);

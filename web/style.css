@@ -399,6 +399,26 @@ mark.hl.flash{background:color-mix(in srgb,var(--l) 55%,var(--f))}
 .rv.vtheater .vctl{width:min(100%,calc((100vh - 150px) * 16 / 9));margin:0 auto}
 .rv.vtheater .vctl .btn{background:rgba(255,255,255,.1);color:#f2ece2;border-color:transparent}
 .rv.vtheater .vctl .mute,.rv.vtheater .vctl a{color:#cfc5b6}
+/* Dim the room (a video's View): the page around the video goes dark, whatever the theme or room. The
+   theme's colours are set on the root's own style, so these need !important. */
+html[data-vdim]{
+  --bg:#14110d!important; --side:#100d0a!important; --panel:#1b1712!important; --hover:#241f19!important; --active:#2d271f!important; --line:#2a241d!important; --line-2:#3a3229!important;
+  --fg:#f2ece2!important; --fg-2:#bdb3a4!important; --fg-3:#8d8475!important; --read-fg:#e9e1d4!important;
+  --g1:#3a2e1f!important; --g2:#6b5333!important; --g3:#a7834f!important; --g4:#e8c79a!important;
+  --accent:#e8c79a!important; --accent-2:#f3dcb9!important; --accent-weak:#3a2e1f!important; --on-accent:#14110d!important;
+  --ok:#7fbf8f!important; --bad:#e8907f!important;
+  --hl:#5a4912!important; --hl-2:#8a711c!important; --speak:#3a2e1f!important; --speak-line:#6b5333!important;
+  --hl-yellow:#3b3213!important; --hl-green:#1a3522!important; --hl-blue:#182c44!important; --hl-pink:#3e1c2a!important; --hl-purple:#2b2240!important;
+  --hl-yellow-line:#a4832a!important; --hl-green-line:#468c50!important; --hl-blue-line:#4378b6!important; --hl-pink-line:#ad5277!important; --hl-purple-line:#7d62b8!important;
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 10px 28px rgba(0,0,0,.6)!important;
+  --l2-back:#0c0a08!important; --l2-page:#14110d!important; --l2-card:#1b1712!important; --l2-card2:#211c16!important; --l2-ink:#f2ece2!important; --l2-on-ink:#14110d!important;
+  --l2-well:rgba(255,255,255,.06)!important; --l2-chip:#211c16!important; --l2-tab:#3a3229!important; --l2-track:#3a3229!important; --l2-edge:rgba(255,255,255,.06)!important;
+  --l2-p1:#211c16!important; --l2-p2:#2d271f!important; --l2-sheet:0 1px 2px rgba(0,0,0,.5),0 18px 50px rgba(0,0,0,.5)!important; --l2-lift:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.4)!important;
+  --wall:#0c0a08!important; --frame:#100d0a!important; --frame-fg:#f2ece2!important; --frame-fg-2:#bdb3a4!important; --frame-fg-3:#8d8475!important; --frame-hover:#241f19!important;
+  --frame-active:#2d271f!important; --frame-line:#2a241d!important; --frame-line-2:#3a3229!important; --frame-accent:#e8c79a!important; --frame-accent-weak:#3a2e1f!important; --frame-on-accent:#14110d!important;
+  color-scheme:dark}
+html[data-vdim] body{background:var(--bg)}
+html[data-vdim] .rv.vtheater .vhead{background:#0c0a08}
 #pop:has(> .vvmenu){width:318px;max-width:calc(100vw - 16px);box-sizing:border-box}
 #pop .vvmenu{min-width:0;padding:4px}
 #pop .vvmenu .vvh{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--fg-3);margin:8px 4px 6px}
