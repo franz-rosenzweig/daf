@@ -152,6 +152,21 @@ class GetBooks(unittest.TestCase):
             r = app.post_catalog_kindle({"ids": [5], "shelf": "Books"}, self.c)
         self.assertEqual((r["queued"], r["there"], r["skipped"]), (0, [5], []))
 
+    def test_the_kindles_books_as_daf_has_them(self):
+        """For the plugin to follow Daf's edits: each book on the Kindle by its fingerprint, with Daf's title,
+        authors, series and cover version; private books left out; "same" when nothing changed."""
+        self.c.execute("UPDATE kindle_files SET md5 = 'aa' WHERE book_id = 'cal:5'")
+        self.c.execute("INSERT INTO books (id, kind, title, author, calibre_id, private) VALUES ('cal:8', 'book', 'Hidden', 'X', 8, 1)")
+        self.c.execute("INSERT INTO kindle_files (path, md5, book_id, shelf, seen) VALUES ('Books/Hidden (8).epub', 'bb', 'cal:8', 'Books', ?)", (NOW,))
+        self.c.execute("UPDATE books SET author = 'Someone & Another' WHERE id = 'cal:5'")
+        with mock.patch.object(config, "CALIBRE_DBS", [Path(self.tmp.name) / "none.db"]):
+            got = app.kindle_details("", "kindle", self.c)
+            self.assertEqual(got["books"], [{"md5": "aa", "path": "Books/On the Kindle (5).epub", "id": "cal:5", "title": "On the Kindle",
+                                             "authors": ["Someone", "Another"], "series": "", "series_index": None, "cover": ""}])
+            self.assertEqual(app.kindle_details(got["sig"], "kindle", self.c), {"sig": got["sig"], "same": True})
+            self.c.execute("UPDATE books SET title = 'On the Kindle, Edited' WHERE id = 'cal:5'")
+            self.assertEqual(app.kindle_details(got["sig"], "kindle", self.c)["books"][0]["title"], "On the Kindle, Edited")
+
     def test_the_routes(self):
         with mock.patch.object(kindlequeue, "queue_book", self.queue):
             self.assertEqual(app.kindle_get({"do": {"kind": "book", "id": "cal:4"}, "shelf": "Books"}, "kindle", self.c), {"when": "now"})

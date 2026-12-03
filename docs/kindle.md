@@ -118,6 +118,12 @@ The Kindle also tells Daf which shelves it has, so the shelf list in Daf is the 
 
 One copy is enough. If the Kindle already has a book, under any file name (an older copy from before Daf sent books has a different name), Daf won't send it again. The book's page says "On the Kindle, in Recovery." instead, and picking another shelf there with **Move** moves the copy that's there, with its place and highlights.
 
+## Details edited in Daf
+
+When I change a book's title, authors, series or cover in Daf, the Kindle follows. Daf's edit goes into Calibre's copy of the file, not the Kindle's, so on each sync the Kindle asks Daf what it calls each of its books, and a book that changed gets the new details as its own details in KOReader, the way Book information → Set custom does. The file itself isn't touched, so my place, highlights and reading time stay as they are, and Reset in Book information goes back to the file's own.
+
+It only follows changes: the first sync just notes how Daf has every book. And a detail only changes on the Kindle if the Kindle was showing what Daf had before, so a book I've renamed on the Kindle myself keeps my name for it.
+
 ## Get books
 
 I can also ask for a book from the Kindle itself. **Get** in the bar (or Tools → Daf → Get books) opens a page with four places across the top, and a search under them.

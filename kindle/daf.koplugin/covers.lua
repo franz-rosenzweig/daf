@@ -92,6 +92,19 @@ function Covers.key(file)
     return md5
 end
 
+-- A book's cover changed (meta.lua): its sizes and master go, and are made again from the new one.
+function Covers.forget(md5, file)
+    local key = md5 or (file and Covers.key(file))
+    if not key then return end
+    local ok, iter, obj = pcall(lfs.dir, CACHE)
+    if not ok then return end
+    for f in iter, obj do
+        if f:sub(1, #key) == key and (f:sub(#key + 1, #key + 1) == "_" or f:sub(#key + 1) == ".jpg" or f:sub(#key + 1) == ".none") then
+            os.remove(CACHE .. "/" .. f)
+        end
+    end
+end
+
 -- Daf's private books, as a set of md5s.
 Covers.private = {}
 

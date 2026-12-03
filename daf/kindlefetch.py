@@ -192,3 +192,47 @@ def get(conn, do, shelf=None):
         conn.commit()
         return {"when": "later"}
     raise ValueError("What to get?")
+
+
+# ---- what Daf calls each book on the Kindle (kindle/daf.koplugin/meta.lua) ----
+
+def details(conn):
+    """Each book on the Kindle as Daf has it now, by KOReader's fingerprint: its title, authors, series
+    and number, and its cover's version (the cover file's time; "" for none). The plugin keeps what it
+    saw last and, when one changes, sets it as the book's own details in KOReader (custom metadata and
+    cover, beside its notes), so an edit in Daf shows on the Kindle without touching the file. Books on
+    Daf's private list are left out."""
+    from pathlib import Path
+    from .db import read_only
+    rows = conn.execute("SELECT f.md5, f.path, b.id, b.title, b.author, b.calibre_id, b.calibre_path FROM kindle_files f "
+                        "JOIN books b ON b.id = f.book_id WHERE b.private = 0 AND f.md5 IS NOT NULL ORDER BY f.path").fetchall()
+    series = {}
+    try:
+        cal = read_only(config.CALIBRE_DBS[0])
+        try:
+            for r in cal.execute("SELECT l.book, s.name, b.series_index FROM books_series_link l JOIN series s ON s.id = l.series "
+                                 "JOIN books b ON b.id = l.book"):
+                series[r[0]] = (r[1], r[2])
+        finally:
+            cal.close()
+    except Exception:  # noqa: BLE001 - Calibre unreadable: no series this time
+        pass
+    out, seen = [], set()
+    for r in rows:
+        if r["md5"] in seen:
+            continue
+        seen.add(r["md5"])
+        s = series.get(r["calibre_id"])
+        cover = ""
+        if r["calibre_path"]:
+            try:
+                cover = str(int((Path(r["calibre_path"]) / "cover.jpg").stat().st_mtime))
+            except OSError:
+                pass
+        idx = s[1] if s else None
+        out.append({"md5": r["md5"], "path": r["path"], "id": r["id"], "title": r["title"] or "",
+                    "authors": [a.strip() for a in (r["author"] or "").split(" & ") if a.strip()],
+                    "series": s[0] if s else "", "series_index": (int(idx) if idx == int(idx) else idx) if idx is not None else None,
+                    "cover": cover})
+    return out
+

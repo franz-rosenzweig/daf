@@ -252,6 +252,14 @@ function C.bookInfo(file)
         b.finished = (d.summary and d.summary.status == "complete") or (b.pct and b.pct >= 0.995) or false
         b.read = lfs.attributes(sidecar, "modification")
     end
+    -- details set for the book in KOReader (by hand, or from Daf's edits: meta.lua) come first
+    local cm = DocSettings:findCustomMetadataFile(file)
+    if cm then
+        local ok, cs = pcall(DocSettings.openSettingsFile, cm)
+        local cp = ok and cs and cs.data and cs.data.custom_props or {}
+        if cp.title and cp.title ~= "" then b.title = cp.title end
+        if cp.authors and cp.authors ~= "" then b.author = cp.authors:gsub("\n", ", ") end
+    end
     if not b.title then
         local t, a = fromName(file)
         b.title, b.author = t, b.author or a

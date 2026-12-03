@@ -40,6 +40,7 @@ local DafScreen = require("dafscreen") -- must load here, while the plugin folde
 local Home = require("home")
 local GetBooks = require("getbooks")
 local Inbox = require("inbox")
+local Meta = require("meta")
 local ReaderPrefs = require("readerprefs")
 local Shelf = require("shelf")
 local Dispatcher = require("dispatcher")
@@ -266,6 +267,8 @@ function Daf:send(quiet, no_books)
     if not no_books then
         local ok_b, err_b = pcall(Inbox.sync, self, request)
         if not ok_b then logger.warn("[Daf] inbox:", err_b) end
+        local ok_m, err_m = pcall(Meta.sync, self, request)       -- details edited in Daf (meta.lua)
+        if not ok_m then logger.warn("[Daf] meta:", err_m) end
     end
     if not quiet then
         local text = sent > 0 and string.format(_("Sent %d page turns to Daf."), sent) or _("Daf is up to date.")
