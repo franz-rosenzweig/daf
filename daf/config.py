@@ -56,6 +56,7 @@ INBOX = Path(setting("DAF_INBOX", "/srv/docker/daf-inbox"))
 INBOX_IN = setting("DAF_INBOX_IN", "/inbox").rstrip("/")
 INBOX_ON = setting("DAF_IMPORT", "1") != "0"
 LECTURES = os.environ.get("DAF_LECTURES", "")   # a folder of lecture courses on this server (lectures.py); unset = none
+COURSE_EXTRA = Path(os.environ.get("DAF_COURSE_EXTRA", str(STATE / "courses")))   # what Daf keeps about a course beside its folder (lectures.extra)
 # Daf's own Calibre container (tools/calibre/Dockerfile): this folder of the host is its /config, with
 # Daf's Calibre settings (.daf-calibre) and Edit book's working copies (.daf-edit) in it.
 CALIBRE_HOME = Path(setting("DAF_CALIBRE_HOME", "/srv/docker/daf-calibre"))

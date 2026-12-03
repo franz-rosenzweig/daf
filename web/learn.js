@@ -148,7 +148,7 @@ function draw(){
   const q = $('#lnaskq'), typed = q ? q.value : '', had = q && document.activeElement === q;
   const k = p.course;                  // a course (courses.py): its picture, who gives it, how far along, and the lecture to go on with
   const band = (k ? '<section class="lnband lncourse" style="' + tint(a) + '">' + (k.poster ? '<img class="lnbpic" src="' + esc(k.poster) + '" alt="" onerror="this.remove()">' : '') +
-      '<span class="lnbt"><h2>' + esc(a.name) + '</h2><span>' + esc([k.lecturer, k.provider].filter(Boolean).join(' · ') || a.goal) + '</span>' +
+      '<span class="lnbt"><h2>' + esc(a.name) + '</h2><span>' + esc([k.lecturer, k.provider, k.code].filter(Boolean).join(' · ') || a.goal) + '</span>' +
       '<span class="lnbbar"><span style="width:' + (k.total ? Math.round(k.watched / k.total * 100) : 0) + '%"></span></span></span>' +
       '<span class="lnbstat"><b>' + k.watched + ' of ' + k.total + '</b>' + (k.left ? '<span>' + esc(k.left) + ' left</span>' : '') +
         (k.next ? '<button class="lnbpace" data-ln="pace">' + esc(paceWords(k.pace)) + '</button>' : '') + '</span>' +
@@ -201,11 +201,12 @@ function section(s, editable, n, draft){
   else if (s.kind === 'suggestions') body = suggRows(s.suggestions, s.looking, P.data.error);
   else if (s.kind === 'lectures') { side = s.url ? '<a class="tiny" href="' + esc(s.url) + '" target="_blank" rel="noopener">Course page</a>' : '';
     body = '<div class="lnlecs">' + s.lectures.map(x => '<a class="lnlec' + (x.st === 'Done' ? ' done' : '') + '" href="#' + esc(x.go) + '"><span class="lnnum">' + (x.st === 'Done' ? CHECK : x.n) + '</span>' +
-      '<span class="lnrt"><b>' + esc(x.title.replace(/^\d+\.\s*/, '')) + '</b>' + (x.st !== 'Done' && x.pct >= 1 ? '<span class="lnbar"><span style="width:' + x.pct + '%"></span></span>' : '') + '</span>' +
+      '<span class="lnrt"><b>' + esc(x.title.replace(/^\d+\.\s*/, '')) + '</b>' + (x.about ? '<i class="lnlabout">' + esc(x.about) + '</i>' : '') + (x.st !== 'Done' && x.pct >= 1 ? '<span class="lnbar"><span style="width:' + x.pct + '%"></span></span>' : '') + '</span>' +
       '<span class="lnlen' + (x.when === 'Today' ? ' today' : '') + '">' + esc([x.when, x.len].filter(Boolean).join(' · ')) + '</span></a>').join('') + '</div>'; }
   else if (s.kind === 'readings') body = '<div class="lnreads">' + s.readings.map(r => {
-      const b = r.book, sub = esc([r.by, r.in && 'in ' + r.in].filter(Boolean).join(' · '));
+      const b = r.book, sub = esc([r.by, r.in && 'in ' + r.in, r.note].filter(Boolean).join(' · '));
       return b ? '<a class="lnread" href="#' + esc(b.go) + '">' + pic(b) + '<span class="lnrt"><b>' + esc(r.title) + '</b><i>' + sub + '</i></span><span class="lnst' + (b.st === 'Done' ? ' done' : b.st === 'New' ? ' new' : '') + '">' + esc(b.st) + '</span></a>'
+        : r.url ? '<a class="lnread" href="' + esc(r.url) + '" target="_blank" rel="noopener"><span class="lnrt"><b>' + esc(r.title) + '</b><i>' + sub + '</i></span><span class="btn sm">Open</span></a>'
         : '<div class="lnread"><span class="lnrt"><b>' + esc(r.title) + '</b><i>' + sub + '</i></span><button class="btn sm" data-ln-find="' + esc(r.find) + '">Find</button></div>'; }).join('') + '</div>';
   return '<section class="card lnsec lnsec-' + s.kind + (s.wide ? ' wide' : '') + '"' + (draft ? '' : ' data-drow data-at="' + s.at + '"') + '><div class="cardh">' + (draft ? '' : GRIP) +
     '<h2>' + esc(title) + '</h2><span class="spacer"></span>' + side + ed + '</div>' + body + '</section>';

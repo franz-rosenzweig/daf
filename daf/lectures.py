@@ -10,6 +10,11 @@ Daf's own file in a <video> (`player()`), through `GET /api/lectures/<id>/video`
 files under DAF_LECTURES, and the course's picture through `/poster`. Nothing is ever written into
 the folders: they belong to the media library.
 
+A course whose folder has no .nfo files or reading list (one bought or downloaded without them) can
+have them kept by Daf instead, in DAF_COURSE_EXTRA (`<state>/courses`) under the same folders:
+`course.json` {title, code, url, about, subjects, exam, lectures: [{n, title, about}], readings: [lines]}
+and `poster.jpg` (`extra`, `extra_picture`). A video's own .nfo wins over it.
+
 Through the public proxy (Cloudflare, which isn't for streaming video), the reader plays the same file
 from Jellyfin instead, when Daf has a Jellyfin login (DAF_JELLYFIN_URL, DAF_JELLYFIN_PUBLIC, and the
 DAF_JELLYFIN_USER / DAF_JELLYFIN_TOKEN of a user that sees only the lectures library): `jellyfin_id`
@@ -80,6 +85,32 @@ def poster_of(conn, did):
         q = inside(p.parent / name)
         if q and q.is_file():
             return q
+    return extra_picture(p.parent.relative_to(root()).as_posix())
+
+
+# ---- what Daf keeps about a course, outside its folder ------------------------------------------
+
+def _extra_dir(rel):
+    base = Path(config.COURSE_EXTRA).resolve()
+    d = (base / rel).resolve()
+    return d if base in d.parents else None
+
+
+def extra(rel):
+    """The course.json Daf keeps for the course in folder `rel` (relative to the lectures folder), or {}."""
+    d = _extra_dir(rel)
+    try:
+        x = json.loads((d / "course.json").read_text(encoding="utf-8")) if d else {}
+    except (OSError, ValueError):
+        return {}
+    return x if isinstance(x, dict) else {}
+
+
+def extra_picture(rel, names=POSTERS):
+    d = _extra_dir(rel)
+    for name in names if d else ():
+        if (d / name).is_file():
+            return d / name
     return None
 
 
@@ -218,6 +249,8 @@ def scan(conn, folder):
         raise ValueError("Not a folder in the lectures folder")
     videos = sorted((p for p in d.iterdir() if p.suffix.lower() in VIDEO and p.is_file() and inside(p)), key=lambda p: order_key(p.name))
     now, added, updated, ids, course = int(time.time()), 0, 0, [], None
+    ex = extra(d.relative_to(r).as_posix())          # (what Daf keeps about the course, when its folder doesn't say)
+    kept = {int(x["n"]): x for x in ex.get("lectures") or [] if isinstance(x, dict) and str(x.get("n", "")).isdigit()}
     for i, v in enumerate(videos):
         rel = v.relative_to(r).as_posix()
         did = doc_id(rel)
@@ -225,14 +258,15 @@ def scan(conn, folder):
         chs, dur = probe(v)
         bl = blocks(_subtitles(v), chs)
         num = re.match(r"^(\d+)\s*", v.stem)
-        title = meta.get("title") or re.sub(r"^\d+\s*[-.]?\s*", "", v.stem) or v.stem
+        mine = kept.get(int(num.group(1)) if num else i + 1) or {}
+        title = meta.get("title") or mine.get("title") or re.sub(r"^\d+\s*[-.]?\s*", "", v.stem) or v.stem
         if num and not title.startswith(num.group(1)):
             title = f"{int(num.group(1))}. {title}"
-        course = course or meta.get("set") or d.name
-        row = {"title": title[:500], "author": meta.get("director") or d.parent.name, "source": meta.get("set") or d.name,
+        course = course or meta.get("set") or ex.get("title") or d.name
+        row = {"title": title[:500], "author": meta.get("director") or d.parent.name, "source": meta.get("set") or ex.get("title") or d.name,
                "category": meta.get("studio") or (d.parent.parent.name if d.parent.parent != r.parent else None),
-               "url": meta.get("website") or None, "published": _when(meta.get("premiered")),
-               "summary": (meta.get("plot") or meta.get("outline") or "")[:2000] or None,
+               "url": meta.get("website") or ex.get("url") or None, "published": _when(meta.get("premiered")),
+               "summary": (meta.get("plot") or meta.get("outline") or mine.get("about") or "")[:2000] or None,
                "thumb": "/api/lectures/" + did + "/poster", "ext_id": rel, "duration": dur,
                "words": sum(len(b["x"].split()) for b in bl if b.get("t") == "cue")}
         if conn.execute("SELECT 1 FROM docs WHERE id = ?", (did,)).fetchone():
