@@ -26,7 +26,7 @@ M.tabs = on => '<div class="seg sm sftabs" role="tablist" aria-label="Manga">' +
   .map(t => '<button type="button" role="tab" data-go="' + t[0] + '" class="' + (on === t[0] ? 'on' : '') + '" aria-selected="' + (on === t[0]) + '">' + t[1] + '</button>').join('') + '</div>';
 const top = (extra, title) => '<div class="top">' + (title ? '<button class="btn sm" data-ms="back">' + C.I.back + '</button><h1>' + esc(title) + '</h1>' : '<h1>Manga</h1>' + M.tabs('msrc')) +
   '<span class="spacer"></span>' + (extra || '') + '</div>';
-const field = (kind, ph, v) => '<input class="field msq" type="search" data-msq="' + kind + '" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" enterkeyhint="search" autocomplete="off" value="' + esc(v || '') + '">';
+const field = (kind, ph, v) => '<input class="field msx-q" type="search" data-msq="' + kind + '" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" enterkeyhint="search" autocomplete="off" value="' + esc(v || '') + '">';
 const page = html => { const p = $('#main .page'); if (p) p.innerHTML = html; };
 const fail = e => page('<p class="mute">' + esc(e.message) + '</p>');
 const loading = () => '<div class="page"><span class="mute">Loading…</span></div>';
@@ -51,14 +51,14 @@ function drawHome(){
   if (!d.ready) { page('<section class="card"><p class="mute">The sources engine isn’t running.</p></section>'); return; }
   const f = d.following, q = d.queue.items;
   page((q.length ? '<section class="card"><div class="cardh"><h2>Downloading</h2><span class="spacer"></span><button class="btn sm" data-ms="dlclear">Cancel all</button></div>' +
-      '<div class="msqueue">' + q.slice(0, 30).map(x => '<a class="msqrow" href="#msrc/m/' + x.manga + '"><span><b>' + esc(x.series) + '</b> <span class="mute">' + esc(x.name) + '</span></span><span class="mute tiny">' +
+      '<div class="msx-queue">' + q.slice(0, 30).map(x => '<a class="msx-qrow" href="#msrc/m/' + x.manga + '"><span><b>' + esc(x.series) + '</b> <span class="mute">' + esc(x.name) + '</span></span><span class="mute tiny">' +
         (x.state === 'error' ? 'Failed' : x.state === 'queued' ? 'Waiting' : Math.round(100 * x.progress) + '%') + '</span></a>').join('') +
       (q.length > 30 ? '<span class="mute tiny">+ ' + (q.length - 30) + '</span>' : '') + '</div></section>' : '') +
     (f.length ? '<section class="card"><div class="cardh"><h2>Following</h2><span class="mute tiny">' + f.length + '</span><span class="spacer"></span><button class="btn sm" data-ms="check">Check for new chapters</button></div>' +
-      '<div class="mgrid">' + f.map(m => '<a class="mcard" href="#msrc/m/' + m.id + '"><span class="mcov">' + (m.unread ? '<i class="msbadge">' + m.unread + '</i>' : '') + '<img src="' + thumb(m.id) + '" alt="" loading="lazy"></span>' +
+      '<div class="mgrid">' + f.map(m => '<a class="mcard" href="#msrc/m/' + m.id + '"><span class="mcov">' + (m.unread ? '<i class="msx-badge">' + m.unread + '</i>' : '') + '<img src="' + thumb(m.id) + '" alt="" loading="lazy"></span>' +
         '<b>' + esc(m.title) + '</b><span class="mute tiny">' + esc(m.source) + '</span></a>').join('') + '</div></section>' : '') +
     '<section class="card"><div class="cardh"><h2>Sources</h2>' + (d.sources.length ? '<span class="mute tiny">' + d.sources.length + '</span>' : '') + '</div>' +
-      (d.sources.length ? '<div class="mslist">' + d.sources.map(s => '<a class="msrow" href="#msrc/s/' + s.id + '">' + (s.pkg ? '<img src="' + icon(s.pkg) + '" alt="" loading="lazy">' : '<span class="msico"></span>') +
+      (d.sources.length ? '<div class="msx-list">' + d.sources.map(s => '<a class="msx-row" href="#msrc/s/' + s.id + '">' + (s.pkg ? '<img src="' + icon(s.pkg) + '" alt="" loading="lazy">' : '<span class="msx-ico"></span>') +
         '<span class="d"><b>' + esc(s.name) + '</b><span class="mute tiny">' + esc(s.lang) + '</span></span></a>').join('') + '</div>'
         : '<p class="mute">No sources</p><a class="btn primary" href="#msrc/ext">Extensions</a>') + '</section>');
   if (q.length) pollHome();
@@ -81,21 +81,21 @@ async function browseView(sid, kind, q){
   $('#main').innerHTML = top(tabs + field('src:' + sid, 'Search ' + s.name, q), s.label) + loading();
   const key = sid + '|' + kind + '|' + (q || '');
   const st = X.more[key] = { page: 0, items: [], more: true };
-  page('<div class="mgrid" id="msgrid"></div><div class="msmore"></div>');
+  page('<div class="mgrid" id="msgrid"></div><div class="msx-more"></div>');
   await more(st, sid, kind, q, key);
 }
 async function more(st, sid, kind, q, key){
-  const box = $('.msmore'); if (!box) return;
+  const box = $('.msx-more'); if (!box) return;
   box.innerHTML = '<span class="mute">Loading…</span>';
   let r;
   try { r = await api('/api/msrc/sources/' + sid + '?kind=' + kind + '&page=' + (st.page + 1) + (q ? '&q=' + enc(q) : '')); }
-  catch(e){ if (X.more[key] === st && $('.msmore')) $('.msmore').innerHTML = '<p class="mute">' + esc(e.message) + '</p><button class="btn" data-ms="more" data-key="' + esc(key) + '">Try again</button>'; return; }
+  catch(e){ if (X.more[key] === st && $('.msx-more')) $('.msx-more').innerHTML = '<p class="mute">' + esc(e.message) + '</p><button class="btn" data-ms="more" data-key="' + esc(key) + '">Try again</button>'; return; }
   if (X.more[key] !== st || !$('#msgrid')) return;
   st.page++; st.more = r.more;
   const seen = new Set(st.items.map(m => m.id)), fresh = r.items.filter(m => !seen.has(m.id));
   st.items.push(...fresh);
   $('#msgrid').insertAdjacentHTML('beforeend', fresh.map(card).join(''));
-  $('.msmore').innerHTML = !st.items.length ? '<p class="mute">Nothing found</p>' : st.more ? '<button class="btn" data-ms="more" data-key="' + esc(key) + '">More</button>' : '';
+  $('.msx-more').innerHTML = !st.items.length ? '<p class="mute">Nothing found</p>' : st.more ? '<button class="btn" data-ms="more" data-key="' + esc(key) + '">More</button>' : '';
   st.args = [sid, kind, q];
 }
 
@@ -107,8 +107,8 @@ async function findView(q){
   if (C.S.route[1] !== 'find') return;
   const hit = r.rows.filter(x => x.items.length), none = r.rows.filter(x => !x.items.length);
   page(hit.map(x => '<section class="card"><div class="cardh"><h2><a href="#msrc/s/' + x.source.id + '/search/' + enc(q) + '">' + esc(x.source.label) + '</a></h2></div>' +
-      '<div class="msrowc">' + x.items.map(card).join('') + '</div></section>').join('') +
-    (none.length ? '<p class="mute tiny msnone">' + (hit.length ? 'Nothing in ' : 'Nothing found in ') + none.map(x => esc(x.source.label) + (x.error ? ' (' + esc(x.error) + ')' : '')).join(', ') + '</p>' : '') +
+      '<div class="msx-rowc">' + x.items.map(card).join('') + '</div></section>').join('') +
+    (none.length ? '<p class="mute tiny msx-none">' + (hit.length ? 'Nothing in ' : 'Nothing found in ') + none.map(x => esc(x.source.label) + (x.error ? ' (' + esc(x.error) + ')' : '')).join(', ') + '</p>' : '') +
     (!r.rows.length ? '<p class="mute">No sources</p>' : ''));
 }
 
@@ -127,7 +127,7 @@ const chState = c => X.dl && X.dl.get(c.id);
 function chRow(c){
   const q = chState(c), st = c.downloaded ? 'done' : q ? (q.state === 'error' ? 'failed' : 'busy') : '';
   const where = c.read ? 'Read' : c.page ? 'Page ' + c.page + (c.pages ? ' of ' + c.pages : '') : '';
-  return '<div class="mvrow msch' + (c.read ? ' read' : '') + '" data-ch="' + c.id + '"><a class="mvol" href="#mread/src-' + c.id + '"><span class="mvt"><b>' + esc(c.name) + '</b>' +
+  return '<div class="mvrow msx-ch' + (c.read ? ' read' : '') + '" data-ch="' + c.id + '"><a class="mvol" href="#mread/src-' + c.id + '"><span class="mvt"><b>' + esc(c.name) + '</b>' +
     '<span class="mute tiny">' + [when(c.date), esc(c.group), where].filter(Boolean).join(' · ') + '</span></span></a>' +
     '<button class="ib mdl" data-ms="dl" data-id="' + c.id + '" data-state="' + st + '" aria-label="' + (st === 'done' ? 'Downloaded' : 'Download') + '" title="' + (st === 'done' ? 'Downloaded' : st === 'failed' ? 'Failed' : st ? 'Downloading' : 'Download') + '">' +
       (st === 'done' ? SV.done : st === 'busy' ? '<span class="mdlp">' + Math.round(100 * (q.progress || 0)) + '%</span>' : SV.get) + '</button>' +
@@ -141,12 +141,12 @@ function drawSeries(){
   page('<section class="card mhead"><img src="' + thumb(s.id) + '" alt="">' +
     '<div><div class="mute tiny">' + meta.map(esc).join(' · ') + '</div>' +
     (s.summary ? '<p class="msum">' + esc(s.summary.slice(0, 700)) + (s.summary.length > 700 ? '…' : '') + '</p>' : '') +
-    '<div class="msbtns">' + nxt + '<button class="btn' + (s.following ? ' on' : '') + '" data-ms="follow">' + (s.following ? 'Following' : 'Follow') + '</button>' +
+    '<div class="msx-btns">' + nxt + '<button class="btn' + (s.following ? ' on' : '') + '" data-ms="follow">' + (s.following ? 'Following' : 'Follow') + '</button>' +
       '<button class="btn" data-ms="dlmenu">Download</button></div></div></section>' +
     '<section class="card"><div class="cardh"><h2>' + s.chapters.length + (s.chapters.length === 1 ? ' chapter' : ' chapters') + '</h2>' +
       '<span class="mute tiny">' + [s.read ? s.read + ' read' : '', s.downloaded ? s.downloaded + ' downloaded' : ''].filter(Boolean).join(' · ') + '</span><span class="spacer"></span>' +
       '<div class="seg sm" role="radiogroup">' + [[true, 'Newest first'], [false, 'Oldest first']].map(o => '<button type="button" role="radio" data-ms="order" data-v="' + o[0] + '" class="' + (newest === o[0] ? 'on' : '') + '" aria-checked="' + (newest === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>' +
-    (chs.length ? '<div class="mvols mschs">' + chs.map(chRow).join('') + '</div>' : '<p class="mute">No chapters</p>') + '</section>');
+    (chs.length ? '<div class="mvols msx-chs">' + chs.map(chRow).join('') + '</div>' : '<p class="mute">No chapters</p>') + '</section>');
 }
 // The rows of chapters being downloaded follow the queue, and a finished one becomes Downloaded.
 async function watchDownloads(){
@@ -159,7 +159,7 @@ async function watchDownloads(){
   let changed = false;
   for (const id of before.keys()) if (!X.dl.has(id)) { const c = s.chapters.find(c => c.id === id); if (c && before.get(id).state !== 'error') { c.downloaded = true; changed = true; } }
   if (changed) s.downloaded = s.chapters.filter(c => c.downloaded).length;
-  $$('.msch').forEach(r => { const c = s.chapters.find(c => c.id === +r.dataset.ch); if (c) { const h = chRow(c); if (r.outerHTML !== h) r.outerHTML = h; } });
+  $$('.msx-ch').forEach(r => { const c = s.chapters.find(c => c.id === +r.dataset.ch); if (c) { const h = chRow(c); if (r.outerHTML !== h) r.outerHTML = h; } });
   if (X.dl.size) X.dlT = setTimeout(watchDownloads, 2000);
 }
 const post = body => api('/api/msrc/chapters', { method: 'POST', body: JSON.stringify(body) });
@@ -187,7 +187,7 @@ async function extView(refresh){
 function drawExt(){
   const x = X.ext; if (!x || C.S.route[1] !== 'ext') return;
   const q = (X.extQ || '').trim().toLowerCase(), m = e => !q || (e.name + ' ' + e.lang + ' ' + e.repo).toLowerCase().includes(q);
-  const row = e => '<div class="prow msext"><img src="' + icon(e.pkg) + '" alt="" loading="lazy" width="36" height="36"><div class="d"><b>' + esc(e.name) + '</b><span>' +
+  const row = e => '<div class="prow msx-ext"><img src="' + icon(e.pkg) + '" alt="" loading="lazy" width="36" height="36"><div class="d"><b>' + esc(e.name) + '</b><span>' +
     [e.lang, 'v' + e.version, e.repo, e.nsfw ? '18+' : '', e.obsolete ? 'Gone from its repo' : ''].filter(Boolean).map(esc).join(' · ') + '</span></div>' +
     (e.installed ? (e.update ? '<button class="btn sm primary" data-ms="ext" data-a="update" data-pkg="' + esc(e.pkg) + '">Update</button>' : '') +
       '<button class="btn sm" data-ms="ext" data-a="uninstall" data-pkg="' + esc(e.pkg) + '">Remove</button>'
@@ -195,10 +195,10 @@ function drawExt(){
   const inst = x.list.filter(e => e.installed && m(e)), avail = x.list.filter(e => !e.installed && m(e));
   const langs = x.prefs.langs || [];
   page('<section class="card"><div class="cardh"><h2>Repos</h2></div>' +
-      x.repos.map(r => '<div class="prow"><div class="d"><b>' + esc(r.name) + '</b><span class="msurl">' + esc(r.url) + '</span></div><button class="btn sm" data-ms="unrepo" data-url="' + esc(r.url) + '">Remove</button></div>').join('') +
-      '<form class="msadd" data-ms-form="repo"><input class="field" name="url" type="url" inputmode="url" placeholder="Repo address" aria-label="Repo address" autocomplete="off" required><button class="btn primary">Add</button></form></section>' +
+      x.repos.map(r => '<div class="prow"><div class="d"><b>' + esc(r.name) + '</b><span class="msx-url">' + esc(r.url) + '</span></div><button class="btn sm" data-ms="unrepo" data-url="' + esc(r.url) + '">Remove</button></div>').join('') +
+      '<form class="msx-add" data-ms-form="repo"><input class="field" name="url" type="url" inputmode="url" placeholder="Repo address" aria-label="Repo address" autocomplete="off" required><button class="btn primary">Add</button></form></section>' +
     '<section class="card"><div class="cardh"><h2>Settings</h2></div>' +
-      '<div class="prow"><div class="d"><b>Languages</b><div class="chips mslangs">' + x.langs.filter(l => l !== 'localsourcelang').map(l => '<button type="button" class="chip' + (langs.includes(l) ? ' on' : '') + '" data-ms="lang" data-v="' + esc(l) + '">' + esc(l) + '</button>').join('') + '</div></div></div>' +
+      '<div class="prow"><div class="d"><b>Languages</b><div class="chips msx-langs">' + x.langs.filter(l => l !== 'localsourcelang').map(l => '<button type="button" class="chip' + (langs.includes(l) ? ' on' : '') + '" data-ms="lang" data-v="' + esc(l) + '">' + esc(l) + '</button>').join('') + '</div></div></div>' +
       '<label class="prow"><div class="d"><b>18+</b></div><input type="checkbox" class="sw" data-ms-set="nsfw"' + (x.prefs.nsfw ? ' checked' : '') + '></label>' +
       '<label class="prow"><div class="d"><b>Download new chapters</b></div><input type="checkbox" class="sw" data-ms-set="autodl"' + (x.prefs.autodl ? ' checked' : '') + '></label></section>' +
     (inst.length ? '<section class="card"><div class="cardh"><h2>Installed</h2><span class="mute tiny">' + inst.length + '</span></div>' + inst.map(row).join('') + '</section>' : '') +
@@ -285,7 +285,7 @@ document.addEventListener('click', async e => {
       if (st === 'done') { pop(t, [{ a: 'deldl', id, label: 'Delete download' }]); return; }
       await post({ ids: [id], download: true });
       X.dl = X.dl || new Map(); X.dl.set(id, { id, state: 'queued', progress: 0 });
-      const r = t.closest('.msch'), c = s.chapters.find(c => c.id === id); if (r && c) r.outerHTML = chRow(c);
+      const r = t.closest('.msx-ch'), c = s.chapters.find(c => c.id === id); if (r && c) r.outerHTML = chRow(c);
       watchDownloads();
     }
     else if (a === 'chmore') {
