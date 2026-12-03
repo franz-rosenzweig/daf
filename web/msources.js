@@ -24,7 +24,7 @@ const SV = {
 /* ---------- the bar: Library | Sources ---------- */
 M.tabs = on => '<div class="seg sm sftabs" role="tablist" aria-label="Manga">' + [['manga', 'Library'], ['msrc', 'Sources']]
   .map(t => '<button type="button" role="tab" data-go="' + t[0] + '" class="' + (on === t[0] ? 'on' : '') + '" aria-selected="' + (on === t[0]) + '">' + t[1] + '</button>').join('') + '</div>';
-const top = (extra, title) => '<div class="top">' + (title ? '<button class="btn sm" data-ms="back">' + C.I.back + '</button><h1>' + esc(title) + '</h1>' : '<h1>Manga</h1>' + M.tabs('msrc')) +
+const top = (extra, title) => '<div class="top">' + (title ? '<button class="btn sm" data-ms="back">' + C.I.back + '</button><h1 class="msx-h1">' + esc(title) + '</h1>' : '<h1>Manga</h1>' + M.tabs('msrc')) +
   '<span class="spacer"></span>' + (extra || '') + '</div>';
 const field = (kind, ph, v) => '<input class="field msx-q" type="search" data-msq="' + kind + '" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '" enterkeyhint="search" autocomplete="off" value="' + esc(v || '') + '">';
 const page = html => { const p = $('#main .msx-body') || $('#main .page'); if (p) p.innerHTML = html; };
