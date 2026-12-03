@@ -1,0 +1,141 @@
+/* A course as a classroom (classroom.js) */
+.crbody{display:block}
+.crh{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-2);font-weight:700}
+.crh.now{color:var(--accent)}
+.crtop{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.crbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.crchip{font-size:12px;font-weight:600;border-radius:999px;padding:5px 10px;background:var(--active);color:var(--fg-2);white-space:nowrap;text-decoration:none}
+.crchip.ok{color:#3f6b3a;background:#e5eedc}
+.crat{font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-weak);border-radius:6px;padding:2px 7px;text-decoration:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+.crside{display:flex;flex-direction:column;gap:14px;min-width:0}
+.crcard{display:flex;flex-direction:column;gap:10px}
+.btn.wide{width:100%;justify-content:center}
+
+/* Syllabus */
+.crsyl{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:18px;align-items:start}
+.crunits{padding:6px 8px;display:flex;flex-direction:column}
+.crunit{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 10px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left;width:100%;cursor:pointer}
+.crunit:last-child{border-bottom:0}
+.crnum{width:26px;height:26px;flex:none;border-radius:50%;background:var(--active);color:var(--fg);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.crunit.done .crnum{background:var(--accent);color:var(--on-accent,#fff)}
+.crunit .crt{font-family:var(--display,var(--serif));font-size:16px;flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crunit.done .crt{color:var(--fg-2)}
+.crtexts{flex:0 1 auto;max-width:42%;min-width:0;font-size:13px;color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crlen{width:72px;text-align:right;font-size:13px;color:var(--fg-3);flex:none}
+.crwhen{min-width:64px;text-align:right;font-size:13px;color:var(--fg-2);flex:none}
+.crunit.open{align-items:flex-start;cursor:default;background:var(--accent-weak);border-radius:14px;border-bottom:0;margin:6px 0;padding:14px 14px 14px 10px}
+.crunit.open .crnum{background:var(--fg);color:var(--bg)}
+.crunit.open.done .crnum{background:var(--accent);color:var(--on-accent,#fff)}
+.crmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.crhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.crhead > span,.crhead .crwhen{white-space:nowrap}
+.crhead h3{margin:0;font-family:var(--display,var(--serif));font-size:19px}
+.crhead .crwhen{color:var(--accent);font-weight:700}
+.crabout{margin:0;font-size:14px;line-height:1.5;color:var(--fg-2)}
+.crboxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.crbox{background:var(--bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;font-size:14px;min-width:0}
+.crbox i{font-family:var(--serif)}
+.crdesc{margin:0;font-family:var(--serif);font-size:15px;line-height:1.5}
+.crfacts{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--fg-2)}
+.crfacts > span{display:flex;justify-content:space-between;gap:10px}
+.crfacts b{color:var(--fg);text-align:right}
+.crlinks{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:600}
+.crstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.crstats.three{grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.crstats b{display:block;font-family:var(--display,var(--serif));font-size:22px;font-weight:500}
+.crstats span{font-size:12px;color:var(--fg-2)}
+.critem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:48px;justify-content:center;border:0;border-bottom:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left;padding:4px 2px;cursor:pointer}
+.critem:last-child{border-bottom:0}
+.crib{font-size:15px;font-weight:600}
+
+/* Notes and Homework: lectures down the side */
+.crnotes{display:grid;grid-template-columns:190px minmax(0,1fr) 300px;gap:16px;align-items:start}
+.crhw,.crreads{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}
+.crreads{grid-template-columns:minmax(0,1fr) 270px}
+.crnav{display:flex;flex-direction:column;gap:3px;min-width:0}
+.crnav button{display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 10px;border:0;border-radius:12px;background:none;color:var(--fg-2);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.crnav button.on{background:var(--card,var(--bg));color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.crn{width:20px;flex:none;font-size:13px;font-weight:700}
+.crnt{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.crnt b{font-weight:inherit;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+.crnt i{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crnt i{font-style:normal;font-size:12px;color:var(--fg-3);font-weight:400}
+.crmark{color:var(--accent);display:flex}
+.crmainc{min-width:0}
+.crideas,.crterms{display:flex;flex-direction:column;gap:9px;margin-bottom:16px}
+.crideas h3,.crterms h3,.crquiz h3{margin:0;font-family:var(--display,var(--serif));font-size:18px}
+.cridea{display:flex;gap:10px;align-items:flex-start;font-family:var(--serif);font-size:15.5px;line-height:1.5}
+.cridea span{flex:1}
+.crtermgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;font-size:14px;line-height:1.45}
+.crtermgrid span{color:var(--fg-2)}
+.crmine{display:flex;flex-direction:column;gap:10px;min-width:0}
+.crhl{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
+.crhl:last-child{border-bottom:0}
+.crnote{font-weight:600}
+.crq{color:var(--fg-2);font-family:var(--serif)}
+
+/* Readings */
+.crgroup{margin-bottom:8px}
+.crgh{display:flex;align-items:baseline;gap:10px;padding:10px 0 4px}
+.crread{display:flex;align-items:center;gap:14px;min-height:60px;border-bottom:1px solid var(--line)}
+.crgroup .crread:last-child{border-bottom:0}
+.crcover{width:34px;height:48px;flex:none;border-radius:4px;object-fit:cover;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.crcover.tile{background:var(--active)}
+.crrt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.crrt b{font-family:var(--serif);font-weight:500;font-size:16px}
+.crrt i{font-style:normal;font-size:12.5px;color:var(--fg-2)}
+
+/* Homework */
+.crqs{display:flex;flex-direction:column;gap:16px;margin-bottom:20px}
+.crqa{display:flex;flex-direction:column;gap:8px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.crqa h3{margin:0;font-family:var(--display,var(--serif));font-size:17px;line-height:1.35}
+.crans{width:100%;box-sizing:border-box;min-height:80px;font-family:var(--ui);font-size:15px;line-height:1.5;resize:vertical}
+.crpaper .crans{min-height:280px;font-family:var(--serif);font-size:16px}
+.crfb{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5}
+.crfb > span:nth-child(2){flex:1}
+.crv{flex:none;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--active)}
+.crv.good{color:#3f6b3a;background:#e5eedc}
+.crv.almost{color:#8a5a12;background:#f4ebdb}
+.crv.notyet{color:#a13d2d;background:#f6e3df}
+.crquiz{display:flex;flex-direction:column;gap:14px}
+.crscore{font-family:var(--display,var(--serif));font-size:20px;font-weight:500}
+.crmc{display:flex;flex-direction:column;gap:8px}
+.crmcq{margin:0;font-size:15px;font-weight:600;line-height:1.4}
+.crops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.crops button{min-height:44px;border:1px solid var(--line-2);border-radius:10px;background:none;color:var(--fg);font:inherit;font-size:14px;text-align:left;padding:8px 12px;cursor:pointer}
+.crops button:disabled{cursor:default;opacity:.7}
+.crops button.right{border-color:#3f6b3a;background:#e5eedc;color:#2f5a2a;opacity:1}
+.crops button.wrong{border-color:#a13d2d;background:#f6e3df;color:#7d2c1f;opacity:1}
+.crwhy{margin:0;font-size:13.5px;color:var(--fg-2);line-height:1.45}
+
+/* Ask's extras */
+.crask{display:flex;flex-direction:column;gap:16px}
+.crmake{display:flex;flex-direction:column;gap:12px}
+.crupto{align-self:flex-start}
+.crmakes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.crmakes button{min-height:62px;border:0;border-radius:12px;background:var(--accent-weak);color:var(--fg);font:inherit;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:0 14px;text-align:left;cursor:pointer}
+.crmakes b{font-size:14px}
+.crmakes span{font-size:12px;color:var(--fg-2)}
+.crsheet h2{margin:0 0 10px;font-family:var(--display,var(--serif))}
+.crsheet h3{margin:16px 0 6px;font-family:var(--display,var(--serif));font-size:17px}
+.crsheet ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-family:var(--serif);line-height:1.5}
+.crgterms{font-size:13.5px;color:var(--fg-2);line-height:1.5}
+
+@media (max-width:1100px){
+  .crnotes{grid-template-columns:150px minmax(0,1fr)}
+  .crnotes .crmine{grid-column:1 / -1}
+  .crsyl{grid-template-columns:minmax(0,1fr) 250px}
+}
+@media (max-width:860px){
+  .crsyl,.crreads{grid-template-columns:minmax(0,1fr)}
+  .crnotes,.crhw{grid-template-columns:minmax(0,1fr)}
+  .crnav{flex-direction:row;overflow-x:auto;scrollbar-width:none;gap:6px}
+  .crnav button{flex:none;max-width:180px}
+  .crunit .crtexts{display:none}
+}
+@media (max-width:560px){
+  .crabout{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+  .crboxes,.crtermgrid,.crops,.crmakes{grid-template-columns:minmax(0,1fr)}
+  .crunit .crlen{display:none}
+  .crunit .crt{flex:1}
+}

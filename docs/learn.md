@@ -53,7 +53,23 @@ A course can have a pace. **Pace** on the band opens a small sheet: the days of 
 
 The reading list comes from a file called `Recommended Reading.txt` beside the lectures, a line a reading, like `Plato, Phaedo`, `Thinking Fast and Slow by Daniel Kahneman` or `Thomas Nagel, "Death," in Mortal Questions (1979)`. A paper with its link gets **Open** instead of Find, and anything after a dash is a note, like `- Lecture 2`, which shows under the reading.
 
-Some courses come without any of that: no details beside each video and no reading list. For those Daf can keep the details itself, in its own folder rather than the course's (`courses/` in Daf's state folder, under the same names as the lectures folder): a `course.json` with the course's code, what it's about, each lecture's title and what it covers, and the reading list, and a `poster.jpg`. The course page then shows the code beside the lecturer, and each lecture says in a line or two what it covers. That's how my Peterson Academy courses got their syllabi. Everything else about an area works for a course too: Everything, Plan and Ask, Rearrange, and adding more things of my own. Daf never writes anything into the course's folder.
+Some courses come without any of that: no details beside each video and no reading list. For those Daf can keep the details itself, in its own folder rather than the course's (`courses/` in Daf's state folder, under the same names as the lectures folder): a `course.json` with the course's code, what it's about, each lecture's title and what it covers, and the reading list, and a `poster.jpg`. The course page then shows the code beside the lecturer, and each lecture says in a line or two what it covers. That's how my Peterson Academy courses got their syllabi. Daf never writes anything into the course's folder.
+
+### A course as a classroom
+
+A course's page has its own five tabs instead of an area's: **Syllabus**, **Notes**, **Readings**, **Homework** and **Ask**.
+
+**Syllabus** is the course from start to finish. Every lecture is a row with its texts, its length and its day if I've set a pace, and a tick once I've watched it. The one I'm on is open: what it covers, what to read for it, what comes after it, and buttons to watch it, read first, or go to its homework or its notes. A tap on any other row opens that one instead. Beside the list are what the course is about, how many lectures and texts it has and how big its final exam is, my work so far (notes, highlights, answers and how my quizzes have gone), the two papers and the final.
+
+**Notes** has a lecture's study notes, which Daf makes from its transcript when I ask: the key ideas in the order the lecture makes them and the terms worth knowing, each with the moment it's said, so a tap plays it from there. **Flashcards** turns the terms into cards for the daily review, each tied to the moment in the lecture. Beside them are my own highlights and notes on that lecture, in the order they come.
+
+**Readings** is the reading list by lecture. A book I have shows how far I am in it; one that Standard Ebooks has gets **Get**, which brings it into Books, and **Get the free ones** does them all; a paper gets **Open**; anything else gets **Find**.
+
+**Homework** comes after each lecture: three questions to answer in my own words and a six-question quiz. **Check** sends an answer to the helper, which says Good, Almost or Not yet in a sentence or two and points to the moment in the lecture to look at again. A quiz shows the right answer and why as soon as I pick one, and **New quiz** makes another. There are two papers, one after the middle lecture and one after the last, and a final exam over the whole course, each made when I ask for it.
+
+**Ask** is the area's Ask, with **Up to where I am**, which leaves out the lectures I haven't watched yet so nothing is spoiled, and **Make**: a study guide from the study notes so far, flashcards from every lecture's terms, and a mixed quiz from the lectures I've done.
+
+A course with no transcript yet (one that came without subtitles, until Daf has transcribed it) plays and has its syllabus and readings, but its notes and homework wait for the transcript.
 
 ## The helper
 

@@ -503,6 +503,11 @@ def mine(c, did):
 
 # ---- free readings ---------------------------------------------------------------------------------
 
+def _words(title):
+    from . import library
+    return {w for w in library.norm(title).split() if len(w) > 2 and w not in ("the", "and", "of", "on", "a", "an")}
+
+
 def free(c, aid):
     """The readings Daf doesn't have that Standard Ebooks or Gutenberg do: [{i, source, id, title, author}]."""
     from . import freebooks, library
@@ -518,8 +523,11 @@ def free(c, aid):
             got = freebooks.search(f"{book} {sur}".strip())
         except Exception:  # noqa: BLE001 - a site that doesn't answer: nothing free from it now
             return None
+        want = _words(book)
         for x in (got.get("results") if isinstance(got, dict) else got) or []:
-            if library.norm(x.get("title") or "").startswith(library.norm(book)[:40]) and (not sur or sur in (x.get("author") or "").lower()):
+            have = _words(x.get("title") or "")
+            same = want and len(want & have) >= max(1, math.ceil(len(want) * 0.75))      # (Ilych or Ilyich: most of the words will do)
+            if same and (not sur or sur in (x.get("author") or "").lower()):
                 return {"i": i, "source": x.get("source"), "id": x.get("id"), "title": x.get("title"), "author": x.get("author")}
         return None
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
