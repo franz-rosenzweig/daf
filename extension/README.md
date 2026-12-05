@@ -1,6 +1,6 @@
 # Daf in the browser
 
-This is the Daf extension, which works like the Readwise Reader one. I select text on any web page, hit "Highlight", and the page goes into my Daf Library with that highlight on it. From there it shows up in the reading view, in the daily review and in the vault like any other Daf highlight. Basically, instead of saving the link and highlighting it again in Daf later, I just highlight it where I'm reading it.
+This is the Daf extension. I select text on any web page, hit "Highlight", and the page goes into my Daf Library with that highlight on it. From there it shows up in the reading view, in the daily review and in the vault like any other Daf highlight. Basically, instead of saving the link and highlighting it again in Daf later, I just highlight it where I'm reading it.
 
 It works in Zen and Firefox, and in Chrome and Arc too.
 

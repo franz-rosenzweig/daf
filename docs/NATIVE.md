@@ -10,8 +10,7 @@ home-screen widget) are folded in below.
 ## What Daf is, and how it differs from Dvarim and Moshe
 
 Daf is a reading app for "Year 30": an hour of reading a day, from 2026-10-09 to
-2027-10-08. Readwise Reader is the model for the look and the reading
-experience. It brings together:
+2027-10-08. It brings together:
 
 - Kindle reading time and highlights (KOReader, with a Daf plugin);
 - audiobooks (Audiobookshelf);
@@ -112,7 +111,7 @@ live when master is pulled on the server.
 Start from Moshe's `mac/` (SwiftUI with an AppKit window, `project.yml` for XcodeGen,
 `build.sh`, `selftest.sh`), renamed to `xyz.tiresia.daf`. macOS 13+.
 
-- **The window:** a WKWebView on the base URL, styled like Readwise Reader's Mac app.
+- **The window:** a WKWebView on the base URL, in a plain Mac window.
   - The page runs to the top edge under a transparent title bar, and the traffic lights sit
     in the sidebar's top-left. The page leaves room for them when it sees the macOS shell
     user agent: a `shell-mac` class from `web/shell.js`.
@@ -198,6 +197,6 @@ renamed to `xyz.tiresia.daf`. Test on a real phone.
   - Private books stay private: the server already reduces them to "Private reading".
     Never show a title the server didn't send.
   - Don't put anyone's email address anywhere.
-- **Look:** Readwise Reader.
+- **Look:** the web app's. It is the spec.
 - **Ask the owner first** before anything that costs money, publishes to a store, or changes the
   phone's system settings beyond the permissions the app asks for.

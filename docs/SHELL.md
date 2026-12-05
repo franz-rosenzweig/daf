@@ -15,9 +15,9 @@ The shell appends one of these to WebView's user agent:
 - `Daf/<version> (Android shell)`
 
 `shell.js` then puts `shell` and `shell-mac` or `shell-android` on `<html>`. The page makes no
-room for anything: the Mac window has a plain title bar above the page, in the page's colour
-(Readwise Reader's way), and `shell.js` tells it when the theme changes. The empty part of a
-top bar moves the window too (§5).
+room for anything: the Mac window has a plain title bar above the page, in the page's colour,
+and `shell.js` tells it when the theme changes. The empty part of a top bar moves the window
+too (§5).
 
 ## 2. `window.dafShell`: the shell's, the page calls it
 

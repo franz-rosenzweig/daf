@@ -10,7 +10,7 @@ after is in the operating notes, [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 One goal: **read at least an hour a day in Year 30** (2026-10-09 → 2027-10-08).
 
-Daf is a personal Readwise. It gathers reading from the apps already in use, counts the
+Daf is a personal reading app. It gathers reading from the apps already in use, counts the
 time, brings old highlights back each morning, and writes highlights and notes into the
 Obsidian vault. It reads articles, feeds and video transcripts itself. Books stay on the
 Kindle, audiobooks in Audiobookshelf, podcasts in AntennaPod.
@@ -19,7 +19,7 @@ Kindle, audiobooks in Audiobookshelf, podcasts in AntennaPod.
 
 | Decision | Detail |
 |---|---|
-| Look | "Shelf × Reader": Readwise Reader's three-column layout in Things-style lists, teal accent, yellow highlights. The demo is the spec. |
+| Look | "Shelf × Reader": a three-column layout with plain, airy lists, teal accent, yellow highlights. The demo is the spec. |
 | Counts toward the hour | Kindle books, audiobooks, articles read in Daf, paper books. **Not** podcasts. Videos off by default. |
 | Readers stay where they are | KOReader on the Kindle for books, Audiobookshelf for audiobooks, AntennaPod for podcasts. Daf reads articles, feeds and videos. |
 | Feed vs Library | Feed = FreshRSS (passes by). Library = what you keep: Karakeep for articles, videos, tweets and PDFs; Calibre for books. |

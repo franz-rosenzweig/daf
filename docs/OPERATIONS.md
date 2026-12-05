@@ -2,7 +2,7 @@
 
 # Daf
 
-A personal Readwise for one reader's own stack. Goal: an hour of reading a day in Year 30
+A personal reading app for one reader's own stack. Goal: an hour of reading a day in Year 30
 (2026-10-09 to 2027-10-08). The plan for the whole app is in [PLAN.md](../PLAN.md).
 
 **Open it:** https://daf.tiresia.xyz (the cloudflared tunnel on the server → localhost:8440), or
@@ -245,7 +245,7 @@ Ezer (`.claude/scripts/signal-bot.py`, rules ahead of the router, no model call)
 
 ## Highlights, everywhere (`web/hl.js`, `daf/jump.py`)
 
-- **The look:** Readwise's: a soft fill with a firmer underline (`--hl-<color>` and `--hl-<color>-line`, for
+- **The look:** a soft fill with a firmer underline (`--hl-<color>` and `--hl-<color>-line`, for
   light, dark and sepia). In books, `HL.draw` draws on foliate's overlay from the text boxes only (an
   empty paragraph inside a highlight draws nothing), blended multiply in light themes and screen in dark.
   A dot at the end means a note. Articles use `<mark class="hl">` with the same tokens.
@@ -284,7 +284,7 @@ Ezer (`.claude/scripts/signal-bot.py`, rules ahead of the router, no model call)
   (`reader.summarize`, job `summary`, six per sync, never private ones), shown in Info ("Summarized by
   Claude") and as the list snippet; Feed items have a "Summarize with Claude" button. Karakeep's tags
   (mostly its AI's) are kept in `docs.tags`, shown in Info, and the Library list filters by one.
-- **Inline tags:** ".shame" or ".big-idea" in a note tags the highlight, as in Readwise: a Daf note when you
+- **Inline tags:** ".shame" or ".big-idea" in a note tags the highlight: a Daf note when you
   finish typing it (focus leaves, or Save in review); a Kindle note when it's new or changed on import
   (`review.dot_tags`, `add_tags`, never removing).
 - **Add to Daf** (the + by Library, a file dropped anywhere, or a link pasted outside a text field): links go
@@ -307,7 +307,7 @@ Ezer (`.claude/scripts/signal-bot.py`, rules ahead of the router, no model call)
   note's `hardcoverBookId` (231 of them) or a link made on the book page (`hc_links`, search by Calibre ISBN, then
   title). Books shows the Want to read shelf. **Hardcover marks a book Read, dated today, the moment it's rated**, so
   Daf only rates Read books, and re-reads the book after a status change instead of adding a second read.
-- **Flashcards** (Readwise's Mastery; `cards.py`, table `cards`): from a highlight's … (toolbar, row, or the review
+- **Flashcards** (`cards.py`, table `cards`): from a highlight's … (toolbar, row, or the review
   card's Flashcard), a fill-in-the-blank (tap the words to hide; stored as `{{…}}` in the text) or a question and
   answer; "Suggest with Claude" proposes both. Due cards follow the day's highlights in Review: space shows the answer,
   1 Again (once more today), 2 Hard, 3 Good, 4 Easy; new cards come back in a day (Easy: four), then the interval grows
@@ -407,7 +407,7 @@ Ezer (`.claude/scripts/signal-bot.py`, rules ahead of the router, no model call)
   written. Each highlight keeps its Readwise id; it hangs off the Library's copy of the page when there is
   one, otherwise a `rw:` article whose vault note is the Readwise note. They come up in the daily review,
   and Highlights has a Readwise filter.
-- **A highlight on a Feed item saves it to the Library**, as in Readwise: the server saves it after the
+- **A highlight on a Feed item saves it to the Library**: the server saves it after the
   first highlight and the reading view moves to the Library copy (`saved_as`).
 - **One-word highlights** from the browser extension (or Karakeep) are found as whole words in the reading
   view, the words before them choosing between the places they appear.
@@ -604,8 +604,8 @@ can be kept ahead of time.
 
 ## Delete, pictures, paywalls, keys, AI, the morning email, feedback, imports (2026-10-12)
 
-Daf was held up to Readwise Reader's intro video, and this round built all of what was missing, plus
-four things first set aside as not worth it.
+This round went down the list of what a full read-later app does and built all of what Daf was
+missing, plus four things first set aside as not worth it.
 
 - **Delete** is a status, `deleted`, for a doc in either place (`reader.set_status`; `docs.deleted`
   is when). Every list, count, search and summary job skips it. A Feed item is marked read in FreshRSS
@@ -878,7 +878,7 @@ before 3.5 → 0.8 s):
 
 ## Vault notes with the full text (`daf/vaultnotes.py`, `daf/vaultmd.py`, 2026-10-25)
 
-What I highlight or write a note on outside a book now lands in the vault the way Readwise's Obsidian export does it, text and all.
+What I highlight or write a note on outside a book now lands in the vault as a note of its own, text and all.
 
 - **Which notes:** `write_article` makes a note for any document in `docs` (Feed, Library, imports, tweets, PDFs, videos, podcasts, reels, Torah readings) and for a podcast clip's `pod:` books row, once it has a highlight (sources `daf`, `clip`, `kindle`, `karakeep`) or a document note. Folders: `Reference/clippings`, `youtube`, `podcasts`, `torah`, and `instagram` for reels.
 - **The head** is written once, for a new note: frontmatter `title`, `author` (one `"[[Name]]"` per person, affiliations after a comma dropped, none for Torah), `url`, `daf` (`<public_url>/#read/<id>`, or `#book/<id>` for a clip), `source`, `category` (article, video, podcast, reel, tweet, pdf, torah), `published`, `saved`, `words`, `cover` (YouTube's, or a picture on the web), `categories` (`[[Clippings]]`, `[[Youtube Clippings]]`, `[[Podcast episodes]]` with `show`, which is what the vault's Bases filter on), `tags`, `datasource: daf`; then `#ai-assisted-note` and the title. Never `created`/`updated` (Obsidian adds those, the linter strips them) or the keys hardcover-sync and koreader-merge own (`NOT_DAFS`). After that only the `daf:` line changes, when a Feed item moves to the Library.

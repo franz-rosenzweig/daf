@@ -17,7 +17,7 @@ The sidebar has six places: **Today**, **Review**, **Library**, **Books**, **Fee
 
 When it's showing, it's either **full**, with the names beside the icons, or **mini**, a narrow strip with each name small under its icon. The button in the top left corner switches between them: the three lines in the mini one open the full one, and the button in the full one makes it mini again. ⌘\\ shows and hides it, and I can also drag its edge wider for full, narrower for mini, or all the way to the edge to hide it. It never changes size by itself, so turning the tablet round keeps it the way I left it. A touch screen starts with the mini one and a computer with the full one, and each device remembers its own.
 
-When something is open to read, the sidebar is hidden, the way Readwise does it. A swipe in from the left edge brings the mini one over the page for a moment (on Android the system's back swipe can get there first), and pulling it further brings the full one.
+When something is open to read, the sidebar is hidden, so the page has the whole screen. A swipe in from the left edge brings the mini one over the page for a moment (on Android the system's back swipe can get there first), and pulling it further brings the full one.
 
 At the top right, the round arrow syncs every source now instead of waiting for the next five-minute pass, and **Log paper** opens the dialog for minutes read in a paper book (see [Paper books](paper-books.md)).
 

@@ -15,7 +15,7 @@ Each row shows the site's icon in its little square, or the post's own picture w
 
 Each list has two tabs, **UNSEEN** and **SEEN**. Opening an item in Daf marks it read in FreshRSS, and anything read somewhere else shows as seen here on the next sync. Anything still unseen after a month moves to Seen by itself, which means the Feed never becomes a pile. **Preferences → Reader → The Feed lets go after** changes that, from a week up to a year, or never: make it longer and the unread items FreshRSS still has come back on the next sync. FreshRSS keeps unread articles for good and read ones for three months. The list's **…** menu has **Mark seen** for everything, or everything older than a day, three days or a week.
 
-The info panel shows the opening of the post and a **Summarize** button. **Save to Library** keeps an item for good, and so does highlighting it: the first highlight on a Feed item saves it to the Library on its own, the way Readwise does it.
+The info panel shows the opening of the post and a **Summarize** button. **Save to Library** keeps an item for good, and so does highlighting it: the first highlight on a Feed item saves it to the Library on its own, since a post I highlighted is one I want to keep.
 
 The Feed also reads well in other apps, like Read You on the phone or NetNewsWire on the Mac, with read and starred going both ways. [Reader apps](reader-apps.md) says how to connect one.
 

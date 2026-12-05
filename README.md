@@ -2,7 +2,7 @@
   <img src="design/icon/final/web/icon-512.png" width="120" alt="">
 </p>
 <h1 align="center">Daf</h1>
-<p align="center"><b>My own Readwise, for an hour of reading a day.</b><br>It counts every minute I read, wherever I read it, and brings my highlights back every morning.</p>
+<p align="center"><b>My own reading app, for an hour of reading a day.</b><br>It counts every minute I read, wherever I read it, and brings my highlights back every morning.</p>
 <p align="center">
   <img src="https://img.shields.io/badge/web-app-8a6a3f?style=flat-square" alt="Web app">
   <img src="https://img.shields.io/badge/macOS-app-8a6a3f?style=flat-square&logo=apple&logoColor=white" alt="macOS app">
@@ -29,9 +29,9 @@
 
 I gave myself one goal for a year: read for an hour a day. I call it Year 30. The year before, I read on plenty of days, but only a handful of them reached the hour, which told me the problem wasn't wanting to read, it was that nothing kept the hour in front of me.
 
-I used Readwise Reader for years and I liked it, but it only knows what I read inside it. Most of my reading happens on a Kindle with KOReader, in audiobooks, and in paper books, and none of that showed up anywhere. So I started building my own. "Daf" is Hebrew for a page, as in daf yomi, the page a day.
+Every reading app I've used only knows what I read inside it. Most of my reading happens on a Kindle with KOReader, in audiobooks, and in paper books, and none of that showed up anywhere. So I started building my own. "Daf" is Hebrew for a page, as in daf yomi, the page a day.
 
-Daf gathers the minutes from everywhere I read, the Kindle, Audiobookshelf, the paper books I log with a text message, and the books and articles I read in Daf itself, and puts them in one ring. Then it does what I loved about Readwise: it brings my highlights back every morning, so what I read stays with me. Basically, instead of five apps that each know a piece of my reading, I have ONE page that tells me how far I am from the hour.
+Daf gathers the minutes from everywhere I read, the Kindle, Audiobookshelf, the paper books I log with a text message, and the books and articles I read in Daf itself, and puts them in one ring. Then it does the part I love most: it brings my highlights back every morning, so what I read stays with me. Basically, instead of five apps that each know a piece of my reading, I have ONE page that tells me how far I am from the hour.
 
 ## Features
 
