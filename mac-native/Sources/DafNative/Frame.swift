@@ -28,7 +28,7 @@ struct FrameTail: View {
     /// The screens with no search field in the bar: there Search opens ⌘K's.
     static func searchless(_ p: Place) -> Bool {
         switch p {
-        case .today, .edition, .recents, .review, .recovery: return true
+        case .today, .edition, .recents, .review, .recovery, .areas, .courses, .area: return true
         default: return false
         }
     }
@@ -94,7 +94,7 @@ struct MoreMenu: View {
         case .review?:
             Button("Review More") { model.startReview(themed: "n=10") }
         case .manga?:
-            Button("AniList…") { prefs("connections") }
+            Button("AniList…") { prefs("anilist") }
         case .home?, .library?, .kind?, .view?, .shortlist?:
             Button("Sync Now") { Task { await model.syncNow() } }
         default:

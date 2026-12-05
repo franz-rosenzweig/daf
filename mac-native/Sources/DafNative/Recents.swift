@@ -21,7 +21,7 @@ struct RecentsView: View {
                             }
                         }
                         .padding(.horizontal, 14)
-                        .background(Theme.shared.card, in: RoundedRectangle(cornerRadius: 12))
+                        .dafCard(12)
                     }
                 }
                 if loaded && days.isEmpty { Text("Nothing yet").foregroundStyle(.secondary) }

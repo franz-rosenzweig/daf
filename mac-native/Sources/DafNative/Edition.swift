@@ -437,6 +437,19 @@ struct TasteView: View {
                     }
                     .fixedSize()
                 }
+                // a row for each news desk after Torah (settings edition.desks, his own places: none are built in)
+                if m.0 == "torah" {
+                    ForEach(desks, id: \.key) { d in
+                        HStack {
+                            Text(d.name)
+                            Spacer()
+                            Stepper(value: Binding(get: { d.at }, set: { n in desk(d.key, max(0, min(3, n))) }), in: 0...3) {
+                                Text(d.at == 0 ? "none" : "at least \(d.at)").monospacedDigit()
+                            }
+                            .fixedSize()
+                        }
+                    }
+                }
             }
             Toggle("Kindle", isOn: flag("kindle"))
             Toggle("Chosen by the model", isOn: flag("ai"))
@@ -448,6 +461,33 @@ struct TasteView: View {
         case ":00": return String(format: "%02d:00", v)
         case " min", " days": return "\(v)" + m.5
         default: return v == 0 && !m.5.isEmpty ? "none" : m.5 + "\(v)"
+        }
+    }
+
+    private var desks: [(key: String, name: String, at: Int)] { Self.desks(s) }
+
+    static func desks(_ s: [String: Any]) -> [(key: String, name: String, at: Int)] {
+        (s["desks"] as? [[String: Any]] ?? []).compactMap { d in
+            guard let k = d["key"] as? String, let n = d["name"] as? String else { return nil }
+            return (k, n, (d["at_least"] as? NSNumber)?.intValue ?? 0)
+        }
+    }
+
+    /// PUT {"desk": {key, at_least}}: the settings come back, with every desk as it is now.
+    static func saveDesk(_ key: String, _ n: Int) async throws -> [String: Any]? {
+        J(try await API.shared.send("PUT", "/api/edition/settings", ["desk": ["key": key, "at_least": n]]))?.o("settings")?.raw
+    }
+
+    /// A desk's "at least" (0 to 3): saved on its own, and the answer's desks are what the page shows next.
+    private func desk(_ key: String, _ n: Int) {
+        var all = s["desks"] as? [[String: Any]] ?? []
+        guard let i = all.firstIndex(where: { $0["key"] as? String == key }) else { return }
+        all[i]["at_least"] = n
+        s["desks"] = all
+        Task {
+            do {
+                if let d = try await Self.saveDesk(key, n)?["desks"] { s["desks"] = d }
+            } catch { model.error = error.localizedDescription }
         }
     }
 

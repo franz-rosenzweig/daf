@@ -17,7 +17,6 @@ Left out on purpose: pen ink (tablet only), and Shelfmark.
 ## Still open
 
 - **What should work differently on the Mac,** beyond catching up. That list goes into the phases below once I have it.
-- **Where Music goes in the order.** It can come right after the sidebar, or wait until the rest of phase 1 is done.
 
 ## The phases
 
@@ -29,9 +28,18 @@ Left out on purpose: pen ink (tablet only), and Shelfmark.
 - *1c, the look:* Today's card in the current book's cover colour with the lines where I left off (`GET /api/books/{id}/excerpt`), the cover colours on a book's page, on Books and on the player, and the themes and Rooms with the new look's colours.
 - *1d, Preferences:* one page at a time, the way the Mac's own Settings are, with Devices & extension as a page of its own.
 
-**Music.** The web got Music on November 17: whole tracks from my own music folder, played quietly under the page. On the Mac it's six things, built in this order: the player (two players taking turns, so one track fades into the next), Music in the Sound menu, the playing track's page, Auto (the scene picks what plays), Today's Music row, and the Music page. Radio stations and a Music button in the article and PDF readers come after, once the web has them. Track, album and artist names are my own listening, so they never go into the repo, a pull request, the docs, a test or a picture that leaves my machines.
+**Music** (built November 17, after the sidebar and the toolbar). The web got Music on November 17: whole tracks from my own music folder, played quietly under the page. On the Mac it's six things, built in this order: the player (two players taking turns, so one track fades into the next), Music in the Sound menu, the playing track's page, Auto (the scene picks what plays), Today's Music row, and the Music page. Radio stations and a Music button in the article and PDF readers come after, once the web has them. Track, album and artist names are my own listening, so they never go into the repo, a pull request, the docs, a test or a picture that leaves my machines.
 
-**2. Reading.** The Study reader: Margin (the page to the left and a line for each highlight beside it) and Side by side (a second book on the right half). The one Notebook, with its Pages and List, as the first tab of the reader's panel beside Info and Ask. Page turns (None, Slide, Curl). MOBI, AZW3 and FB2 read natively instead of in the web reader. A book's Details card, Add a book → Public domain, and videos picking up where I left them.
+**What the web got from November 20 to December 3.** The web kept moving while the Mac was on Music, so these come in on top of the phases, each line also in PARITY.md as "not yet":
+- *Small ones:* Bold word starts in Aa (the first part of every word drawn heavier, in articles and books), the Notebook by itself (a Notebook button on a book's page, for writing while I read on paper or the Kindle), and ⋯ › Imports in All Books (what Daf's own import folder needs me for, what's waiting and what came in).
+- *Videos and lectures:* a video's View (Side by side, Theater or Audio, captions over the picture, speed, a sleep timer, picture in picture and Dim the room), and lectures from the server playing in the reader's player with their transcript following, the way a reel does.
+- *Sefaria's library:* the Torah page's Library with Sefaria's shelves, Recent and a search by name, a book's chapters, and in the reader a verse's connections and the chapters on either side.
+- *Courses:* Learn's pages are Areas, Courses, Highlights and Review now. A course is a lecture folder with its lectures in order, its readings and its pace, Today's Next has the day's lecture, and a course opens as a classroom: Syllabus, Notes, Readings, Homework, Ask, and Make (Listen, Timeline, Compare). The Mac has no Learn at all yet, so this brings phase 5 forward with it.
+- *Already on the Mac:* the Edition's Second look and Lately on the Taste page (done with the web), and its news desks (with Music).
+
+The order, decided December 3: courses first. Videos and lectures come before anything else, since a course's lectures open in the video reader; then Learn with courses and the classroom; then the small ones and Sefaria; then the look and Preferences from phase 1. By the evening of December 3 the videos, the lectures, Learn with its courses and the classroom, the three small ones and Sefaria's library were built, and then 1c, the look. On December 4 came 1d, Preferences one page at a time, and the whole round waits for one self-test of everything together.
+
+**2. Reading.** The Study reader: Margin (the page to the left and a line for each highlight beside it) and Side by side (a second book on the right half). The one Notebook, with its Pages and List, as the first tab of the reader's panel beside Info and Ask. Page turns (None, Slide, Curl). MOBI, AZW3 and FB2 read natively instead of in the web reader. A book's Details card, and Add a book → Public domain. (Videos picking up where I left them came with the lectures.)
 
 **3. All Books and Calibre, built for the Mac.** The biggest phase, so it goes out in three parts:
 - *3a, the library:* the Tag browser with its menu on a name, Book details beside the table, the cover grid, Quickview, Similar books, marks, editing a cell in the table and Calibre's keys, sorting on several columns, my own columns and columns made from other columns, Highlight beside the search, dragging books onto the Tag browser, and Jobs in the status bar.

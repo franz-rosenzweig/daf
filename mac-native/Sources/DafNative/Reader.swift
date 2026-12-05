@@ -8,6 +8,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class ReaderModel {
+    /// The reader last opened in a window of its own (for the self-test).
+    static weak var routed: ReaderModel?
     private(set) var id: String
     var doc: J?
     var highlights: [J] = []
@@ -122,9 +124,25 @@ final class ReaderModel {
             podAt = nil
             return v
         }
-        if d.b("reel") { return d.s("media").map { VideoPlayer(media: $0, kind: .reel) } }
-        if d.s("kind") == "video", let yt = VideoPlayer.id(d.s("url")) { return VideoPlayer(ytID: yt) }
-        return nil
+        let v: VideoPlayer
+        if d.b("lecture"), let m = d.s("media") {
+            // Jellyfin's copy when the server gave one (through the public address), Daf's own if it won't play
+            let jf = d.s("media_jf")
+            v = VideoPlayer(media: jf ?? m, kind: .lecture, fallback: jf == nil ? nil : m)
+        } else if d.b("reel") {
+            guard let m = d.s("media") else { return nil }
+            v = VideoPlayer(media: m, kind: .reel)
+        } else if d.s("kind") == "video", let yt = VideoPlayer.id(d.s("url")) {
+            v = VideoPlayer(ytID: yt)
+        } else { return nil }
+        // opened at a moment (#read/<id>/t:<seconds>), else where it was stopped
+        v.keepID = id
+        v.lecture = d.b("lecture")
+        v.progress = d.d("progress") ?? 0
+        v.kept = d.d("video_at") ?? 0
+        if let t = podAt ?? (v.kept > 5 ? v.kept : nil) { v.startAt = t }
+        podAt = nil
+        return v
     }
     /// The transcript's cues: each block's place in the video.
     @ObservationIgnored private(set) var cues: [(i: Int, ts: Double)] = []
@@ -134,11 +152,12 @@ final class ReaderModel {
     func syncCue(_ t: Double, _ playing: Bool) {
         if playing { lastActive = Date() }
         let i = cues.last { $0.ts <= t }?.i ?? -1
+        if let v = video, v.kind != .episode { v.caption = VideoView.shared.caps ? caption(i, t, v.duration) : "" }
         guard i != nowCue else { return }
         nowCue = i
         let r = blocks.first { $0.i == i }?.range
         textView?.nowRange = r
-        if let r, playing, video?.follow == true, let tv = textView, let scroll = tv.enclosingScrollView, let lm = tv.layoutManager, let tc = tv.textContainer {
+        if let r, playing, video?.follow == true, video?.kind == .episode || VideoView.shared.mode != .theater, let tv = textView, let scroll = tv.enclosingScrollView, let lm = tv.layoutManager, let tc = tv.textContainer {
             let box = lm.boundingRect(forGlyphRange: lm.glyphRange(forCharacterRange: r, actualCharacterRange: nil), in: tc).offsetBy(dx: 0, dy: tv.textContainerOrigin.y)
             let seen = scroll.contentView.bounds
             if box.minY < seen.minY + 10 || box.maxY > seen.maxY - 60 {
@@ -146,6 +165,38 @@ final class ReaderModel {
                 scroll.reflectScrolledClipView(scroll.contentView)
             }
         }
+    }
+
+    /// The sentence being said: a paragraph has one time, where it starts, so the sentence is guessed from
+    /// how far the video is between it and the next paragraph, by length (reader.js vCaption).
+    private func caption(_ i: Int, _ t: Double, _ dur: Double) -> String {
+        let list = doc?.list("blocks") ?? []
+        guard i >= 0, i < list.count, let b = J(list[i]) else { return "" }
+        let text = (b.s("x") ?? "").replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return "" }
+        let ts = b.d("ts") ?? 0
+        let end = cues.first { $0.i > i }?.ts ?? (dur > 0 ? dur : ts + 30)
+        let frac = max(0, min(1, (t - ts) / max(1, end - ts)))
+        let ns = text as NSString
+        let rx = try? NSRegularExpression(pattern: "[^.!?]+[.!?]+[\"”’']?\\s*|[^.!?]+$")
+        var parts = rx?.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range) } ?? []
+        if parts.isEmpty { parts = [text] }
+        let at = frac * Double(ns.length)
+        var pos = 0.0, line = parts[parts.count - 1]
+        for x in parts {
+            let n = Double((x as NSString).length)
+            if at <= pos + n { line = x; break }
+            pos += n
+        }
+        line = line.trimmingCharacters(in: .whitespaces)
+        let len = (line as NSString).length
+        if len > 170 {
+            let words = line.split(separator: " ").map(String.init)
+            let per = max(1, Int((Double(words.count) / (Double(len) / 150).rounded(.up)).rounded(.up)))
+            let k = max(0, min(Int(((at - pos) / Double(len) * Double(words.count) / Double(per)).rounded(.down)), (words.count + per - 1) / per - 1))
+            line = words[min(words.count, k * per)..<min(words.count, (k + 1) * per)].joined(separator: " ")
+        }
+        return line
     }
 
     /// Clip 30s: the cues of the last 30 seconds highlighted, each with its time.
@@ -364,23 +415,35 @@ final class ReaderModel {
                 continue
             }
             // a verse of Torah: the Hebrew, right to left, and the English, or one of them (Article › Torah)
+            // A verse in only one language shows in every language view (sefaria.py: "x" is the Hebrew then).
+            // In a text from Sefaria the number opens the verse's connections (Sefaria.swift).
             if t == "verse" {
                 let lang = UserDefaults.standard.string(forKey: "torahLang") ?? "both"
-                let n = b.s("n") ?? "", num: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: quiet]
-                if lang != "en", let he = b.s("he"), !he.isEmpty {
-                    let p = para(lang == "he" ? 14 : 4, align: .right, line: 1.5).mutableCopy() as! NSMutableParagraphStyle
+                let n = b.s("n") ?? ""
+                var num: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: quiet]
+                if let sf = d.o("sefaria"), !n.isEmpty, let ref = b.s("ref") ?? sf.s("book").map({ $0 + " " + n }) {
+                    num[.dafVerse] = ref
+                    num[.cursor] = NSCursor.pointingHand
+                    num[.toolTip] = ref
+                }
+                let he = b.s("he") ?? "", x = b.s("x") ?? ""
+                let hasEn = !(b.s("h") ?? "").isEmpty || (!x.isEmpty && x != he)
+                let showHe = !he.isEmpty && (lang != "en" || !hasEn), showEn = hasEn && !x.isEmpty && (lang != "he" || he.isEmpty)
+                if showHe {
+                    let p = para(showEn ? 4 : 14, align: .right, line: 1.5).mutableCopy() as! NSMutableParagraphStyle
                     p.baseWritingDirection = .rightToLeft
                     let font = NSFont(name: "Taamey Frank CLM", size: 24) ?? NSFont(name: "New Peninim MT", size: 23) ?? NSFont(name: "Times New Roman", size: 23) ?? serif
-                    let line = NSMutableAttributedString(string: n + "  ", attributes: num.merging([.paragraphStyle: p]) { a, _ in a })
-                    line.append(NSAttributedString(string: he, attributes: [.font: font, .foregroundColor: ink, .paragraphStyle: p]))
-                    out.append(line)
-                    if lang == "both" { out.append(NSAttributedString(string: "\n")) }
-                }
-                if lang != "he", let x = b.s("x"), !x.isEmpty {
-                    var a: [NSAttributedString.Key: Any] = [.font: serif, .foregroundColor: ink, .paragraphStyle: para(18)]
-                    out.append(NSAttributedString(string: n + "  ", attributes: num.merging([.paragraphStyle: a[.paragraphStyle]!]) { a, _ in a }))
+                    out.append(NSAttributedString(string: n + "  ", attributes: num.merging([.paragraphStyle: p]) { a, _ in a }))
                     let start = out.length
-                    a[.paragraphStyle] = para(18)
+                    out.append(InlineHTML.styled(b.s("hh"), plain: he, base: [.font: font, .foregroundColor: ink, .paragraphStyle: p], baseURL: baseURL))
+                    if !showEn { map.append((i, NSRange(location: start, length: out.length - start))) }
+                    if showEn { out.append(NSAttributedString(string: "\n")) }
+                }
+                if showEn {
+                    let a: [NSAttributedString.Key: Any] = [.font: serif, .foregroundColor: ink, .paragraphStyle: para(18)]
+                    if !showHe { out.append(NSAttributedString(string: n + "  ", attributes: num.merging([.paragraphStyle: a[.paragraphStyle]!]) { a, _ in a })) }
+                    else { out.append(NSAttributedString(string: n + "  ", attributes: [.font: num[.font]!, .foregroundColor: quiet, .paragraphStyle: a[.paragraphStyle]!])) }
+                    let start = out.length
                     out.append(InlineHTML.styled(b.s("h"), plain: x, base: a, baseURL: baseURL))
                     map.append((i, NSRange(location: start, length: out.length - start)))
                 }
@@ -406,7 +469,27 @@ final class ReaderModel {
             out.append(InlineHTML.styled(b.s("h"), plain: x, base: a, baseURL: baseURL))
             map.append((i, NSRange(location: start, length: out.length - start)))
         }
+        // a chapter from Sefaria: the chapters on either side and its book under the text, and the versions it's from
+        if let sf = d.o("sefaria"), !sf.b("parasha") {
+            let p = para(8, before: 28, align: .center, line: 1.4)
+            let link: (String, String) -> NSAttributedString = { text, go in
+                NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: Theme.nsAccent,
+                                                              .dafSefaria: go, .cursor: NSCursor.pointingHand, .paragraphStyle: p, .toolTip: String(go.drop { $0 != ":" }.dropFirst())])
+            }
+            let gap = NSAttributedString(string: "      ", attributes: [.paragraphStyle: p])
+            let nav = NSMutableAttributedString(string: "\n", attributes: [.paragraphStyle: p])
+            if let r = sf.s("prev") { nav.append(link("‹ " + SefariaLib.short(r), "open:" + r)); nav.append(gap) }
+            if let bk = sf.s("book") { nav.append(link(bk, "book:" + bk)) }
+            if let r = sf.s("next") { nav.append(gap); nav.append(link(SefariaLib.short(r) + " ›", "open:" + r)) }
+            out.append(nav)
+            var seen = Set<String>()
+            let credit = sf.a("credit").compactMap { $0.s("title") }.filter { seen.insert($0).inserted }.joined(separator: " · ")
+            if !credit.isEmpty {
+                out.append(NSAttributedString(string: "\nSefaria · " + credit, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: quiet, .paragraphStyle: para(8, align: .center, line: 1.3)]))
+            }
+        }
         out.append(NSAttributedString(string: "\n\n"))
+        Bionic.apply(out)
         storage.setAttributedString(out)
         blocks = map
         pictures = pics
@@ -714,6 +797,14 @@ final class ReaderModel {
     }
     @ObservationIgnored var foundRange: NSRange?
 
+    /// A block (a verse) brought near the top and pointed at.
+    func reveal(block i: Int) {
+        guard let r = blocks.first(where: { $0.i == i })?.range, let tv = textView, let lm = tv.layoutManager, let tc = tv.textContainer else { return }
+        let box = lm.boundingRect(forGlyphRange: lm.glyphRange(forCharacterRange: r, actualCharacterRange: nil), in: tc)
+        tv.scroll(NSPoint(x: 0, y: max(0, box.minY + tv.textContainerOrigin.y - 90)))
+        tv.showFindIndicator(for: r)
+    }
+
     func reveal(highlight hid: String) {
         guard let h = highlights.first(where: { $0.s("id") == hid }), let r = range(of: h), let tv = textView else { return }
         tv.scrollRangeToVisible(r)
@@ -731,7 +822,7 @@ final class ReaderModel {
             if said != minutesLeft { minutesLeft = said }
         }
         let pct = (fraction * 100).rounded()
-        guard restored, pct > sentPct else { return }
+        guard restored, pct > sentPct, doc?.b("lecture") != true else { return }   // a lecture is as far as it has played
         // at most every four seconds; the last of a run of scrolls goes once they're up
         let wait = 4 - Date().timeIntervalSince(sentAt)
         if wait > 0 {
@@ -776,6 +867,10 @@ extension NSAttributedString.Key {
     static let dafHighlight = NSAttributedString.Key("dafHighlight")
     /// A transcript's timestamp: the second it plays from.
     static let dafSeek = NSAttributedString.Key("dafSeek")
+    /// A verse number in a text from Sefaria: the verse's ref, whose connections it opens.
+    static let dafVerse = NSAttributedString.Key("dafVerse")
+    /// Under a chapter from Sefaria: "open:<ref>" (the chapter before or after) or "book:<title>".
+    static let dafSefaria = NSAttributedString.Key("dafSefaria")
 }
 
 extension ReaderModel: HighlightHost {
@@ -832,12 +927,57 @@ final class ReaderTextView: NSTextView {
             MainActor.assumeIsolated { m?.video?.seek(ts) }
             return
         }
+        if let i = sefariaHit(event) {
+            var r = NSRange()
+            if let ref = textStorage?.attribute(.dafVerse, at: i, effectiveRange: &r) as? String {
+                MainActor.assumeIsolated { connections(ref, r) }
+                return
+            }
+            if let go = textStorage?.attribute(.dafSefaria, at: i, effectiveRange: nil) as? String {
+                MainActor.assumeIsolated {
+                    let what = String(go.drop { $0 != ":" }.dropFirst())
+                    if go.hasPrefix("book:") { SefariaLib.shared.showBook(what) } else { Task { await SefariaLib.shared.open(what) } }
+                }
+                return
+            }
+        }
         super.mouseDown(with: event)
         let sel = selectedRange()
         guard HLTools.autoHighlight, sel.length > 1, !NSEvent.modifierFlags.contains(.option), event.clickCount == 1,
               (string as NSString).substring(with: sel).trimmingCharacters(in: .whitespacesAndNewlines).contains(" ") else { return }
         let m = model
         Task { @MainActor in await m?.highlightSelection() }
+    }
+
+    /// The character under a click when it's a verse number or a chapter link from Sefaria (the glyph itself, not
+    /// the nearest place between two).
+    private func sefariaHit(_ event: NSEvent) -> Int? {
+        guard let lm = layoutManager, let tc = textContainer, let ts = textStorage, ts.length > 0 else { return nil }
+        var p = convert(event.locationInWindow, from: nil)
+        p.x -= textContainerOrigin.x
+        p.y -= textContainerOrigin.y
+        var part: CGFloat = 0
+        let g = lm.glyphIndex(for: p, in: tc, fractionOfDistanceThroughGlyph: &part)
+        guard lm.boundingRect(forGlyphRange: NSRange(location: g, length: 1), in: tc).insetBy(dx: -3, dy: -3).contains(p) else { return nil }
+        let i = lm.characterIndexForGlyph(at: g)
+        guard i < ts.length, ts.attribute(.dafVerse, at: i, effectiveRange: nil) != nil || ts.attribute(.dafSefaria, at: i, effectiveRange: nil) != nil else { return nil }
+        return i
+    }
+
+    private var linksPopover: NSPopover?
+
+    /// A verse's connections, in a popover beside its number.
+    @MainActor func connections(_ ref: String, _ r: NSRange) {
+        guard let lm = layoutManager, let tc = textContainer else { return }
+        linksPopover?.close()
+        let pop = NSPopover()
+        pop.behavior = .transient
+        pop.contentViewController = NSHostingController(rootView: SefariaLinks(ref: ref) { [weak pop] in pop?.close() })
+        var box = lm.boundingRect(forGlyphRange: lm.glyphRange(forCharacterRange: r, actualCharacterRange: nil), in: tc)
+        box.origin.x += textContainerOrigin.x
+        box.origin.y += textContainerOrigin.y
+        linksPopover = pop
+        pop.show(relativeTo: box, of: self, preferredEdge: .maxY)
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -897,7 +1037,8 @@ final class ReaderTextView: NSTextView {
         case "l": if let item, item.whereIn != "feed" { Task { await app.later(item) } }
         case "s": if let item, item.whereIn == "feed" { Task { await app.saveToLibrary(item) } }
         case "f": if let item, item.whereIn != "feed" { Task { await app.star(item) } }
-        case "t": app.showInspector = true; app.focusTags += 1
+        case "t":                                                           // on a video, Theater and back; else its tags
+            if let v = m?.video, v.kind != .episode { VideoView.shared.theater() } else { app.showInspector = true; app.focusTags += 1 }
         case "N": app.showInspector = true; app.focusNote += 1
         case "d": if let item { Task { await app.delete(item) } }
         case "z": app.undoLast()
@@ -1072,6 +1213,12 @@ struct ArticleReader: NSViewRepresentable {
                     guard let scroll, let tv = scroll.documentView as? NSTextView, !model.restored else { return }
                     tv.layoutManager?.ensureLayout(for: tv.textContainer!)
                     let p = model.doc?.d("progress") ?? 0
+                    if let p = SefariaLib.shared.pendingAt, p.id == model.id {      // a verse from Sefaria: its chapter, at it
+                        SefariaLib.shared.pendingAt = nil
+                        model.restored = true
+                        model.reveal(block: p.at)
+                        return
+                    }
                     if let hid = model.pendingReveal {
                         model.pendingReveal = nil
                         model.restored = true

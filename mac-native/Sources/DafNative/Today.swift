@@ -1,59 +1,45 @@
 import SwiftUI
 
-/// Today, a page across the window as the page's is (/api/today): the day and Year 30, the notices
-/// (Shabbat, a book the Kindle finished, one read off the nightstand), the ring with the other goals
-/// and the minutes by source beside the sittings, the day's review, what to keep reading, on this
-/// day and the nightstand, the week, Year 30's and Year 29's grids, and how fresh the sources are.
-/// A goal met or a milestone reached gets its moment, once.
+/// Today in the new look (/api/today, web/look2.js L.hero and L.todayCards): one panel for the book
+/// I'm reading, in its own colour, with the lines where I left off and the day's ring; the notices
+/// (Shabbat, a book the Kindle finished, one read off the nightstand); then three cards: what's Next
+/// (the day's lectures, the Edition, the Daily Review, Torah), the rest of the nightstand, and Today so
+/// far (the sittings and the minutes by source). The week and the years are on Stats. A goal met or a
+/// milestone reached gets its moment, once.
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @State private var finishing: J?
-    @State private var year29: J?
     @AppStorage("celebrated") private var celebrated = ""
 
-    private let pair = [GridItem(.adaptive(minimum: 380), spacing: 20, alignment: .top)]
+    private let cols = [GridItem(.adaptive(minimum: 300), spacing: 20, alignment: .top)]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 if let t = model.today {
-                    hello(t)
+                    TodayHero(today: t)
                     notices(t)
                     KindleSoundRow()
-                    LazyVGrid(columns: pair, alignment: .leading, spacing: 20) {
-                        GoalCard(today: t)
-                        TodayCard("Sittings") { sittings(t) }
+                    MusicTodayRow()
+                    LazyVGrid(columns: cols, alignment: .leading, spacing: 20) {
+                        next(t)
+                        nightstand(t)
+                        TodayCard("Today so far") { soFar(t) }
                     }
-                    review(t)
                     keepReading
-                    let otd = !t.a("on_this_day").isEmpty, stand = !(t.a("nightstand") + t.a("nightstand_suggested")).isEmpty
-                    if otd && stand {
-                        LazyVGrid(columns: pair, alignment: .leading, spacing: 20) {
-                            onThisDay(t)
-                            nightstand(t)
-                        }
-                    } else if otd { onThisDay(t) } else if stand { nightstand(t) }
-                    if !t.a("week").isEmpty {
-                        TodayCard("This week") { Week(days: t.a("week")) }
-                    }
-                    if let y = t.o("year30") {
-                        TodayCard { YearCard(year: y, goal: t.d("goal") ?? 60, title: "Year 30", range: "October 9, 2026 to October 8, 2027") }
-                    }
-                    if let y = year29 {
-                        TodayCard { YearCard(year: y, goal: t.d("goal") ?? 60, title: "Year 29", range: "October 9, 2025 to October 8, 2026", past: true) }
-                    }
+                    if !t.a("on_this_day").isEmpty { onThisDay(t) }
                     Text(Self.fresh(t)).font(.caption).foregroundStyle(.tertiary)
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(60)
                 }
             }
             .padding(28)
-            .frame(maxWidth: 1100, alignment: .leading)
+            .frame(maxWidth: 1180, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Today")
-        .task(id: model.today?.o("settings")?.s("home_tz")) { year29 = try? await API.shared.json("/api/year/29") }
+        .navigationSubtitle(model.today.map { Self.longDate($0.s("date")) } ?? "")
         .toolbar {
             ToolbarItem {
                 Button { model.sheet = .paper } label: { Label("Log Paper", systemImage: "book.pages") }
@@ -74,17 +60,6 @@ struct TodayView: View {
     private struct Finishing: Identifiable { let j: J; var id: String { j.s("id") ?? "" } }
 
     // MARK: the parts
-
-    private func hello(_ t: J) -> some View {
-        let dayN = t.o("year30")?.i("today_index").map { $0 + 1 }
-        let any = t.o("streak")?.i("any") ?? 0, atGoal = t.o("streak")?.i("goal") ?? 0, goal = t.d("goal") ?? 60
-        let streak: String? = any > 1 ? (atGoal > 1 ? "\(atGoal) days in a row " + Self.atWord(goal) : "\(any) days in a row reading") : nil
-        return VStack(alignment: .leading, spacing: 3) {
-            Text(Self.longDate(t.s("date"))).font(.system(.title2, design: .serif).weight(.semibold))
-            Text([dayN.map { "Year 30, day \($0)" }, streak].compactMap { $0 }.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(.secondary)
-        }
-    }
 
     @ViewBuilder
     private func notices(_ t: J) -> some View {
@@ -172,38 +147,70 @@ struct TodayView: View {
         }
     }
 
+    /// What's next today: the day's lectures, the Edition, the Daily Review and Torah, a row each.
     @ViewBuilder
-    private func review(_ t: J) -> some View {
+    private func next(_ t: J) -> some View {
+        let rows = nextRows(t)
+        if !rows.isEmpty {
+            TodayCard("Next") {
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { k, r in
+                        if k > 0 { Divider() }
+                        Button(action: r.go) {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(r.title).font(.callout.weight(.semibold)).lineLimit(2)
+                                    Text(r.sub).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                            .padding(.vertical, 8)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private func nextRows(_ t: J) -> [(title: String, sub: String, go: () -> Void)] {
+        var out: [(title: String, sub: String, go: () -> Void)] = []
+        for c in t.a("courses") {
+            let today = c.i("today") ?? 1, off = c.i("off") ?? 0
+            var sub = [c.s("name") ?? "", "Lecture \(c.i("n") ?? 0)"]
+            if today > 1 { sub.append("\(today) today") }
+            if c.s("status") == "behind" { sub.append("\(off) behind") }
+            if c.s("status") == "late" { sub.append("\(off) " + (off == 1 ? "day late" : "days late")) }
+            out.append(((c.s("title") ?? "").replacingOccurrences(of: "^\\d+\\.\\s*", with: "", options: .regularExpression),
+                        sub.filter { !$0.isEmpty }.joined(separator: " · "), { Learn.open(go: c.s("go"), model) }))
+        }
+        if let ed = t.o("edition"), ed.b("on") || (ed.i("total") ?? 0) > 0 {
+            let total = ed.i("total") ?? 0, left = total - (ed.i("done") ?? 0)
+            out.append(("The Edition", total > 0 ? (left > 0 ? "\(left) of \(total) left" : "Read") : "Not out yet", { model.place = .edition }))
+        }
         if let rv = t.o("review"), let total = rv.i("total"), total > 0 {
             let left = total - (rv.i("done") ?? 0), cards = t.i("cards_due") ?? 0
-            let done = left <= 0 && cards == 0, days = rv.o("streak")?.i("days") ?? 0
-            let f = rv.o("first"), books = rv.list("books").compactMap { $0 as? String }.map { PaperPages.short($0) }
-            HStack(alignment: .top, spacing: 14) {
-                if done {
-                    Image(systemName: "checkmark.circle.fill").font(.system(size: 34)).foregroundStyle(Color.daf).frame(width: 40)
-                } else if let f, let b = f.s("book_id"), b.hasPrefix("cal:") {
-                    Thumb(path: "/api/cover/" + API.enc(b), book: true)
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Daily Review").font(.headline)
-                    Text(done
-                         ? "Done for today" + (days > 1 ? " · \(days) days in a row" : "")
-                         : plural(total, "highlight") + (books.first.map { " from " + $0 + (books.count > 1 ? " and more" : "") } ?? "") + (cards > 0 ? " · " + plural(cards, "flashcard") : ""))
-                        .font(.callout).foregroundStyle(.secondary)
-                    if let f, !done, let q = f.s("text") {
-                        Text("\u{201C}" + q + "\u{201D}").font(.system(.callout, design: .serif)).lineLimit(3)
-                    }
-                    if done {
-                        Button("Review More") { model.startReview(themed: "n=10") }
-                    } else {
-                        let go: String = (rv.i("done") ?? 0) > 0 ? "Continue · \(left) left" : "Review"
-                        Button(go) { model.place = .review }.buttonStyle(.borderedProminent)
-                    }
-                }
-                Spacer(minLength: 0)
+            let sub = left > 0 || cards > 0 ? [left > 0 ? plural(left, "highlight") : nil, cards > 0 ? plural(cards, "flashcard") : nil].compactMap { $0 }.joined(separator: " · ") : "Done for today"
+            out.append(("Daily Review", sub, { model.place = .review }))
+        }
+        if Side.shared.pins(t.o("settings")).contains("torah") { out.append(("Torah", "This week\u{2019}s parasha", { model.place = .torah })) }
+        return out
+    }
+
+    /// The sittings, then the minutes by source, and the other goals.
+    @ViewBuilder
+    private func soFar(_ t: J) -> some View {
+        sittings(t)
+        SourceMinutes(today: t).padding(.top, 4)
+        let others = t.a("goals").filter { !$0.b("main") }
+        if !others.isEmpty {
+            GoalChips(goals: others, icons: GoalChips.icons) {
+                UserDefaults.standard.set("goals", forKey: "prefsTab")
+                model.showSettings = true
             }
-            .padding(16)
-            .background(Theme.shared.card, in: RoundedRectangle(cornerRadius: 12))
+            .padding(.top, 4)
         }
     }
 
@@ -222,41 +229,46 @@ struct TodayView: View {
         }
     }
 
-    /// The nightstand's three (or the three Daf suggests); each opens its page on Books.
+    /// The rest of the nightstand (the book in Today's panel is up there), or the three Daf suggests;
+    /// each opens its page on Books.
+    @ViewBuilder
     private func nightstand(_ t: J) -> some View {
-        let own = t.a("nightstand"), list = own.isEmpty ? t.a("nightstand_suggested") : own
-        return TodayCard("Nightstand", accessory: {
-            if own.isEmpty {
-                Button("Use These Three") { Task { await useThese(list) } }.help("Suggested from what you read lately")
-            } else {
-                Button("Change") { model.place = .books }.buttonStyle(.link).font(.caption)
-            }
-        }) {
-            if own.isEmpty { Text("Suggested from what you read lately. Choose your three on Books.").font(.caption).foregroundStyle(.secondary) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14, alignment: .top)], alignment: .leading, spacing: 12) {
-            ForEach(list, id: \.self) { b in
-                Button { if let id = b.s("id") { model.showBook(id) } } label: {
-                    HStack(alignment: .top, spacing: 12) {
-                        Cover(path: b.b("has_cover") ? "/api/cover/" + API.enc(b.s("id") ?? "") : nil, title: b.s("title") ?? "", book: true)
-                            .frame(width: 60, height: 90)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(PaperPages.short(b.s("title"))).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(2)
-                            Text(b.s("author") ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            if let p = b.d("progress") {
-                                HStack(spacing: 6) {
-                                    ProgressView(value: min(100, p), total: 100).frame(width: 70)
-                                    Text("\(Int(p.rounded()))%" + (b.s("progress_note").map { " · " + $0 } ?? "")).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                            }
-                            if let a = b.s("audio_note") { Text("Audiobook · " + a).font(.caption2).foregroundStyle(.secondary) }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
+        let own = t.a("nightstand"), hero = TodayHero.book(t)?.s("id")
+        let list = (own.isEmpty ? t.a("nightstand_suggested") : own).filter { $0.s("id") != hero }
+        if !list.isEmpty {
+            TodayCard(own.isEmpty ? "Suggested" : "Also on the nightstand", accessory: {
+                if own.isEmpty {
+                    Button("Use These") { Task { await useThese(t.a("nightstand_suggested")) } }.buttonStyle(.link).font(.caption)
+                        .help("Suggested from what you read lately")
+                } else {
+                    Button("Change") { model.place = .books }.buttonStyle(.link).font(.caption)
                 }
-                .buttonStyle(.plain)
-                .help("The book's page")
-            }
+            }) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(list, id: \.self) { b in
+                        Button { if let id = b.s("id") { model.showBook(id) } } label: {
+                            HStack(alignment: .top, spacing: 12) {
+                                Cover(path: b.b("has_cover") ? "/api/cover/" + API.enc(b.s("id") ?? "") : nil, title: b.s("title") ?? "", book: true)
+                                    .frame(width: 44, height: 66)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(PaperPages.short(b.s("title"))).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(2)
+                                    Text(b.s("author") ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    if let p = b.d("progress") {
+                                        HStack(spacing: 6) {
+                                            ProgressView(value: min(100, p), total: 100).frame(width: 60)
+                                            Text("\(Int(p.rounded()))%" + (b.s("progress_note").map { " · " + $0 } ?? "")).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                        }
+                                    }
+                                    if let a = b.s("audio_note") { Text("Audiobook · " + a).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("The book's page")
+                    }
+                }
             }
         }
     }
@@ -379,13 +391,13 @@ struct TodayCard<Accessory: View, Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let title {
-                HStack(alignment: .firstTextBaseline) { Text(title).font(.headline); Spacer(); accessory }
+                HStack(alignment: .firstTextBaseline) { CardTitle(title); Spacer(); accessory }
             }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Theme.shared.card, in: RoundedRectangle(cornerRadius: 12))
+        .padding(18)
+        .dafCard(16)
     }
 }
 
@@ -411,82 +423,22 @@ struct Notice<Words: View, Actions: View>: View {
     }
 }
 
-/// The ring and what it follows (minutes, or another goal), the other goals as chips, and the
-/// minutes by source, with the ones that don't count marked.
-struct GoalCard: View {
-    @Environment(AppModel.self) private var model
+/// The minutes by source, with the ones that don't count marked.
+struct SourceMinutes: View {
     let today: J
-
     private static let sources = ["kindle", "ebook", "manga", "audio", "article", "paper", "video", "podcast"]
-    private static let icons = ["minutes": "clock", "pages": "doc.text", "books": "books.vertical", "days": "calendar",
-                                "streak": "flame", "highlights": "highlighter", "reviews": "rectangle.stack"]
 
     var body: some View {
-        let m = today.o("main")
-        let minutesMain = m == nil || (m?.s("kind") == "minutes" && m?.s("period") == "day")
-        let counted = today.d("counted") ?? 0, goal = today.d("goal") ?? 60
-        let done = minutesMain ? counted : m?.d("done") ?? 0
-        let target = max(1, minutesMain ? goal : m?.d("target") ?? 1)
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 24) {
-                VStack(alignment: .leading, spacing: 12) { ring(done, target, minutesMain, counted, goal, m) }
-                Spacer(minLength: 0)
-                sources
-            }
-            VStack(alignment: .leading, spacing: 12) {
-                ring(done, target, minutesMain, counted, goal, m)
-                sources
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Theme.shared.card, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    @ViewBuilder
-    private func ring(_ done: Double, _ target: Double, _ minutesMain: Bool, _ counted: Double, _ goal: Double, _ m: J?) -> some View {
-        HStack(spacing: 18) {
-            Button { goals() } label: {
-                ZStack {
-                    Circle().stroke(.quaternary, lineWidth: 10)
-                    Circle().trim(from: 0, to: min(1, done / target))
-                        .stroke(Color.daf, style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Text("\(Int(done))").font(.system(.title, design: .rounded).weight(.semibold)).monospacedDigit()
-                }
-                .frame(width: 84, height: 84)
-            }
-            .buttonStyle(.plain)
-            .help("Goals")
-            VStack(alignment: .leading, spacing: 3) {
-                if minutesMain {
-                    Text("of \(Int(goal.rounded())) minutes").font(.title3.weight(.semibold))
-                    Text(counted >= goal ? (goal == 60 ? "That's the hour." : "That's today's goal.") : "\(Int((goal - counted).rounded(.up))) to go")
-                        .font(.callout).foregroundStyle(.secondary)
-                } else if let m {
-                    Text("of \(m.i("target") ?? 0) " + (m.s("unit") ?? "")).font(.title3.weight(.semibold))
-                    Text((m.s("period_label") ?? "") + " · " + (m.b("met") ? TodayView.metWord(m) : "\((m.i("target") ?? 0) - (m.i("done") ?? 0)) to go"))
-                        .font(.callout).foregroundStyle(.secondary)
-                    Text("\(Int(counted.rounded())) minutes today").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-        let others = today.a("goals").filter { !$0.b("main") }
-        if !others.isEmpty {
-            GoalChips(goals: others, icons: Self.icons) { goals() }
-        }
-    }
-
-    @ViewBuilder private var sources: some View {
         let count = today.o("settings")?.o("count"), mins = today.o("minutes"), labels = today.o("labels")
         let rows = Self.sources.filter { count?.b($0) == true || (mins?.d($0) ?? 0) > 0 }
         if !rows.isEmpty {
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+            VStack(spacing: 4) {
                 ForEach(rows, id: \.self) { k in
                     let on = count?.b(k) == true
-                    GridRow {
+                    HStack {
                         Text((labels?.s(k) ?? k.capitalized) + (on ? "" : " · not counted"))
-                        Text("\(Int((mins?.d(k) ?? 0).rounded())) min").monospacedDigit().gridColumnAlignment(.trailing)
+                        Spacer(minLength: 8)
+                        Text("\(Int((mins?.d(k) ?? 0).rounded())) min").monospacedDigit()
                     }
                     .foregroundStyle(on ? HierarchicalShapeStyle.primary : .tertiary)
                 }
@@ -494,15 +446,26 @@ struct GoalCard: View {
             .font(.callout)
         }
     }
+}
 
-    private func goals() {
-        UserDefaults.standard.set("goals", forKey: "prefsTab")
-        model.showSettings = true
+/// A card's name, small and in capitals as the new look has them (in a room, in the room's own face).
+struct CardTitle: View {
+    let title: String
+    @Environment(\.colorScheme) private var scheme
+    init(_ title: String) { self.title = title }
+    var body: some View {
+        if Theme.shared.palette(dark: scheme == .dark).room == nil {
+            Text(title.uppercased()).font(.caption.weight(.bold)).tracking(1.1).foregroundStyle(.secondary)
+        } else {
+            Text(title).font(Theme.shared.display(17))
+        }
     }
 }
 
 /// The other goals, each a chip, filled when it's met.
 struct GoalChips: View {
+    static let icons = ["minutes": "clock", "pages": "doc.text", "books": "books.vertical", "days": "calendar",
+                        "streak": "flame", "highlights": "highlighter", "reviews": "rectangle.stack"]
     let goals: [J]
     let icons: [String: String]
     let tap: () -> Void

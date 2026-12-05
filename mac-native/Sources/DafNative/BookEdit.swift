@@ -1182,3 +1182,134 @@ struct TextBox: View {
             .frame(height: height)
     }
 }
+
+/// ⋯ › Imports in All Books (importer.py; catalog.js importsSheet): what Daf's import folder needs me for (a file
+/// held as already in Calibre, with that book; one that failed, with why), what's waiting, and what came in.
+/// Looked at again every five seconds while something is waiting; the list is read again once it's in.
+struct ImportsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
+    let changed: () -> Void
+    @State private var r: J?
+    @State private var failed: String?
+    @State private var busy: Set<Int> = []
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Imports").font(.headline)
+                Spacer()
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            Divider()
+            Group {
+                if let failed { ContentUnavailableView("It didn't open", systemImage: "exclamationmark.triangle", description: Text(failed)) }
+                else if let r {
+                    let need = r.a("need"), waiting = r.a("waiting"), done = r.a("done")
+                    if need.isEmpty && waiting.isEmpty && done.isEmpty { ContentUnavailableView("Nothing Yet", systemImage: "tray") }
+                    else {
+                        List {
+                            if !need.isEmpty { Section("Needs You · \(need.count)") { ForEach(need, id: \.self) { needRow($0) } } }
+                            if !waiting.isEmpty {
+                                Section("Waiting · \(waiting.count)") {
+                                    ForEach(waiting, id: \.self) { w in
+                                        HStack {
+                                            Text(Self.who(w))
+                                            Spacer()
+                                            Text(w.s("status") == "working" ? "Adding" : "Waiting").font(.caption).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                            if !done.isEmpty {
+                                Section("Added") {
+                                    ForEach(done, id: \.self) { d in
+                                        Button { open(d.i("cal_id")) } label: {
+                                            HStack {
+                                                Text(Self.who(d))
+                                                Spacer()
+                                                Text([d.s("note"), d.d("done").map { Date(timeIntervalSince1970: $0).formatted(.relative(presentation: .named)) }]
+                                                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                                                    .font(.caption).foregroundStyle(.secondary)
+                                            }
+                                            .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            }
+        }
+        .frame(width: 640, height: 520)
+        .task { await follow() }
+    }
+
+    static func who(_ x: J) -> String {
+        [x.s("title") ?? x.s("name"), x.s("author")].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func needRow(_ x: J) -> some View {
+        let id = x.i("id") ?? -1, held = x.s("status") == "held"
+        return HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Self.who(x)).bold()
+                if held, let dup = x.o("dup") {
+                    HStack(spacing: 4) {
+                        Text("In Calibre:").foregroundStyle(.secondary)
+                        Button(dup.s("title") ?? "") { open(dup.i("id")) }.buttonStyle(.link)
+                    }
+                    .font(.caption)
+                } else if let e = x.s("error"), !e.isEmpty {
+                    Text(e).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if held {
+                Button("Add Anyway") { Task { await decide(id, "add") } }
+                if x.o("dup") != nil { Button("Add to That Book") { Task { await decide(id, "format") } } }
+            } else {
+                Button("Try Again") { Task { await decide(id, "retry") } }
+            }
+            Button("Let It Go") { Task { await decide(id, "drop") } }
+        }
+        .controlSize(.small)
+        .disabled(busy.contains(id))
+        .padding(.vertical, 3)
+    }
+
+    private func open(_ cal: Int?) {
+        guard let cal else { return }
+        dismiss()
+        model.showBook("cal:\(cal)")
+    }
+
+    private func decide(_ id: Int, _ what: String) async {
+        busy.insert(id)
+        defer { busy.remove(id) }
+        do {
+            r = J(try await API.shared.send("POST", "/api/catalog/imports/\(id)", ["do": what]))
+            if r?.a("waiting").isEmpty == false { Task { await follow() } }
+        } catch { model.say(error.localizedDescription) }
+    }
+
+    @State private var following = false
+
+    private func follow() async {
+        guard !following else { return }
+        following = true
+        defer { following = false }
+        var had = 0
+        while !Task.isCancelled {
+            do { r = try await API.shared.json("/api/catalog/imports") } catch { if r == nil { failed = error.localizedDescription }; return }
+            let n = r?.a("waiting").count ?? 0
+            if had > 0 && n == 0 { changed() }          // what was waiting is in the list now
+            had = n
+            if n == 0 { return }
+            try? await Task.sleep(for: .seconds(5))
+        }
+    }
+}

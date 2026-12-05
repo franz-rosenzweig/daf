@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Settings › Connections › Reader Apps, as the page has it (web/readerapps.js, daf/greader.py).
+// Settings › Reader apps, as the page has it (web/readerapps.js, daf/greader.py).
 
 /// What outside RSS apps sign in to the Feed with, through the Google Reader API: the server's
 /// address, the API's address, the username, and an API password of its own. The password is shown
@@ -37,8 +37,7 @@ struct ReaderAppsSection: View {
                     }
                 }
             } else { ProgressView().controlSize(.small) }
-        } header: { Text("Reader Apps") }
-        .id("readerapps")
+        }
         .task { s = try? await API.shared.json("/api/greader") }
         .confirmationDialog(asking == .remove ? "Remove the API password?" : "Replace the API password?",
                             isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { a in

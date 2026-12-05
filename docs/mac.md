@@ -6,7 +6,7 @@ The Mac app is Daf in a proper Mac window, with Daf's own menus, today's minutes
 
 ## The window
 
-The window looks like Readwise Reader's Mac app: a plain title bar with the traffic lights and "Daf", in the page's own color, which follows the theme, Paper and Black included. You can drag the window from any empty part of a top bar, and double-click to zoom it. It remembers its size and place.
+The window has a plain title bar with the traffic lights and "Daf", in the page's own color, which follows the theme, Paper and Black included. You can drag the window from any empty part of a top bar, and double-click to zoom it. It remembers its size and place.
 
 Only Daf loads in the window. Any other link opens in your browser, `obsidian://` links open in Obsidian, and Daf's own files, like a PDF as printed, open in a window of their own. When the window is minimized, hidden or covered, the page knows it's hidden, so it never counts minutes nobody read.
 
@@ -23,7 +23,7 @@ The sidebar is the page's map turned on its side (see [Getting around](new-look.
 
 **Preferences** is at the bottom; Search, Stats and Sources are in [the toolbar](#the-toolbar). A kind of the Library (Articles, Videos and the rest) has **Inbox**, **Later** and **Archive** at the top of its list.
 
-⌘\ and the button at the top left show and hide it. When it shows, it's full or mini (the icons, each with its name under it, Listen as one icon, and ☰ at the top for the full one): **View → Sidebar** picks which, and so does **Settings → General**, along with the pins, which Daf keeps for every device. A right-click on a pinned row unpins it. The Mac remembers how I left it. Opening something to read leaves it where it is, since the list stays beside the article anyway. For nothing but the page, there's Focus Mode.
+⌘\ and the button at the top left show and hide it. When it shows, it's full or mini (the icons, each with its name under it, Listen as one icon, and ☰ at the top for the full one): **View → Sidebar** picks which, and so does **Settings → Sidebar**, along with the pins, which Daf keeps for every device. A right-click on a pinned row unpins it. The Mac remembers how I left it. Opening something to read leaves it where it is, since the list stays beside the article anyway. For nothing but the page, there's Focus Mode.
 
 ## The toolbar
 
@@ -33,17 +33,25 @@ At the far end, after the screen's own buttons and before its search, are **+** 
 
 The **⋯** menu has what the screen can do that has no button of its own: Goals on Today, Log Paper Minutes and Goals on Stats, New Shelf on Books, Check for New Posts, Follow a Site and What Shows Where in the Feed, Review More on Review, Sync Now in the Library. Under those it has **Search Everything**, **Stats**, **Sources** and **Preferences**, as the page's does (see [The corner's ⋯ menu](new-look.md#the-corners--menu)).
 
+## The new look
+
+The Mac has the page's new look in its own way (see [A book's own colour](new-look.md#a-books-own-colour)). Today opens on one big panel for the book I opened last, in two shades taken from its cover, with a few lines from where I left off, **Continue Reading**, **Book**, and the day's ring in white with what's left. A click on the ring opens Goals. Under it are three cards: **Next** (the day's lectures, the Edition, the Daily Review, and Torah while it's pinned), **Also on the nightstand**, and **Today so far** with the sittings and the minutes by source. This week and the two years are at the bottom of Stats now.
+
+The same colour is on Books, where the nightstand's first book sits at the top of the list as **Reading Now**, on a book's page behind its cover and title, on the player while something plays, and as a spine beside each book on Highlights. Until a cover's colour is known, and for a book with no cover, it's the theme's own pair.
+
+A page across the window, like Today or Stats, is a sheet a shade deeper than the theme's page, and its cards sit a step lighter on it. With Daf's own theme that's a cream sheet, white cards and one blue. The four Rooms are themes on the Mac too, in **Settings → Appearance**: in a room the sidebar is made of its frame (walnut, leather, crimson or night), the page behind the cards is its wall with the room's own wood grain, parchment, stone or grid, and a panel's title is in the room's face. The text I read stays on the plain page.
+
 ## Recents
 
 **Recents**, under Today, is the page's log (see [Getting around](new-look.md#getting-around)): everything I've read, watched, listened to or opened, newest first and a day at a time. A row opens what it was: a book's page on Books, an article, a video or a manga volume in a window of its own, a podcast or an audiobook in Listen. A private sitting is listed without a link. **More** at the bottom asks for the week before.
 
 ## The Edition
 
-When the Edition is on (see [The Edition](edition.md)), it sits under Today in the sidebar with how many of its pieces I've read. It's the page's paper: the date with the Hebrew date and the issue number, a mark for each piece as I get to it and the time left, the lead with its opening lines and the day's list beside it, then the rest as cards, each with why it's there and 👍 and 👎. A piece opens in a window of its own. The toolbar has the past editions, **Taste**, **Kindle** to send it there, and the arrow to make it again. **Taste** shows what Daf thinks I like, and there I turn a topic or a source up, down or off, set the mix, and mute a part of the pool.
+When the Edition is on (see [The Edition](edition.md)), it sits under Today in the sidebar with how many of its pieces I've read. It's the page's paper: the date with the Hebrew date and the issue number, a mark for each piece as I get to it and the time left, the lead with its opening lines and the day's list beside it, then the rest as cards, each with why it's there and 👍 and 👎. A piece opens in a window of its own. The toolbar has the past editions, **Taste**, **Kindle** to send it there, and the arrow to make it again. **Taste** shows what Daf thinks I like, and there I turn a topic or a source up, down or off, set the mix, and mute a part of the pool. The mix has a row for each of my [news desks](edition.md#the-news-desks) after Torah, so I can say how many pieces each place gets, from none to at least three.
 
 ## What shows where in the Feed
 
-As on the page (see [What shows where](feed-and-library.md#what-shows-where)), only the folders and feeds I've pinned sit under Feed in the sidebar, in my order, and **Feeds** under them opens the Feeds page with all of them, the hidden ones too. It's a table: each folder opens on its feeds, with how many posts a week each one gives, **Show** (Everywhere, Its folder or Hidden), the pin, the **Edition** dial and a **…** menu. The chips at the top narrow it to what's Everywhere, in Its folder, Hidden, Quiet or giving Problems, the search in the toolbar finds a feed by its name, folder or site, and a double-click opens a folder's or a feed's posts. Picking several rows gives a bar to change their Show or Edition, move them to a folder (a new one too) or unfollow them. Right-clicking a pinned folder or feed in the sidebar, or a row on the Feeds page, gives the same choices in a menu, and **Settings → General → Under Feed** has the pins' order and **Hide pins with nothing new**.
+As on the page (see [What shows where](feed-and-library.md#what-shows-where)), only the folders and feeds I've pinned sit under Feed in the sidebar, in my order, and **Feeds** under them opens the Feeds page with all of them, the hidden ones too. It's a table: each folder opens on its feeds, with how many posts a week each one gives, **Show** (Everywhere, Its folder or Hidden), the pin, the **Edition** dial and a **…** menu. The chips at the top narrow it to what's Everywhere, in Its folder, Hidden, Quiet or giving Problems, the search in the toolbar finds a feed by its name, folder or site, and a double-click opens a folder's or a feed's posts. Picking several rows gives a bar to change their Show or Edition, move them to a folder (a new one too) or unfollow them. Right-clicking a pinned folder or feed in the sidebar, or a row on the Feeds page, gives the same choices in a menu, and **Settings → Sidebar → Under Feed** has the pins' order and **Hide pins with nothing new**.
 
 ## All Books
 
@@ -67,15 +75,21 @@ For tidying, **Filter** has a **Tidy** group: **Possible duplicates**, **Odd cha
 
 Calibre also writes a book's details into its files after every change, in the background. **… → Write Details into Every File…** does the whole library once, and while Calibre is working, that menu says how many books are left.
 
+**… → Imports…** shows what came through Daf's import folder (see [Adding a book](books-and-shelves.md#adding-a-book)). **Needs You** is a file Daf held back because Calibre has that book already, with the book it matched, or one that didn't go in, with why: **Add Anyway**, **Add to That Book** (as another format of it), **Try Again** and **Let It Go**. Under it is what's **Waiting** and what was **Added** lately, and a click on a book opens its page. The menu says how many need me.
+
 ## Reading
 
 An article's toolbar has **Themes & Settings** (Aa), **Listen**, **Save to Library** for something from the Feed, **Done**, the **…** menu and the **Notebook**. The **…** menu has the rest: the Shortlist, Read Later, the original, Focus Mode, the next or previous one in the list, and so on. The time left sits quietly under the text.
 
 A book opens the way Apple Books does it: two pages side by side when the window is wide, the title in the middle of the toolbar, and **Contents**, **Aa**, **Search**, **Bookmark**, **Sound** and **…** beside it. Contents and search slide over the pages from the left, and the notebook, the book's details and Ask from the right; a click beside them puts them away. Under the pages is the status bar, set up like KOReader's: **Themes & Settings → Status Bar** (or a right-click on it) picks what's on it, one at a time or all at once, and the line beside it, of the book with its chapters marked or of the chapter. A click on it goes on to the next thing.
 
-**Themes & Settings** is the same for both: two A buttons for smaller and bigger, Pages or Scroll for a book, six looks (Daf, Paper and E-ink for the day; Dusk, Night and Black for the night), Auto, Light or Dark, and under them the typeface and the spacing, the line width and justifying. A day look while it's dark switches to light, and a night look while it's light to dark. **All Themes…** opens Settings → Appearance.
+**Themes & Settings** is the same for both: two A buttons for smaller and bigger, Pages or Scroll for a book, six looks (Daf, Paper and E-ink for the day; Dusk, Night and Black for the night), Auto, Light or Dark, and under them the typeface and the spacing, the line width and justifying. A day look while it's dark switches to light, and a night look while it's light to dark. **Bold Word Starts** draws the first part of every word a little heavier, in articles and books, so the eye has somewhere to land on each word; nothing on the page moves when it's on. **All Themes…** opens Settings → Appearance.
 
 In a window the toolbars stay where they are, the way a Mac window keeps its toolbar. In full screen the toolbar hides until the pointer goes to the top of the screen, so the page goes right to the top. For nothing but the page, there's Focus Mode.
+
+A book's page has **Notebook** beside **Read**, for writing about a book I'm reading on paper or the Kindle: it opens the book's Notebook by itself in a window of its own, at the chapter I'm in, without the book (see [the Notebook](sketchbook.md#by-itself)).
+
+**Torah** has the page's two halves at the top: **This Week** and **Library**. The Library is Sefaria's (see [Sefaria's library](sefaria.md)): Recent, the shelves, a shelf's books, and a book's chapters (a tractate's two sides of each daf together), and the search in the toolbar looks up a book, a shelf or a chapter by its name, in English or Hebrew, with Return opening the first answer. A chapter opens in the reader beside it, like the week's reading, with the chapters on either side and its book under the text. In a chapter from Sefaria, and in the week's reading, a click on a verse's number opens what Sefaria connects to it: the commentaries, the Talmud, the Midrash and the rest, then a book's words on the verse, each with **Open**. A verse that's only in one language shows in every language view.
 
 **Sound** (the wave in a book's toolbar) plays a quiet bed of recorded sound that follows the scene I'm in, as on the page (see [Sound](sound.md)), with its volume above **Turn Off Sound**. It stays on for books on this Mac until I turn it off, and stops when the book closes. When I read on the Kindle with the Mac beside me, Today has a **Sound** row for the Kindle's book, and the Mac goes on playing the Kindle's scene with its window in the background.
 
@@ -85,17 +99,37 @@ In a window the toolbars stay where they are, the way a Mac window keeps its too
 
 ## Videos, reels and podcasts
 
-A YouTube video and a reel play in the Mac's own player above the transcript, the same as on the page (see [Videos and podcasts](videos-and-podcasts.md)). A reel stands up, or keeps its own shape when it's square or wide.
+A YouTube video, a reel and a lecture from a course play in the Mac's own player above the transcript, the same as on the page (see [Videos and podcasts](videos-and-podcasts.md)). A reel stands up, or keeps its own shape when it's square or wide, and a lecture is wide. A video starts where I stopped it last time, anywhere, and a lecture counts as far as it has played.
+
+**View**, beside **Clip 30s**, is how I watch it: **Side by Side** (the video above the text), **Theater** (as big as the window allows, on a dark band, with the text staying where I left it; T switches to it and back), or **Audio** (no picture, just the bar). It also has **Captions**, the line being said over the picture, **Dim the Room**, which makes the whole window dark while the video is showing, the speed, a sleep timer, and **Full Screen**, which takes the captions along (Escape brings it back). Picture in picture is on the player's own bar, for Daf's own videos.
 
 Podcast episodes, Audiobookshelf's recordings and audiobooks, and anything read aloud play in Daf's player, a bar along the bottom of the window that keeps playing wherever I go. A click on it opens the whole player: the picture, the time to scrub, the speed, a sleep timer (in minutes, or at the end of the chapter), the chapters, and **Go to It**. An episode starts where I last stopped, in Daf or in AntennaPod; its page has −15 and +30 (← and →), the speed, its chapters, **Clip 30s** and **Show Notes**, and its transcript follows the player. P plays and pauses, and what's playing shows in Now Playing, so the keyboard's media keys and Control Center work too. A book read aloud goes on after I close its window.
 
 **Listen** in the sidebar is the page's Listen tab: Listening, Shows, Episodes, Recordings, Audiobooks and Clips, each a row of its own and each page named for itself, a show's page with **Follow**, and a search that finds shows in Apple's directory too. With the sidebar mini or hidden, the six are a row at the top of the page instead. A book that has its audiobook in Audiobookshelf has **Listen** and **Listen from Here** on its page.
 
+## Music
+
+Music is the page's (see [Music](sound.md#music)): my own quiet music under the page, picked by mood, played from the music folder on my server. In a book it's the bottom part of the **Sound** button's menu: the volume, what's playing with its **⋯** and **Next**, **Auto**, the moods and the tags under them, **Albums**, **Radio**, and **Turn On Music**. One track fades into the next over a few seconds, and it starts low, since it's meant to stay behind the page. It waits while an audiobook or a podcast plays and drops back under Listen.
+
+Today has a **Music** row under the Kindle's Sound row, with **Play**, **Moods** and **Stop**, for reading on the Kindle or a paper book with the Mac nearby. Music started there, or from the note button in an article's or a PDF's bar, plays on while I move around Daf, and through a book if I open one, until I stop it. Music started in a book stops with the book, and the next book starts it again.
+
+The **⋯** beside the playing track opens its page, where I can change its moods and tags, add a word of my own, or choose **Not for Reading**. **Albums › All Albums** opens the **Music** page, with every album I have, sorted or not: an album opens under its row, with **Play**, its moods and tags for the whole album (a filled chip means every track has it, a ringed one only some), **Energy**, and its tracks.
+
+## Learn and courses
+
+Learn in the sidebar has **Areas**, **Courses**, **Highlights** and **Review**, the same as the page's Learn tab (see [Learn](learn.md)). Courses shows once there's a course, or a folder of lectures that could be one. Its page is a card for each course and a **New Course** tile (also the **+** in the toolbar), which lists the lecture folders on my server under their school and lecturer, each with **Add**, or **Open** and **Read Again** once it's a course.
+
+A course opens with its band at the top: the poster, the lecturer and school, how many lectures I've watched and how long is left, the button for the next lecture, and **Pace**. Pace is a sheet with the days of the week, one, two or three a day or **Finish By** a date, and the day it would end. With a pace, Today has the day's lecture as a row with **Watch**.
+
+Under the band is the classroom, the page's tabs across the top: **Syllabus** (each lecture with its reading and what comes after it, and the papers and the final beside them), **Notes** (study notes made from a lecture's transcript, its terms as flashcards, and my own highlights on it), **Readings** (by lecture, with **In Daf**, **Get** for a free one, **Open** for a link, and **Find**, and the switch that sends each lecture's reading to the Kindle the day before), **Homework** (the questions with **Check**, the quiz, the two papers and the final), and **Ask**, with **Make**: a study guide, flashcards, a mixed quiz, **Listen** (a spoken recap that plays in Daf's player), a timeline, and a comparison of two lectures. A time beside a note or an answer opens the lecture right there, in a window of its own.
+
+Areas that aren't courses are cards on **Areas**, each opening a simple page of what's next, everything in it and its feeds. An area's own pages, Overview, Everything, Plan and Ask, are still the page's for now.
+
 ## Searching
 
 Every list and page has a search in its toolbar. In the Library and the Feed it asks Daf, which reads the text too, and the Inbox, Later and Archive (or Unseen and Seen) say how many it found; inside a kind or a folder it can widen to **All of the Library** or **All Feeds**. Books looks through titles, authors, series and shelves, Home through the whole Library, and the rest filter as I type. ⌘K still searches everything at once.
 
-**Settings → Connections** has **AniList**, for the manga tracker, and **Reader Apps**, where I make the password an outside RSS app signs in to my Feed with (see [Reader apps](reader-apps.md)). Daf doesn't sign in to Instagram any more: a reel I share stays its link and opens on Instagram, and the ones Daf kept whole before still play here.
+Settings has **AniList**, for the manga tracker, and **Reader apps**, where I make the password an outside RSS app signs in to my Feed with (see [Reader apps](reader-apps.md)). Daf doesn't sign in to Instagram any more: a reel I share stays its link and opens on Instagram, and the ones Daf kept whole before still play here.
 
 ## With no connection
 
@@ -132,7 +166,9 @@ The browser extension's Safari version comes inside the app, so there's nothing 
 
 ## Settings
 
-**Daf → Settings…** has the address of your Daf, **Connect This Mac**, which gives the menu bar and "Save to Daf" a device token of their own, the menu bar switch, and **Open at login**, where Daf starts quietly in the menu bar without a window. **Preferences → Account** in the page lists the Mac as "Daf for Mac", with **Disconnect**.
+**Daf → Settings…** (⌘,) is Daf's Preferences the way the Mac's own Settings are. The pages run down the left under the page's groups, Reading, Look, Connections and More, with **Account**, **Devices & extension** and **This Mac** above them, and the one I pick opens beside them. The search at the top of the list keeps only the pages that have the words, in their names or anywhere on them.
+
+**Devices & extension** is a page of its own now, because in Account it was hard to find: everything connected with a token of its own (the Kindle, the phone, the apps and Safari), each with **Disconnect**, the browser extension's token, and **Set Up** for Daf for Safari. **This Mac** has what belongs to this Mac alone: today's minutes in the menu bar, notifications of new posts, and what's kept for no connection. **Keyboard** lists the keys; the menus' own keys are changed in the Mac's Settings, under **App Shortcuts…**.
 
 ## Notifications
 

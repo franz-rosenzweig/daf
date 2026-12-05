@@ -497,6 +497,8 @@ struct PlayerBar: View {
     private let p = Player.shared
     private let s = Speaker.shared
     @State private var big = false
+    /// The colour of what's playing (its picture's), as the new look's player has it.
+    @State private var tint: Color?
 
     var body: some View {
         let media = p.cur != nil
@@ -531,12 +533,18 @@ struct PlayerBar: View {
         .overlay(alignment: .bottomLeading) {
             GeometryReader { g in
                 let f = media ? (p.total > 0 ? p.time / p.total : 0) : (s.paragraphs.isEmpty ? 0 : Double(min(s.index + 1, s.paragraphs.count)) / Double(s.paragraphs.count))
-                Capsule().fill(Theme.shared.accent.opacity(0.8)).frame(width: max(0, min(1, f)) * (g.size.width - 36), height: 2)
+                Capsule().fill(.white.opacity(0.85)).frame(width: max(0, min(1, f)) * (g.size.width - 36), height: 2)
                     .offset(x: 18, y: g.size.height - 4)
             }
             .allowsHitTesting(false)
         }
-        .glassEffect(.regular, in: Capsule())
+        .environment(\.colorScheme, .dark)
+        .glassEffect(.regular.tint((tint ?? Theme.shared.p2).opacity(0.82)), in: Capsule())
+        .shadow(color: (tint ?? Theme.shared.p1).opacity(0.35), radius: 16, y: 12)
+        .task(id: media ? p.cur?.art : nil) {
+            if let art = media ? p.cur?.art : nil { tint = await CoverTint.picture(art)?.1 } else { tint = nil }
+        }
+        .animation(.easeOut(duration: 0.35), value: tint)
     }
 }
 

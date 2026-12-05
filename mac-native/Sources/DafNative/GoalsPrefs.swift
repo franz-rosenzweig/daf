@@ -1,22 +1,10 @@
 import SwiftUI
 
 /// Settings › Goals: the goals as the page's Preferences has them (/api/goals): each one on or off,
-/// its target and its period, the one the ring follows; a preset to start from; and what counts
-/// toward the reading time.
+/// its target and its period, the one the ring follows; a preset to start from.
 struct GoalsPrefs: View {
     @Environment(AppModel.self) private var model
     @State private var g: J?
-    @State private var count: J?
-
-    private static let counts: [(String, String, String)] = [
-        ("kindle", "Books on the Kindle", "KOReader's reading time"),
-        ("ebook", "Books in Daf", "Time in Daf's book reader"),
-        ("manga", "Manga in Daf", "Time in Daf's manga reader"),
-        ("audio", "Audiobooks", "Listening time from Audiobookshelf"),
-        ("article", "Articles in Daf", "Time with an article open in Daf"),
-        ("paper", "Paper books", "Minutes logged here or with Ezer"),
-        ("video", "Videos", "Time with a video open in Daf"),
-    ]
 
     var body: some View {
         Form {
@@ -39,22 +27,7 @@ struct GoalsPrefs: View {
                                 Button(p?.s("label") ?? k) { Task { await put(["preset": k]) } }.help(p?.s("text") ?? "")
                             }
                         }
-                    } header: { Text("Start from") } footer: {
-                        Text("A preset sets the goals afresh; the days already read keep the goals they had.").foregroundStyle(.secondary)
-                    }
-                }
-                if let count {
-                    Section("What counts toward the reading time") {
-                        ForEach(Self.counts, id: \.0) { k, label, words in
-                            Toggle(isOn: Binding(get: { count.b(k) }, set: { on in Task { await setCount(k, on) } })) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(label)
-                                    Text(words).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        LabeledContent("Podcasts", value: "Never counted")
-                    }
+                    } header: { Text("Start from") }
                 }
             } else {
                 ProgressView()
@@ -110,7 +83,6 @@ struct GoalsPrefs: View {
 
     private func load() async {
         g = try? await API.shared.json("/api/goals")
-        count = (try? await API.shared.json("/api/settings"))?.o("count")
     }
 
     private func put(_ body: [String: Any]) async {
@@ -121,13 +93,41 @@ struct GoalsPrefs: View {
         } catch { model.error = error.localizedDescription }
     }
 
+}
+
+/// Settings › What counts: what counts toward the reading time (settings count).
+struct CountsPrefs: View {
+    @Environment(AppModel.self) private var model
+    @State private var count: J?
+
+    private static let counts: [(String, String)] = [
+        ("kindle", "Books on the Kindle"), ("ebook", "Books in Daf"), ("manga", "Manga in Daf"), ("audio", "Audiobooks"),
+        ("article", "Articles in Daf"), ("paper", "Paper books"), ("video", "Videos"),
+    ]
+
+    var body: some View {
+        Form {
+            if let count {
+                Section {
+                    ForEach(Self.counts, id: \.0) { k, label in
+                        Toggle(label, isOn: Binding(get: { count.b(k) }, set: { on in Task { await setCount(k, on) } }))
+                    }
+                    LabeledContent("Podcasts", value: "Never counted")
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .formStyle(.grouped)
+        .task { count = (try? await API.shared.json("/api/settings"))?.o("count") ?? J([:]) }
+    }
+
     private func setCount(_ k: String, _ on: Bool) async {
         do {
             try await API.shared.send("PUT", "/api/settings", ["count": [k: on]])
             var raw = count?.raw ?? [:]
             raw[k] = on
             count = J(raw)
-            g = try? await API.shared.json("/api/goals")
             await model.refreshToday()
         } catch { model.error = error.localizedDescription }
     }
