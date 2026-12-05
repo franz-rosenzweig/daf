@@ -2,7 +2,7 @@
 
 # The browser extension
 
-The Daf extension lets you highlight on any web page, the way the Readwise Reader extension does. Select some text, press **Highlight**, and the page goes into your Daf Library with that highlight on it. From there it's in the reading view, the daily review and the vault like any other highlight. Basically, instead of saving a link and highlighting it again in Daf later, you highlight it where you're reading it.
+The Daf extension lets you highlight on any web page. Select some text, press **Highlight**, and the page goes into your Daf Library with that highlight on it. From there it's in the reading view, the daily review and the vault like any other highlight. Basically, instead of saving a link and highlighting it again in Daf later, you highlight it where you're reading it.
 
 It works in Firefox and Zen, in Chrome and Arc, and in Safari through the Mac app. To install it, see [Install](install.md#the-browser-extension).
 

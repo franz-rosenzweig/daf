@@ -17,7 +17,7 @@ This page is about the part of Daf I'd miss most if it disappeared: every highli
 
 ## Making a highlight
 
-With a mouse, selecting more than one word highlights it right away, like Readwise, and selections grow to whole words. Hold Alt (⌥ on a Mac) to select without highlighting. On a touch screen, or when **Auto highlight** is off, a small bar comes up instead with **Highlight** (h), **Highlight with a note** (n), **Ask about this** and **Copy**, and **Define** or **Translate** when you've selected a single word or a Hebrew phrase.
+With a mouse, selecting more than one word highlights it right away, and selections grow to whole words. Hold Alt (⌥ on a Mac) to select without highlighting. On a touch screen, or when **Auto highlight** is off, a small bar comes up instead with **Highlight** (h), **Highlight with a note** (n), **Ask about this** and **Copy**, and **Define** or **Translate** when you've selected a single word or a Hebrew phrase.
 
 Once it's a highlight, the bar changes: the colored circle removes it (with Undo for a few seconds), then **Add a note**, **Tag it**, the five colors (yellow, green, blue, pink and purple), and **…** for **Copy text**, **Share as image**, **View in notebook**, **Favorite** and **Make a flashcard**. A Kindle highlight shows "Kindle" where the remove button is, because it belongs to the Kindle, and one made in Calibre shows "Calibre" for the same reason.
 
@@ -26,7 +26,7 @@ On a phone the bar keeps clear of the selection handles, so a tap on it never la
 ![A new highlight and its bar](images/article.png)
 *A sentence just highlighted, with the colors above it.*
 
-A word with a dot in a note becomes a tag, as in Readwise: ".craft" in a note tags the highlight "craft". Highlighting over an existing highlight merges them, and the note, tags and review history come along.
+A word with a dot in a note becomes a tag: ".craft" in a note tags the highlight "craft". Highlighting over an existing highlight merges them, and the note, tags and review history come along.
 
 ## Highlights from Calibre
 
@@ -84,7 +84,7 @@ The first highlight of the day also comes to my phone every morning, through my 
 
 ## Flashcards
 
-Some highlights are facts I want to actually remember, and for those there are flashcards, like Readwise's Mastery. **Make a flashcard** gives you **Fill in the blank** (tap the words to hide) or **Question** and **Answer**, and **Suggest a card** asks Claude to write one for you. Due cards come after the day's highlights in the review: Space shows the answer, then 1 **Again**, 2 **Hard**, 3 **Good** or 4 **Easy**, and the interval grows like Anki's. Up to five new cards come in a day.
+Some highlights are facts I want to actually remember, and for those there are flashcards. **Make a flashcard** gives you **Fill in the blank** (tap the words to hide) or **Question** and **Answer**, and **Suggest a card** asks Claude to write one for you. Due cards come after the day's highlights in the review: Space shows the answer, then 1 **Again**, 2 **Hard**, 3 **Good** or 4 **Easy**, and the interval grows like Anki's. Up to five new cards come in a day.
 
 ## Share as image
 
@@ -94,7 +94,7 @@ Some highlights are facts I want to actually remember, and for those there are f
 
 Daf writes highlights and notes into my Obsidian vault, which is the real record. A book's highlights go into its note, between two markers that are Daf's alone. If I edit that part in Obsidian, my edit wins. Basically, Daf is the reading room and the vault is the library, and none of my highlights or notes live only in Daf.
 
-Anything else I highlight or write a note on gets a note of its own, the way Readwise's Obsidian export does it: an article from the Feed or the Library, something I imported, a tweet, a PDF, a YouTube video, a podcast episode, an Instagram reel or a Torah reading. Articles, tweets and PDFs go to `Reference/clippings`, videos to `Reference/youtube`, reels to `Reference/instagram`, podcasts to `Reference/podcasts` and the parasha to `Reference/torah`.
+Anything else I highlight or write a note on gets a note of its own, with the whole text in it: an article from the Feed or the Library, something I imported, a tweet, a PDF, a YouTube video, a podcast episode, an Instagram reel or a Torah reading. Articles, tweets and PDFs go to `Reference/clippings`, videos to `Reference/youtube`, reels to `Reference/instagram`, podcasts to `Reference/podcasts` and the parasha to `Reference/torah`.
 
 Each note has:
 
