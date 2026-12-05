@@ -232,6 +232,10 @@ final class MangaModel {
 
     var title: String { book?.s("name") ?? "Manga" }
     var seriesID: String { book?.o("series")?.s("id") ?? "" }
+    /// A source's chapter (src-<chapter>, msources.py) rather than one of Komga's volumes.
+    var fromSource: Bool { id.hasPrefix("src-") }
+    /// What a book is called here: a volume, or a source's chapter.
+    var unitWord: String { book?.s("unit") ?? "volume" }
     var count: Int { book?.list("pages").count ?? 0 }
     var unit: MangaUnit { units.indices.contains(k) ? units[k] : .end }
 
@@ -283,17 +287,24 @@ final class MangaModel {
     /// Two pages at once: the layout says so, or Auto and the window is wider than it is tall.
     var twoUp: Bool { p.side && (p.layout == "double" || (p.layout == "auto" && stage.width > stage.height * 1.05)) }
 
-    private func wide(_ n: Int) -> Bool {
+    /// A page's width and height: as Daf has them, or (a source's pages come without them) the picture's own once it's here.
+    private func dims(_ n: Int) -> (Double, Double)? {
         let dims = book?.list("pages") ?? []
-        guard n >= 0, n < dims.count, let d = dims[n] as? [String: Any], let w = (d["w"] as? NSNumber)?.doubleValue,
-              let h = (d["h"] as? NSNumber)?.doubleValue, w > 0, h > 0 else { return false }
+        if n >= 0, n < dims.count, let d = dims[n] as? [String: Any], let w = (d["w"] as? NSNumber)?.doubleValue,
+           let h = (d["h"] as? NSNumber)?.doubleValue, w > 0, h > 0 { return (w, h) }
+        if let img = images[key(n)] ?? images.first(where: { $0.key.hasPrefix("\(n)|") })?.value, img.size.width > 0, img.size.height > 0 {
+            return (Double(img.size.width), Double(img.size.height))
+        }
+        return nil
+    }
+
+    private func wide(_ n: Int) -> Bool {
+        guard let (w, h) = dims(n) else { return false }
         return w > h * 1.1
     }
 
     func aspect(_ n: Int) -> CGFloat {
-        let dims = book?.list("pages") ?? []
-        guard n >= 0, n < dims.count, let d = dims[n] as? [String: Any], let w = (d["w"] as? NSNumber)?.doubleValue,
-              let h = (d["h"] as? NSNumber)?.doubleValue, w > 0, h > 0 else { return 2.0 / 3.0 }
+        guard let (w, h) = dims(n) else { return 2.0 / 3.0 }
         return CGFloat(w / h)
     }
 
@@ -386,7 +397,7 @@ final class MangaModel {
     func go(_ d: Int) {
         lastActive = Date()
         let t = k + d
-        if t >= units.count { if let next = book?.s("next") { Task { await other(next) } } else { say("That's the end of what Komga has") }; return }
+        if t >= units.count { if let next = book?.s("next") { Task { await other(next) } } else { say(fromSource ? "The last chapter" : "That's the end of what Komga has") }; return }
         if t < 0 { if let prev = book?.s("prev") { Task { await other(prev, atEnd: true) } } else { say("The start of \(title)") }; return }
         forward = d > 0
         k = t
@@ -486,7 +497,11 @@ final class MangaModel {
         beatTimer?.invalidate()
         beatTimer = nil
         stopAuto()
-        Task { await save(false) }
+        let id = id
+        Task {
+            await save(false)
+            NotificationCenter.default.post(name: .dafMangaClosed, object: id)       // a source's series page shows where I got to
+        }
     }
 
     // MARK: settings

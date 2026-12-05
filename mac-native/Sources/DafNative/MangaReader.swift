@@ -253,7 +253,7 @@ struct MangaReader: View {
             Image(systemName: back ? "chevron.left.2" : "chevron.right.2")
         }
         .disabled(id == nil)
-        .help(isPrev ? "The volume before ([)" : "The next volume (])")
+        .help(isPrev ? "The \(m.unitWord) before ([)" : "The next \(m.unitWord) (])")
     }
 
     @ToolbarContentBuilder
@@ -482,7 +482,7 @@ struct MangaStartCard: View {
     var body: some View {
         VStack(spacing: 10) {
             Text("Before this").foregroundStyle(ink.opacity(0.6))
-            Text(m.book?.s("prev_name") ?? "The volume before").font(.title2.weight(.semibold)).foregroundStyle(ink)
+            Text(m.book?.s("prev_name") ?? "The \(m.unitWord) before").font(.title2.weight(.semibold)).foregroundStyle(ink)
             Button("Read It") { if let id = m.book?.s("prev") { Task { await m.other(id) } } }.buttonStyle(.borderedProminent)
             Text(m.p.mode == "rtl" ? "Turn back once more for its last page" : "Turn back for its last page").font(.caption).foregroundStyle(ink.opacity(0.5))
         }
@@ -499,15 +499,20 @@ struct MangaEndCard: View {
             Text(m.title).font(.title2.weight(.semibold)).foregroundStyle(ink)
             if let next = m.book?.s("next") {
                 Text("Next").foregroundStyle(ink.opacity(0.6)).padding(.top, 8)
-                Text(m.book?.s("next_name") ?? "The next volume").font(.title3.weight(.semibold)).foregroundStyle(ink)
+                Text(m.book?.s("next_name") ?? "The next \(m.unitWord)").font(.title3.weight(.semibold)).foregroundStyle(ink)
                 Button("Keep Reading") { Task { await m.other(next) } }.buttonStyle(.borderedProminent)
                 Text("or keep turning").font(.caption).foregroundStyle(ink.opacity(0.5))
             } else {
-                Text("That's the last volume in Komga.").foregroundStyle(ink.opacity(0.6))
+                Text(m.fromSource ? "The last chapter" : "That's the last volume in Komga.").foregroundStyle(ink.opacity(0.6))
             }
             Button("Back to the Series") {
-                AppModel.shared.place = .manga
-                AppModel.shared.selection = m.seriesID
+                if m.fromSource, let n = Int(m.seriesID.dropFirst(4)) {          // src-<series>: the Sources page has it
+                    AppModel.shared.srcNav = .series(n)
+                    AppModel.shared.place = .msrc
+                } else {
+                    AppModel.shared.place = .manga
+                    AppModel.shared.selection = m.seriesID
+                }
                 m.window?.close()
             }
             .buttonStyle(.bordered)

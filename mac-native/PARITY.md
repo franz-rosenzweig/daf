@@ -17,6 +17,11 @@ rounds go: **here** means the Mac app has it, **not yet** means it's still to co
 - here: every page as thumbnails; full screen; save this page; auto scroll; the keys ([ ] m t s r d c b a f, Home, End, Esc)
 - here: the place and the reading time as the page keeps them; the screen stays awake while reading
 - not yet: what's drawn on a page with a pen (mink.js, /api/manga/books/<id>/ink), shown over it
+- here (2026-12-03, msources.js): Sources beside the Library (Library | Sources at the top of Manga; Go › Manga Sources): what's downloading with Cancel All, the series followed with their unread counts and Check for New Chapters, the sources
+- here: Extensions: repos added by their address and removed, extensions installed, updated and removed, the languages, 18+, new chapters downloaded by themselves, the search among them
+- here: a source's Popular and Latest, More, a search in one source, a search through every source
+- here: a source's series: Read or Keep Reading, Follow, Download (Next 5, Unread, All, Delete Downloads), the chapters newest or oldest first and a search among them, a chapter's download with its progress, Mark Read or Unread, Mark the Ones Before Read, Delete Download; ⋯: Check for New Chapters, Mark All Read, Mark All Unread, Open on the Web, AniList by hand
+- here: a source's chapter in the manga reader (src-<chapter>): "chapter" for "volume", pages sized by their pictures (the engine sends no sizes), Back to the Series onto Sources, where I got to on the series once it closes
 
 ## Books
 

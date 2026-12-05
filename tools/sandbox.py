@@ -1,7 +1,8 @@
 """A sandbox Daf whose outside writes go nowhere: Karakeep, FreshRSS, Hardcover, Komga progress,
 Audiobookshelf (its playback sessions and your place), the morning email and GitHub get stand-ins
-that print what they were asked. Reads still go out (Komga pages, Hardcover search, Kokoro, ABS's
-libraries, items, audio and covers). No sync loop runs; "Sync now" still would, so leave it alone.
+that print what they were asked, and manga's sources are a made-up engine (tools/sandbox_sources.py:
+no real source, no download, no AniList). Reads still go out (Komga pages, Hardcover search, Kokoro,
+ABS's libraries, items, audio and covers). No sync loop runs; "Sync now" still would, so leave it alone.
 
     PYTHONPATH=<checkout> DAF_STATE=<a copy of the state> DAF_VAULT=<a scratch vault> \\
       DAF_KINDLE_DIR=<scratch> DAF_FRESHRSS_URL=http://127.0.0.1:9 \\
@@ -13,6 +14,7 @@ DAF_STATE/sandbox-calibre.jsonl and go nowhere, unless DAF_CALIBRE_RUN runs Cali
 library with `docker run` (and DAF_CALIBRE_DB reads that copy): docs/OPERATIONS.md, Calibre in Daf.
 Find details still asks Calibre's sources and Hardcover; that only reads."""
 import hashlib
+import importlib.util
 import json
 import os
 import sys
@@ -66,6 +68,12 @@ def _hardcover(q, v=None):          # reads go to Hardcover; writes never leave 
 
 hardcover.gql = _hardcover
 manga.set_progress = lambda bid, page, completed=False, at=None: said("KOMGA PROGRESS", bid, page, completed)
+
+# Manga sources: a made-up engine (tools/sandbox_sources.py), never the real one, a real source or AniList.
+_spec = importlib.util.spec_from_file_location("daf_sandbox_sources", os.path.join(os.path.dirname(os.path.abspath(__file__)), "sandbox_sources.py"))
+_sources = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_sources)
+_sources.install()
 _abs_places = {}                    # what the stand-in was told, so the sandbox shows it back
 
 
