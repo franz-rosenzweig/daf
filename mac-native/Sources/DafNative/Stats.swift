@@ -8,6 +8,8 @@ struct StatsView: View {
     /// The search: the books waiting, being read and finished, and the highlights from this day, by
     /// title, author or words; the charts step aside while it's on.
     @State private var q = ""
+    /// Year 29's grid, under Year 30's.
+    @State private var year29: J?
 
     var body: some View {
         ScrollView {
@@ -87,6 +89,16 @@ struct StatsView: View {
                     books("Reading now", s.a("in_progress"))
                     books("Waiting for you", s.a("stalled"))
                     books("Finished", s.a("finished"))
+                    // the week and the years, here rather than on Today in the new look (stats.js yearCards)
+                    if let t = model.today {
+                        if !t.a("week").isEmpty { TodayCard("This week") { Week(days: t.a("week")) } }
+                        if let y = t.o("year30") {
+                            TodayCard { YearCard(year: y, goal: t.d("goal") ?? 60, title: "Year 30", range: "October 9, 2026 to October 8, 2027") }
+                        }
+                        if let y = year29 {
+                            TodayCard { YearCard(year: y, goal: t.d("goal") ?? 60, title: "Year 29", range: "October 9, 2025 to October 8, 2026", past: true) }
+                        }
+                    }
                 }
                 .padding(28)
                 .frame(maxWidth: 1000)
@@ -98,6 +110,7 @@ struct StatsView: View {
         .navigationTitle("Stats")
         .searchable(text: $q, placement: .toolbar, prompt: "Search stats")
         .task { s = try? await API.shared.json("/api/stats") }
+        .task(id: model.today?.o("settings")?.s("home_tz")) { year29 = try? await API.shared.json("/api/year/29") }
     }
 
     private func numbers(_ s: J) -> some View {
@@ -156,7 +169,7 @@ struct Number: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Theme.shared.card, in: RoundedRectangle(cornerRadius: 10))
+        .dafCard(10)
     }
 }
 

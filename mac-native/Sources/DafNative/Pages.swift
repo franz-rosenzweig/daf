@@ -21,18 +21,21 @@ struct BookPage: View {
         ScrollView {
             if let b {
                 VStack(alignment: .leading, spacing: 24) {
-                    HStack(alignment: .top, spacing: 20) {
+                    // the head: in the cover's own colour when there's a cover (the new look's bookhead)
+                    let tinted = b.b("has_cover")
+                    HStack(alignment: tinted ? .center : .top, spacing: tinted ? 28 : 20) {
                         AsyncImage(url: b.b("has_cover") ? API.shared.url("/api/cover/" + API.enc(id)) : nil) { p in
                             if let i = p.image { i.resizable().aspectRatio(contentMode: .fit) } else { RoundedRectangle(cornerRadius: 4).fill(.quaternary) }
                         }
                         .frame(width: 120, height: 180)
-                        .shadow(radius: 4, y: 2)
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 4, bottomTrailingRadius: 7, topTrailingRadius: 7))
+                        .shadow(color: .black.opacity(tinted ? 0.45 : 0.25), radius: tinted ? 20 : 4, y: tinted ? 22 : 2)
                         .id(coverKey)
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(b.b("private") ? "Private reading" : (b.s("title") ?? "")).font(.system(.title, design: .serif).weight(.semibold))
+                            Text(b.b("private") ? "Private reading" : (b.s("title") ?? "")).font(tinted ? Theme.shared.display(30) : .system(.title, design: .serif).weight(.semibold))
                             if let a = b.s("author") { Text(a).font(.title3).foregroundStyle(.secondary) }
                             if let p = b.s("progress_note") {
-                                ProgressView(value: min(100, b.d("progress") ?? 0), total: 100).frame(maxWidth: 280)
+                                ProgressView(value: min(100, b.d("progress") ?? 0), total: 100).frame(maxWidth: 280).tint(tinted ? .white : nil)
                                 Text(p).font(.callout).foregroundStyle(.secondary)
                             }
                             if let a = b.s("audio_note") { Label(a, systemImage: "headphones").font(.callout).foregroundStyle(.secondary) }
@@ -41,17 +44,27 @@ struct BookPage: View {
                             if !k.isEmpty { Text(k.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
                             HStack {
                                 if b.b("readable") {
-                                    Button { openWindow(id: "route", value: "#ebook/" + API.enc(id)) } label: { Label("Read", systemImage: "book") }
-                                        .buttonStyle(.borderedProminent)
+                                    if tinted {
+                                        Button("Read") { openWindow(id: "route", value: "#ebook/" + API.enc(id)) }.buttonStyle(PanelButton(primary: true, big: false))
+                                    } else {
+                                        Button { openWindow(id: "route", value: "#ebook/" + API.enc(id)) } label: { Label("Read", systemImage: "book") }
+                                            .buttonStyle(.borderedProminent)
+                                    }
                                 }
                                 if let x = audio, let item = x.s("item") { listen(b, x, item) }
+                                // the book's Notebook by itself, for a paper copy or the Kindle (the page's, docs/sketchbook.md)
+                                if (b.s("kind") ?? "book") == "book" {
+                                    Button("Notebook") { openWindow(id: "route", value: "#page/ebook/" + API.enc(id) + "/notes") }
+                                }
                                 Button(b.b("on_nightstand") ? "Off the Nightstand" : "On the Nightstand") { Task { await nightstand(!b.b("on_nightstand")) } }
                                 ShelvesMenu(book: id)
                                 if let cid = Self.calibreID(id) { Button("Edit Details…") { model.sheet = .editBooks([cid]) } }
                             }
                             .padding(.top, 6)
                         }
+                        Spacer(minLength: 0)
                     }
+                    .modifier(BookHead(book: tinted ? id : nil))
                     if let st = b.o("stats"), (st.i("minutes") ?? 0) > 0 { stats(st) }
                     if !b.b("private") {
                         Panel("A note on this book") {
@@ -212,6 +225,20 @@ struct BookPage: View {
 }
 
 /// Sources: whether each place Daf reads from is answering, and Sync Now.
+/// A book's head in its cover's colour: the panel, and Read as the one white button on it.
+private struct BookHead: ViewModifier {
+    let book: String?
+    func body(content: Content) -> some View {
+        if let book {
+            content
+                .padding(.horizontal, 34).padding(.vertical, 30)
+                .tintPanel(book: book, steep: true, glow: false)
+        } else {
+            content
+        }
+    }
+}
+
 struct SourcesView: View {
     @Environment(AppModel.self) private var model
     @State private var s: J?
@@ -264,12 +291,23 @@ struct SourcesView: View {
 /// Torah: this week's parasha and haftarah, the readings to open, the Divrei Torah folder's posts and episodes, and earlier weeks.
 struct TorahList: View {
     @Environment(AppModel.self) private var model
+    @State private var lib = SefariaLib.shared
 
     var body: some View {
         @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if let t = model.torah, !model.findWords.isEmpty {
+                // the page's two halves (sefaria.js): this week's reading, and Sefaria's library
+                Picker("Torah", selection: Binding(get: { lib.tab }, set: { lib.tab = $0; model.findQ = "" })) {
+                    Text("This Week").tag("week")
+                    Text("Library").tag("lib")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                if lib.tab == "lib" {
+                    SefariaLibrary()
+                } else if let t = model.torah, !model.findWords.isEmpty {
                     let groups = [("This week", t.a("week")), ("Divrei Torah this week", t.a("divrei")), ("Listen", t.a("listen")),
                                   ("From your vault", AppModel.essays(t)), ("Earlier weeks", t.a("earlier"))].map { ($0.0, find($0.1)) }
                     ForEach(groups, id: \.0) { title, list in rows(title, list) }
@@ -312,7 +350,8 @@ struct TorahList: View {
             .padding(20)
         }
         .navigationTitle("Torah")
-        .searchable(text: $model.findQ, placement: .toolbar, prompt: "Search Torah")
+        .searchable(text: $model.findQ, placement: .toolbar, prompt: lib.tab == "lib" ? "Search Sefaria" : "Search Torah")
+        .onSubmit(of: .search) { if lib.tab == "lib" { lib.enter(model.findQ) } }
     }
 
     private func find(_ list: [J]) -> [J] {

@@ -45,6 +45,53 @@ extension Notification.Name {
     static let dafType = Notification.Name("dafType")
 }
 
+/// Bold word starts (Aa; web/hl.js H.bionic): the first part of every word drawn heavier, so the eye has a
+/// place to land on each word. A thin outline of the letters' own colour (a stroke), not bold type, so nothing
+/// moves: a book's pages, its place and its highlights stay as they were. One, two, or two in five of a word's
+/// letters, Hebrew's vowel points kept with their letter; not in code. One setting for articles and books.
+enum Bionic {
+    static var on: Bool { UserDefaults.standard.bool(forKey: "bionic") }
+
+    @MainActor static func set(_ v: Bool) {
+        UserDefaults.standard.set(v, forKey: "bionic")
+        NotificationCenter.default.post(name: .dafType, object: nil)
+    }
+
+    private static let word = try! NSRegularExpression(pattern: "\\p{L}[\\p{L}\\p{M}'’]*")
+
+    private static func mark(_ u: Unicode.Scalar) -> Bool {
+        if u == "'" || u == "’" { return true }
+        switch u.properties.generalCategory {
+        case .nonspacingMark, .spacingMark, .enclosingMark: return true
+        default: return false
+        }
+    }
+
+    /// How much of a word is drawn heavier, in UTF-16 units (hl.js bionicEnd).
+    static func end(_ w: String) -> Int {
+        let us = Array(w.unicodeScalars)
+        let n = us.filter { !mark($0) }.count
+        let k = n <= 3 ? 1 : n <= 5 ? 2 : Int((Double(n) * 0.4).rounded(.up))
+        var i = 0, c = 0, units = 0
+        while i < us.count, c < k {
+            units += us[i].utf16.count; i += 1; c += 1
+            while i < us.count, mark(us[i]) { units += us[i].utf16.count; i += 1 }
+        }
+        return units
+    }
+
+    /// The words of `s` marked (when it's on).
+    static func apply(_ s: NSMutableAttributedString) {
+        guard on else { return }
+        let str = s.string as NSString
+        word.enumerateMatches(in: s.string, range: NSRange(location: 0, length: str.length)) { m, _, _ in
+            guard let r = m?.range else { return }
+            if let f = s.attribute(.font, at: r.location, effectiveRange: nil) as? NSFont, f.isFixedPitch { return }
+            s.addAttribute(.strokeWidth, value: -3.5, range: NSRange(location: r.location, length: min(r.length, end(str.substring(with: r)))))
+        }
+    }
+}
+
 /// Themes & Settings (the Aa button), for articles and books, as the page has it: the text bigger
 /// or smaller, Pages or Scroll for a book, six looks (three for the day, three for the night, from
 /// Daf's themes), when light and dark apply, and below them the typeface and the finer settings.
@@ -56,6 +103,7 @@ struct ThemesPanel: View {
     @State private var fontOpen = false
     @State private var fineOpen = false
     @State private var barOpen = false
+    @State private var bionic = Bionic.on
 
     /// The looks: the theme family, whether it's the night's, and its name.
     static let looks = [("daf", false, "Daf"), ("paper", false, "Paper"), ("eink", false, "E-ink"),
@@ -104,7 +152,8 @@ struct ThemesPanel: View {
             if book != nil {
                 DisclosureGroup("Status Bar", isExpanded: $barOpen) { StatusBarSettings().padding(.top, 6) }
             }
-            Button("All Themes…") { AppModel.shared.openSettings(tab: "appearance") }
+            Toggle("Bold Word Starts", isOn: Binding(get: { bionic }, set: { bionic = $0; Bionic.set($0); book?.restyle(look) }))
+            Button("All Themes…") { AppModel.shared.openSettings("appearance") }
                 .buttonStyle(.link)
         }
         .padding(16)

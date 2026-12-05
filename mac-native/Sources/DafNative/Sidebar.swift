@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The sidebar: shown or hidden, and full or mini (its icons) when it shows, kept on this Mac.
-/// ⌘\ and the button at the top left show and hide it; View › Sidebar and Settings › General
+/// ⌘\ and the button at the top left show and hide it; View › Sidebar and Settings › Sidebar
 /// choose full or mini. It stays as it is when something is opened: the list is beside the article,
 /// and the way to the rest of Daf shouldn't go with it.
 @MainActor
@@ -128,18 +128,33 @@ struct Sidebar: View {
 
     /// The row chosen. Listen's pages are rows of their own, but being on one is the Podcasts page at that
     /// category: a show sits under Shows and one of Audiobookshelf's recordings under Recordings, as on the web.
-    private var chosen: Binding<Place?> {
-        Binding(get: {
-            guard model.place == .podcasts else { return model.place }
-            if Side.shared.mini { return .listen("") }
-            switch model.podNav {
-            case .cat(let c): return .listen(c)
-            case .show: return .listen("shows")
-            case .abs: return .listen("recordings")
-            }
-        }, set: { p in
-            if case .listen(let c)? = p { model.podNav = .cat(c); model.place = .podcasts } else { model.place = p }
-        })
+    private var here: Place? {
+        guard model.place == .podcasts else { return model.place }
+        if Side.shared.mini { return .listen("") }
+        switch model.podNav {
+        case .cat(let c): return .listen(c)
+        case .show: return .listen("shows")
+        case .abs: return .listen("recordings")
+        }
+    }
+
+    private func choose(_ p: Place?) {
+        if case .listen(let c)? = p { model.podNav = .cat(c); model.place = .podcasts } else { model.place = p }
+    }
+
+    private var chosen: Binding<Place?> { Binding(get: { here }, set: { choose($0) }) }
+
+    /// The list's own row. SwiftUI's list lights only a row it has drawn, so a page reached another way (⌘K,
+    /// Back, Today, a link) whose row is below the fold, like Listen's in a short window, lit nothing: the
+    /// list scrolls to the row first, and lights it a moment later. What the list itself lets go of (a row
+    /// that's gone) isn't a place to go.
+    @State private var lit: Place?
+
+    private func light(_ h: Place?, _ proxy: ScrollViewProxy) {
+        guard lit != h else { return }
+        guard let h else { lit = nil; return }
+        proxy.scrollTo(h)
+        Task { try? await Task.sleep(nanoseconds: 120_000_000); if here == h, lit != h { lit = h } }
     }
 
     var body: some View {
@@ -173,11 +188,16 @@ struct Sidebar: View {
             .padding(.horizontal, mini ? 4 : 10)
             .padding(.vertical, 8)
         }
+        .modifier(RoomFrame())          // in a room, made of its frame
     }
 
     /// The full sidebar: a list with the tabs as its headings.
     private func list(_ pins: [String]) -> some View {
-        List(selection: chosen) {
+        ScrollViewReader { proxy in list(pins, proxy) }
+    }
+
+    private func list(_ pins: [String], _ proxy: ScrollViewProxy) -> some View {
+        List(selection: $lit) {
             Section("Today") {
                 row(.today, "Today", "sun.max")
                 if let ed = model.today?.o("edition"), ed.b("on") || (ed.i("total") ?? 0) > 0 {
@@ -214,6 +234,8 @@ struct Sidebar: View {
                 }
             }
             Section("Learn") {
+                row(.areas, "Areas", "square.grid.2x2")
+                if model.hasCourses { row(.courses, "Courses", "graduationcap") }
                 row(.highlights, "Highlights", "highlighter")
                 row(.review, "Review", "rectangle.stack")
                 if pins.contains("paper") { pinned("paper") }
@@ -228,6 +250,10 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .onAppear { light(here, proxy) }
+        .onChange(of: here) { _, h in light(h, proxy) }
+        .onChange(of: lit) { _, p in if let p, p != here { choose(p) } }
+        .task { await model.learnCheck() }
     }
 
     /// The mini sidebar: each place's icon with its name under it, in a column of its own making. A list's
@@ -243,7 +269,8 @@ struct Sidebar: View {
             [(.books, "Books", "books.vertical", nil), (.catalog, "All Books", "tablecells", nil)] + pin("manga") + pin("torah"),
             [(.home, "Library", "tray.full", nil)] + pin("shortlist"),
             [(.feed(nil), "Feed", "dot.radiowaves.up.forward", nil)],
-            [(.highlights, "Highlights", "highlighter", nil), (.review, "Review", "rectangle.stack", nil)] + pin("paper"),
+            [(.areas, "Areas", "square.grid.2x2", nil)] + (model.hasCourses ? [(.courses, "Courses", "graduationcap", nil)] : [])
+                + [(.highlights, "Highlights", "highlighter", nil), (.review, "Review", "rectangle.stack", nil)] + pin("paper"),
         ]
         if pins.contains("podcasts") { groups.append([(.listen(""), "Listen", "headphones", nil)]) }
         if model.place == .search { groups.append([(.search, "Search", "magnifyingglass", nil)]) }
@@ -306,9 +333,10 @@ struct Sidebar: View {
         Label(title, systemImage: icon)
             .badge(model.count(p) ?? 0)
             .tag(p)
+            .id(p)
     }
 
-    /// A place that shows only while it's pinned (Preferences › General has the list); a right-click unpins it.
+    /// A place that shows only while it's pinned (Preferences › Sidebar has the list); a right-click unpins it.
     private func pinned(_ key: String) -> some View {
         let p = Side.pinnable.first { $0.0 == key } ?? (key, key.capitalized, Place.today, "pin")
         return row(p.2, p.1, p.3)

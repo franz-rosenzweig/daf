@@ -60,6 +60,15 @@ final class Catalog {
     var chosenBooks: [J] { books.filter { chosen.contains($0.s("id") ?? "") } }
     /// Books whose files are still waiting for their details (Calibre writes them in after each change).
     private(set) var embedPending = 0
+    /// Daf's import folder (⋯ › Imports): how many need me, and how many are waiting.
+    private(set) var importsNeed = 0
+    private(set) var importsWaiting = 0
+
+    func checkImports() async {
+        guard let j = try? await API.shared.json("/api/catalog/imports") else { return }
+        importsNeed = j.a("need").count
+        importsWaiting = j.a("waiting").count
+    }
     @ObservationIgnored private var embedWatch: Task<Void, Never>?
     @ObservationIgnored var scroll: NSPoint?
     @ObservationIgnored private var seq = 0
@@ -389,6 +398,7 @@ struct CatalogPage: View {
     /// Books to remove from Calibre, asked first.
     @State private var removing: [J]?
     @State private var embedding = false
+    @State private var imports = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -473,6 +483,7 @@ struct CatalogPage: View {
                     Button("Export as CSV…") { cat.export() }
                     Toggle("Show Private Books", isOn: Binding(get: { cat.priv }, set: { cat.showPrivate($0) }))
                     Divider()
+                    Button("Imports" + (cat.importsNeed > 0 ? " · \(cat.importsNeed)" : cat.importsWaiting > 0 ? " · \(cat.importsWaiting) Waiting" : "") + "…") { imports = true }
                     Button("Calibre's Trash…") { model.sheet = .calibreTrash }
                     Divider()
                     MoreFoot()                  // the frame's own ⋯ steps back here: one ⋯ a screen
@@ -481,6 +492,10 @@ struct CatalogPage: View {
             }
         }
         .task { await cat.load(facets: cat.side) }
+        .task { await cat.checkImports() }
+        .sheet(isPresented: $imports, onDismiss: { Task { await cat.checkImports() } }) {
+            ImportsSheet { cat.reload() }.environment(model)
+        }
         .alert("Save as a View", isPresented: $naming) {
             TextField("Name", text: $newName)
             Button("Save") {

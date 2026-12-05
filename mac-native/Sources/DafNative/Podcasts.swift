@@ -107,7 +107,7 @@ struct ListeningCat: View {
         VStack(alignment: .leading, spacing: 22) {
             if let l, let ov {
                 if !ov.b("device") && ov.a("subs").isEmpty {
-                    Section2("AntennaPod") { Button("Podcasts in Settings…") { model.openSettings(tab: "connections", at: "podcasts") } }
+                    Section2("AntennaPod") { Button("Podcasts in Settings…") { model.openSettings("podcasts") } }
                 }
                 let going = (l.a("going").map { (t: $0.d("last") ?? 0, e: $0, abs: false) } + (x?.a("going") ?? []).map { (t: $0.d("last") ?? 0, e: $0, abs: true) })
                     .sorted { $0.t > $1.t }

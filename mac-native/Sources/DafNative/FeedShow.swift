@@ -416,7 +416,7 @@ struct FeedsPage: View {
     }
 }
 
-/// Settings › General: what's pinned under Feed, in order, with Hide Pins with Nothing New.
+/// Settings › Sidebar: what's pinned under Feed, in order, with Hide Pins with Nothing New.
 struct FeedPinsSettings: View {
     @Environment(AppModel.self) private var model
     @State private var fm = FeedManage.shared

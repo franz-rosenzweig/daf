@@ -258,6 +258,7 @@ final class SectionText {
         }
         trimEnd()
         string.append(NSAttributedString(string: "\n", attributes: [.font: look.font()]))
+        Bionic.apply(string)
     }
 
     // MARK: the walk

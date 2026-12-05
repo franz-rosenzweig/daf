@@ -295,7 +295,13 @@ enum SelfTest {
         capture("02x-toolbar-feed")
         m.selection = nil
         await go(m, .library("inbox"))
+        if UserDefaults.standard.string(forKey: "SelfTestOnly") == "music" { await music(m); return finish(nil, only: "the frame and Music") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "frame" { return finish(nil, only: "the frame") }
+        if UserDefaults.standard.string(forKey: "SelfTestOnly") == "edition" { await desks(m); return finish(nil, only: "the frame and the Edition's desks") }
+        if UserDefaults.standard.string(forKey: "SelfTestOnly") == "video" { await lectures(m); return finish(nil, only: "the frame, a lecture and View") }
+        if UserDefaults.standard.string(forKey: "SelfTestOnly") == "learn" { await learn(m); return finish(nil, only: "the frame and a course") }
+        if UserDefaults.standard.string(forKey: "SelfTestOnly") == "newer" { await newer(m); return finish(nil, only: "the frame, Bold Word Starts, Imports and Sefaria's library") }
+        if UserDefaults.standard.string(forKey: "SelfTestOnly") == "look" { await look(m); return finish(nil, only: "the frame and the new look") }
         // Library › Articles, with Inbox, Later and Archive
         await go(m, .kind("article"))
         let arts = m.items
@@ -1111,6 +1117,10 @@ enum SelfTest {
                 check(shown && m.reader?.video == nil, "a reel Daf has no video of shows just Open on Instagram (see 69b-reel-link)")
             }
         } else { log("INFO  no sandbox reel (sandbox_more.py makes sbx:reel1)") }
+        await lectures(m)
+        await learn(m)
+        await newer(m)
+        await look(m)
 
         // a podcast episode's page (episodes.py): from where it was left, +30, the speed, where it stops
         // sent back in stretches; its chapters, its transcript marked as it plays, Clip 30s
@@ -1221,7 +1231,7 @@ enum SelfTest {
 
         // Settings
         let shownBefore = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
-        UserDefaults.standard.set("reading", forKey: "prefsTab")
+        UserDefaults.standard.set("reader", forKey: "prefsTab")
         m.showSettings = true
         let prefs = await until(6) { NSApp.windows.contains { $0.isVisible && !shownBefore.contains(ObjectIdentifier($0)) } }
         await pause(2)
@@ -1273,24 +1283,26 @@ enum SelfTest {
 
         check(prefs, "Settings opens", NSApp.windows.map { "'\($0.title)' \($0.isVisible)" }.joined(separator: ", "))
 
-        // the rest of Daf's preferences, each a tab: Account, Connections, AI, Tags, Import
-        for (k, (tab, shot)) in [("account", "52-account"), ("connections", "53-connections"), ("ai", "54-ai"), ("tags", "55-tags"), ("import", "56-import")].enumerated() {
+        // the rest of Daf's preferences, each a page of its own
+        for (k, (tab, shot)) in [("account", "52-account"), ("devices", "52b-devices"), ("phone", "53-phone"), ("ai", "54-ai"), ("tags", "55-tags"), ("import", "56-import")].enumerated() {
             UserDefaults.standard.set(tab, forKey: "prefsTab")
             let before = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
             m.showSettings = true
             let shown = await until(6) { NSApp.windows.contains { $0.isVisible && !before.contains(ObjectIdentifier($0)) } }
-            await pause(k == 1 ? 4 : 2.5)
-            if let w = NSApp.windows.first(where: { $0.isVisible && !before.contains(ObjectIdentifier($0)) }) { capture(shot, w); w.close() }
-            check(shown, "Settings › \(tab.capitalized) opens (see \(shot))")
+            await pause(k == 2 ? 4 : 2.5)
+            var title = ""
+            if let w = NSApp.windows.first(where: { $0.isVisible && !before.contains(ObjectIdentifier($0)) }) { title = w.title; capture(shot, w); w.close() }
+            check(shown, "Settings › \(PrefPage(asked: tab).name) opens (see \(shot))", title)
         }
-        // Connections, at Podcasts: where the Podcasts tab's AntennaPod button sends you
+        // at Podcasts: where the Podcasts page's AntennaPod button sends you
         do {
             let before = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
-            m.openSettings(tab: "connections", at: "podcasts")
+            m.openSettings("podcasts")
             let shown = await until(6) { NSApp.windows.contains { $0.isVisible && !before.contains(ObjectIdentifier($0)) } }
             await pause(4)
-            if let w = NSApp.windows.first(where: { $0.isVisible && !before.contains(ObjectIdentifier($0)) }) { capture("53b-podcasts", w); w.close() }
-            check(shown && UserDefaults.standard.string(forKey: "prefsFocus") == nil, "Settings › Connections opens at Podcasts (see 53b-podcasts)")
+            var title = ""
+            if let w = NSApp.windows.first(where: { $0.isVisible && !before.contains(ObjectIdentifier($0)) }) { title = w.title; capture("53b-podcasts", w); w.close() }
+            check(shown && UserDefaults.standard.string(forKey: "prefsTab") == "podcasts", "Settings opens at Podcasts (see 53b-podcasts)", title)
         }
         UserDefaults.standard.removeObject(forKey: "prefsTab")
         let tagList = (try? await API.shared.json("/api/doc-tags"))?.a("tags") ?? []
@@ -1455,6 +1467,8 @@ enum SelfTest {
         await pause(0.5)
 
         await pdfBook(m)
+        await music(m)
+        await desks(m)
 
         // search
         m.query = "the"
@@ -2199,6 +2213,457 @@ enum SelfTest {
         off.contentView?.layoutSubtreeIfNeeded()
         await pause(1.2)
         if let host = off.contentView { shot(host, name + "-look") }
+    }
+
+    /// A view drawn alone in a window of its own that never comes to the front: a popover's insides, say.
+    static func captureView<V: View>(_ v: V, _ m: AppModel, width: CGFloat, height: CGFloat, _ name: String) async {
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.borderless], backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: v.environment(m).frame(width: width, height: height, alignment: .top).background(Color(nsColor: .windowBackgroundColor)))
+        w.contentView = host
+        host.layoutSubtreeIfNeeded()
+        await pause(1.2)
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent(name + ".png"))
+    }
+
+    /// A lecture (lectures.py) and a video's View (Video.swift), on the sandbox's made-up course
+    /// (sandbox_lectures.py: two 45-second test pictures with a tone and subtitles). The video is muted.
+    static func lectures(_ m: AppModel) async {
+        let id = "lec:393920f5a3e7bf3f"        // Made Up University/Dr. Example/A Test Course/01 A First Lecture.mp4
+        guard let ld = try? await API.shared.json("/api/docs/" + API.enc(id)), ld.b("lecture") else {
+            return log("SKIP  a lecture: this Daf has no made-up course (sandbox_lectures.py)")
+        }
+        let vv = VideoView.shared
+        let was = (vv.mode, vv.caps, vv.dim, vv.rate)
+        vv.mode = .side; vv.caps = true; vv.dim = false; vv.rate = 1
+        defer { (vv.mode, vv.caps, vv.dim, vv.rate) = was }
+        await go(m, .library("inbox"))
+        if !m.items.contains(where: { $0.id == id }) { m.items.insert(Item(ld), at: 0) }
+        m.selection = id
+        let ready = await until(20) { m.reader?.id == id && m.reader?.video?.kind == .lecture && m.reader?.video?.frame != nil && (m.reader?.cues.count ?? 0) >= 1 }
+        guard ready, let r = m.reader, let v = r.video else { return check(false, "a lecture opens natively", m.reader?.error ?? "not ready") }
+        v.av?.isMuted = true
+        v.av?.play()
+        let played = await until(15) { v.playing && v.time > 4 }
+        let captioned = await until(4) { !(v.frame?.cap.text.isEmpty ?? true) }
+        await pause(0.5)
+        capture("90-lecture")
+        check(played && (v.aspect ?? 0) > 1.5 && captioned, "a lecture plays natively, wide, with the line being said over the picture (View › Captions)",
+              String(format: "at %.1f s, %.2f wide to tall: “%@”", v.time, v.aspect ?? 0, v.frame?.cap.text ?? ""))
+        vv.rate = 1.5
+        let faster = await until(3) { abs((v.av?.rate ?? 0) - 1.5) < 0.01 }
+        vv.rate = 1
+        check(faster, "View › Speed plays it at 1.5×", "\(v.av?.rate ?? 0)")
+        // the window as wide as the Mac's screen: at 1280 the pane beside the list is narrower than Side by
+        // side's video already, so Theater has nothing to grow into
+        if let w = window, let scr = w.screen?.visibleFrame {
+            w.setFrame(NSRect(x: scr.minX, y: w.frame.minY, width: min(1900, scr.width), height: w.frame.height), display: true)
+        }
+        await pause(1.2)
+        let side = v.frame?.bounds.width ?? 0
+        vv.mode = .theater
+        await pause(1.2)
+        let big = v.frame?.bounds.width ?? 0
+        capture("91-lecture-theater")
+        vv.mode = .audio
+        await pause(1.2)
+        let bar = (v.frame?.bounds.height ?? 99) <= 2 && v.playing
+        capture("92-lecture-audio")
+        vv.mode = .side
+        window?.setContentSize(NSSize(width: 1280, height: 820))
+        await pause(0.8)
+        check(big > side + 40 && bar, "View › Theater makes it bigger, and Audio leaves only the bar, still playing", "\(Int(side)) → \(Int(big)) wide")
+        vv.dim = true
+        await pause(1.2)
+        let dark = window.map { Theme.isDark($0.effectiveAppearance) } ?? false
+        capture("93-lecture-dim")
+        vv.dim = false
+        check(dark, "View › Dim the Room makes the window dark around the video")
+        v.fullScreen()
+        await pause(2)
+        let full = v.fullScreenNow
+        v.fullScreen()
+        await pause(1.5)
+        check(full && !v.fullScreenNow && v.frame?.window === window, "View › Full Screen takes the frame over the screen, and gives it back")
+        v.av?.pause()
+        await pause(1.5)
+        let at = try? await API.shared.json("/api/docs/" + API.enc(id))
+        check((at?.d("video_at") ?? 0) >= 3 && (at?.d("progress") ?? 0) > 0, "a lecture keeps where it was stopped, and how far it has played",
+              "at \(at?.d("video_at") ?? -1) s, \(at?.d("progress") ?? -1)%")
+        m.selection = nil
+    }
+
+    /// Learn and a course (Learn.swift, Classroom.swift) on the sandbox's made-up course (sandbox_lectures.py, with an
+    /// invented reading list): New Course › Add, the course's band and its classroom's tabs, Pace and Today's row,
+    /// and a moment's link opening the lecture there. The sandbox has no model, so nothing is made.
+    static func learn(_ m: AppModel) async {
+        let folder = "Made Up University/Dr. Example/A Test Course"
+        guard let f = (try? await API.shared.json("/api/courses"))?.a("folders").first(where: { $0.s("folder") == folder }) else {
+            return log("SKIP  Learn's courses: this Daf has no made-up course (sandbox_lectures.py)")
+        }
+        // a run before this one left it a course: taken out, so Add is tried for real
+        if let old = f.s("area") { _ = try? await API.shared.send("DELETE", "/api/areas/" + API.enc(old), nil) }
+        await go(m, .courses)
+        await pause(1.5)
+        capture("94-courses")
+        await captureView(NewCourseSheet { _ in }, m, width: 520, height: 480, "94b-new-course")
+        let r = try? await Learn.addCourse(folder)
+        guard let id = r?.s("area") else { return check(false, "New Course › Add makes the folder a course", "no area") }
+        check(m.hasCourses && r?.i("lectures") == 2, "New Course › Add makes the folder a course, with its two lectures", id)
+        m.place = .area(id)
+        let opened = await until(15) { ClassRoom.shown?.id == id && ClassRoom.shown?.sum != nil }
+        guard opened, let room = ClassRoom.shown else { return check(false, "a course opens as a classroom") }
+        await pause(1)
+        capture("95-course-syllabus")
+        let k = room.course
+        check(k.i("total") == 2 && room.lectures.first?.s("go")?.hasPrefix("read/") == true && room.readings.count == 3
+              && room.readings(for: 1).count == 1 && room.readings(for: 2).count == 1,
+              "a course opens as a classroom: its band, the lectures in order, and each lecture's reading under it",
+              "\(k.i("watched") ?? -1) of \(k.i("total") ?? -1), \(room.readings.count) readings")
+        // Notes: the lecture has a transcript (its subtitles), so Make Study Notes is there
+        room.lec = 1
+        room.tab = .notes
+        let notes = await until(10) { room.works["L1:notes"] != nil }
+        await pause(0.8)
+        capture("96-course-notes")
+        check(notes && room.works["L1:notes"]?.b("transcript") == true, "Notes has a lecture's transcript to make study notes from")
+        room.hw = "L1:homework"
+        room.tab = .homework
+        _ = await until(10) { room.works["L1:homework"] != nil }
+        await pause(0.8)
+        capture("97-course-homework")
+        room.tab = .readings
+        await pause(2)
+        capture("98-course-readings")
+        room.tab = .ask
+        await pause(1)
+        capture("99-course-ask")
+        room.tab = .overview
+        // Pace: every day, one a day → today's lecture on Today
+        var saved = true
+        do { try await Learn.savePace(id, ["days": [0, 1, 2, 3, 4, 5, 6], "per": 1, "finish": NSNull()]) } catch { saved = false }
+        let paced = (try? await API.shared.json("/api/areas/" + API.enc(id)))?.o("course")?.o("pace")
+        let today = try? await API.shared.json("/api/today")
+        let row = today?.a("courses").first { $0.s("area") == id }
+        check(saved && paced?.list("days").count == 7 && row != nil, "Pace saves, and Today has the course's lecture for today",
+              row.map { CourseTodayRows.words($0) } ?? "no row")
+        await go(m, .today)
+        await pause(1.5)
+        capture("99b-course-today")
+        // a moment's link: the lecture opens in a window of its own, at that moment
+        let lec = room.lectures.first
+        Learn.open(go: (lec?.s("go") ?? "") + "/t:12", m)
+        let there = await until(20) { ReaderModel.routed?.video?.kind == .lecture && abs((ReaderModel.routed?.video?.time ?? 0) - 12) < 2 }
+        check(there, "a moment's link opens the lecture at that moment", String(format: "at %.1f s", ReaderModel.routed?.video?.time ?? -1))
+        ReaderModel.routed?.video?.stop()
+        closeOthers()
+        _ = try? await Learn.savePace(id, ["clear": true])
+        _ = try? await API.shared.send("DELETE", "/api/areas/" + API.enc(id), nil)
+        await m.learnCheck()
+    }
+
+    /// What the web got late in November, on the Mac: Bold Word Starts (Looks.swift Bionic), ⋯ › Imports in All Books
+    /// (ImportsSheet) and Sefaria's library (Sefaria.swift). Sefaria's own site answers the library's questions.
+    /// The new look (Look.swift): a book's own colour on Today, Books, its page and Highlights, the lines
+    /// where I left off, the week and the years on Stats, and each Room's materials on the page and the
+    /// sidebar. The theme is put back as it was.
+    static func look(_ m: AppModel) async {
+        // the colour from a picture: a blue cover gives two blues, the darker first
+        let blue: [String]? = {
+            let w = 12, h = 18
+            guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            ctx.setFillColor(CGColor(srgbRed: 0.13, green: 0.31, blue: 0.75, alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            return ctx.makeImage().flatMap { CoverTint.shades($0) }
+        }()
+        let b1 = blue.map { Theme.rgb($0[0]) }, b2 = blue.map { Theme.rgb($0[1]) }
+        check((b1?.blueComponent ?? 0) > (b1?.redComponent ?? 1) && (b2?.brightnessComponent ?? 0) > (b1?.brightnessComponent ?? 1),
+              "a cover's colour is its strongest hue at two depths", blue?.joined(separator: " ") ?? "none")
+        // a room's material is the page's noise: wood grain made here, not blank, and the same each time
+        let g1 = Texture.grainH.make(), g2 = Texture.grainH.make()
+        let d1 = g1?.tiffRepresentation, d2 = g2?.tiffRepresentation
+        var lit = 0
+        if let cg = g1?.cgImage(forProposedRect: nil, context: nil, hints: nil), let data = cg.dataProvider?.data as Data? {
+            for i in stride(from: 3, to: data.count, by: 4 * 97) where data[i] > 8 { lit += 1 }
+        }
+        check(g1 != nil && d1 == d2 && lit > 20, "a room's wood grain is made on the Mac from the page's noise", "\(lit) of \((d1?.count ?? 0) / (4 * 97)) samples show grain")
+        // Today: the panel for the book read last, in its colour, with the lines where I left off
+        await go(m, .today)
+        let ready = await until(15) { m.today != nil }
+        let hero = m.today.flatMap { TodayHero.book($0) }
+        var ex = ""
+        if let id = hero?.s("id") {
+            ex = (try? await API.shared.json("/api/books/" + API.enc(id) + "/excerpt"))?.s("text") ?? ""
+            var tint: (Color, Color)?
+            if hero?.b("has_cover") == true { tint = await CoverTint.book(id) }
+            await pause(2.5)
+            capture("90-today")
+            check(ready && (hero?.b("has_cover") != true || tint != nil), "Today opens on the book read last, in its cover's colour",
+                  (hero?.b("has_cover") == true ? (UserDefaults.standard.stringArray(forKey: "tint." + id)?.joined(separator: " ") ?? "no colour") : "no cover") + "; \(ex.count) characters where I left off")
+        } else {
+            await pause(2)
+            capture("90-today")
+            log("INFO  Today: no book on the nightstand, so the panel has the day")
+        }
+        // Stats: the week and the years, moved from Today
+        await go(m, .stats)
+        await pause(3)
+        capture("90a-stats-years")
+        // Books: Reading Now; a book's page in its colour
+        await go(m, .books)
+        let stand = await until(15) { m.bookSections.first?.0 == "Nightstand" }
+        await pause(2)
+        capture("90b-books")
+        check(!stand || m.bookSections.first?.1.first != nil, "Books has the nightstand's first book as Reading Now", m.bookSections.first.map { $0.0 + ": " + PaperPages.short($0.1.first?.title) } ?? "no sections")
+        if let id = m.bookSections.first?.1.first?.id ?? hero?.s("id") {
+            m.showBook(id)
+            await pause(3)
+            capture("90c-book-page")
+        }
+        await go(m, .highlights)
+        await pause(2.5)
+        capture("90d-highlights")
+        // the Rooms, by day, and the Rustic library by night too; then the theme as it was
+        let th = Theme.shared, was = (th.mode, th.light, th.dark)
+        for room in ["wood", "rustic", "gothic", "cyber"] {
+            th.choose(mode: "light", light: room)
+            await go(m, .today)
+            let made = await until(20) {
+                switch room {
+                case "wood": return Materials.shared.image(.grainH) != nil
+                case "rustic": return Materials.shared.image(.leather) != nil && Materials.shared.image(.mottle) != nil
+                case "gothic": return Materials.shared.image(.stone) != nil && Materials.shared.image(.ashlar) != nil
+                default: return true
+                }
+            }
+            await pause(2)
+            capture("91-room-" + room)
+            await captureSidebar("91-room-" + room + "-side", m)
+            check(made && th.palette(dark: false).room == room, "the " + room + " room: its wall behind the cards and its frame as the sidebar")
+        }
+        th.choose(mode: "dark", dark: "rustic")
+        await pause(2.5)
+        capture("91-room-rustic-dark")
+        th.choose(mode: was.0, light: was.1, dark: was.2)
+        await pause(1)
+
+        // 1d: Preferences one page at a time, the pages down the left with a search, Devices & extension its own
+        let found = PrefPage.allCases.filter { $0.matches("token") }
+        check(found == [.devices, .phone] && PrefPage.allCases.filter { $0.matches("zzz") }.isEmpty && PrefPage(asked: "connections") == .phone,
+              "Preferences' search finds a page by what's on it", found.map(\.rawValue).joined(separator: ", "))
+        UserDefaults.standard.set("devices", forKey: "prefsTab")
+        let before = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
+        m.showSettings = true
+        _ = await until(6) { NSApp.windows.contains { $0.isVisible && !before.contains(ObjectIdentifier($0)) } }
+        await pause(2.5)
+        if let w = NSApp.windows.first(where: { $0.isVisible && !before.contains(ObjectIdentifier($0)) }) {
+            func table(_ v: NSView) -> NSTableView? { (v as? NSTableView) ?? v.subviews.lazy.compactMap(table).first }
+            let rows = w.contentView.flatMap(table)?.numberOfRows ?? 0
+            capture("92-prefs-devices", w)
+            check(rows >= PrefPage.allCases.count && w.title == "Devices & extension", "Preferences: every page down the left, Devices & extension open by itself (see 92)", "\(rows) rows, '\(w.title)'")
+            UserDefaults.standard.set("keyboard", forKey: "prefsTab")
+            await pause(1.5)
+            capture("92b-prefs-keyboard", w)
+            check(w.title == "Keyboard", "another page opens in its place (see 92b)", w.title)
+            UserDefaults.standard.set("appearance", forKey: "prefsTab")
+            await pause(1.5)
+            capture("92c-prefs-appearance", w)
+            w.close()
+        } else {
+            check(false, "Preferences: every page down the left, Devices & extension open by itself", "no window")
+        }
+        UserDefaults.standard.removeObject(forKey: "prefsTab")
+    }
+
+    static func newer(_ m: AppModel) async {
+        // Bold Word Starts: a stroke over the first part of each word, nothing moved
+        await go(m, .kind("article"))
+        // a real article: the self-test's own saved links (example.com) have no text to mark
+        if let a = m.items.first(where: { !$0.isBook && !($0.j.s("url") ?? "").contains("example.com") && ($0.j.i("words") ?? 1000) > 200 }) {
+            m.selection = a.id
+            let shown = await until(15) { m.reader?.id == a.id && (m.reader?.storage.length ?? 0) > 200 }
+            let len = m.reader?.storage.length ?? 0
+            Bionic.set(true)
+            func strokes() -> Int {
+                var n = 0
+                if let st = m.reader?.storage { st.enumerateAttribute(.strokeWidth, in: NSRange(location: 0, length: st.length)) { v, _, _ in if v != nil { n += 1 } } }
+                return n
+            }
+            let on = await until(5) { strokes() > 20 }
+            await pause(0.8)
+            capture("88-bold-word-starts")
+            let same = m.reader?.storage.length == len
+            Bionic.set(false)
+            let off = await until(5) { strokes() == 0 }
+            check(shown && on && off && same, "Aa › Bold Word Starts draws the first part of each word heavier, and goes again", "\(strokes()) marked after")
+            m.selection = nil
+        } else { log("SKIP  Bold Word Starts: no article") }
+        // ⋯ › Imports: what Daf's import folder needs me for, what's waiting, what came in
+        let imp = try? await API.shared.json("/api/catalog/imports")
+        await captureView(ImportsSheet {}, m, width: 640, height: 520, "89-imports")
+        check(imp?.raw["need"] != nil && imp?.raw["waiting"] != nil && imp?.raw["done"] != nil, "⋯ › Imports reads Daf's import folder",
+              "\(imp?.a("need").count ?? -1) need me, \(imp?.a("waiting").count ?? -1) waiting, \(imp?.a("done").count ?? -1) added")
+        // Sefaria's library: the shelves, a book's chapters, a chapter in the reader with its verses' connections
+        let lib = SefariaLib.shared, tab = lib.tab
+        await go(m, .torah)
+        lib.tab = "lib"
+        lib.trail = []
+        lib.spot = .shelf([])
+        let shelves = await until(25) { lib.shelf?.a("items").isEmpty == false && lib.shelf?.a("path").isEmpty == true }
+        guard shelves else { lib.tab = tab; return log("SKIP  Sefaria's library: Sefaria didn't answer") }
+        capture("87-sefaria-library")
+        lib.go(.book("Genesis"))
+        let book = await until(25) { lib.book?.s("title") == "Genesis" }
+        await pause(1)
+        capture("87b-sefaria-book")
+        check(book && lib.book?.o("node")?.strings("secs").count == 50, "Torah › Library has Sefaria's shelves, and a book its chapters",
+              "\(lib.shelf?.a("items").count ?? 0) shelves; Genesis \(lib.book?.o("node")?.strings("secs").count ?? 0) chapters")
+        await lib.open("Genesis 2")
+        let opened = await until(25) { m.reader?.doc?.o("sefaria")?.s("ref") == "Genesis 2" && (m.reader?.storage.length ?? 0) > 500 && m.reader?.textView != nil }
+        await pause(1)
+        capture("87c-sefaria-chapter")
+        var verses: [(String, NSRange)] = [], links: [String] = []
+        if let st = m.reader?.storage {
+            st.enumerateAttribute(.dafVerse, in: NSRange(location: 0, length: st.length)) { v, r, _ in if let v = v as? String { verses.append((v, r)) } }
+            st.enumerateAttribute(.dafSefaria, in: NSRange(location: 0, length: st.length)) { v, _, _ in if let v = v as? String { links.append(v) } }
+        }
+        check(opened && verses.count >= 20 && Set(links) == ["open:Genesis 1", "book:Genesis", "open:Genesis 3"],
+              "a chapter from Sefaria opens beside the Library, its verse numbers live, the chapters on either side and its book under it",
+              "\(verses.count) verses; " + links.joined(separator: ", "))
+        if let v = verses.first, let tv = m.reader?.textView {
+            let ref = v.0
+            tv.connections(ref, v.1)
+            let pop = await until(20) { NSApp.windows.contains { $0.className.contains("Popover") && $0.isVisible } }
+            await pause(4)
+            if let w = NSApp.windows.first(where: { $0.className.contains("Popover") && $0.isVisible }) { capture("87d-sefaria-connections", w) }
+            let ls = try? await API.shared.json("/api/sefaria/links?ref=" + API.enc(ref))
+            check(pop && (ls?.a("cats").count ?? 0) > 0, "a verse number opens its connections", "\(ref): " + (ls?.a("cats").compactMap { $0.s("cat") }.joined(separator: ", ") ?? ""))
+            NSApp.windows.filter { $0.className.contains("Popover") }.forEach { $0.close() }
+        }
+        // the search: a ref to read, books and shelves by name
+        m.findQ = "Psalms 23"
+        let found = await until(20) { lib.found?.s("ref") != nil }
+        await pause(0.5)
+        capture("87e-sefaria-search")
+        check(found, "Search Sefaria finds a chapter by its name", lib.found?.s("ref") ?? "nothing")
+        m.findQ = ""
+        lib.tab = tab
+        m.selection = nil
+        m.held = nil
+    }
+
+    /// The Edition's news desks (Edition.swift, TasteView): a Mix row for each after Torah, 0 to 3, saved on its own.
+    /// The sandbox's desks are made up (sandbox.sh), since the real ones are his own places.
+    static func desks(_ m: AppModel) async {
+        let t = try? await API.shared.json("/api/edition/taste")
+        let had = TasteView.desks(t?.o("settings")?.raw ?? [:])
+        guard let first = had.first else { return log("SKIP  the Edition's desks: this Daf has none") }
+        await captureView(TasteView(), m, width: 760, height: 2600, "86-taste-desks")
+        check(had.count >= 2, "the Taste page's Mix has a row for each news desk", had.map { "\($0.name) \($0.at)" }.joined(separator: ", "))
+        let n = first.at == 3 ? 2 : first.at + 1
+        let back = try? await TasteView.saveDesk(first.key, n)
+        let now = TasteView.desks((try? await API.shared.json("/api/edition/taste"))?.o("settings")?.raw ?? [:])
+        check(TasteView.desks(back ?? [:]).first { $0.key == first.key }?.at == n && now.first { $0.key == first.key }?.at == n
+              && now.filter { $0.key != first.key }.map(\.at) == had.filter { $0.key != first.key }.map(\.at),
+              "a desk's step saves on its own, and the others stay as they were", "\(first.name): \(first.at) → \(n)")
+        _ = try? await TasteView.saveDesk(first.key, first.at)
+    }
+
+    /// Music (Music.swift, MusicPage.swift) against the sandbox's made-up music: tones under invented names
+    /// (sandbox_music.py), so no real track shows in a picture. The players are muted.
+    static func music(_ m: AppModel) async {
+        let mu = Music.shared
+        mu.muted = true
+        guard await mu.load(again: true) else { return log("SKIP  Music: this Daf has no music") }
+        check(mu.moods.count >= 3 && !mu.albums.isEmpty, "Music has its moods and albums", mu.moods.compactMap { $0.s("id") }.joined(separator: ", ") + " · \(mu.albums.count) albums")
+        await go(m, .today)
+        await pause(1.5)
+        capture("80-music-today")
+        // Play on Today's row: no book open, so it plays beside the Kindle or a paper book
+        if mu.on { mu.turn(false); await pause(2) }
+        mu.turn(true)
+        let playing = await until(30) { mu.cur != nil && mu.playingNow.contains(true) }
+        check(playing && mu.beside && mu.going, "Play on Today's Music row starts a track with no book open", mu.cur?.s("title") ?? "nothing")
+        capture("80b-music-today-playing")
+        // a mood picked: a track from it, the last one fading out under it
+        let mood = mu.moods.first(where: { $0.s("id") == "epic" })?.s("id") ?? mu.moods.last?.s("id") ?? ""
+        mu.mood(mood)
+        let changed = await until(15) { mu.cur?.strings("moods").contains(mood) == true }
+        await pause(2.5)
+        let g = mu.gains, p = mu.playingNow
+        check(changed && g.contains(1) && g.contains(0) && p.filter { $0 }.count == 1, "picking a mood fades over to a track from it",
+              "\(mood): \(mu.cur?.s("title") ?? "-"), gains \(g.map { String(format: "%.2f", $0) }), playing \(p)")
+        let before = mu.cur?.s("id")
+        mu.skip()
+        let skipped = await until(15) { mu.cur?.s("id") != before && mu.cur != nil }
+        check(skipped, "Next plays another", mu.cur?.s("title") ?? "-")
+        mu.mood(mood)                                   // no mood picked again
+        await pause(1.2)
+        // Auto: the scene says what fits, and a track that fits plays. With no book open the music follows the
+        // Kindle's page, so the scene is the one Daf has for it; a made-up one only when that one has no music
+        mu.setAuto(true)
+        let kindle = await until(8) { mu.want != nil }
+        if !kindle { mu.scene(J(["state": "ready", "music": ["tags": ["rain", "night"], "energy": 1]])) }
+        let fits = { mu.want.map { w in mu.cur.map { w.tags.isEmpty || $0.strings("tags").contains(where: w.tags.contains) } ?? false } ?? false }
+        let fit = await until(15) { fits() }
+        check(fit, "with Auto, the scene's music picks what plays",
+              "\(kindle ? "the Kindle's scene" : "a made-up scene") wants \(mu.want?.tags ?? []): \(mu.cur?.s("title") ?? "-") \(mu.cur?.strings("tags") ?? [])")
+        mu.setAuto(false)
+        // an album, in its order
+        if let al = mu.albums.first(where: { ($0.i("n") ?? 0) >= 3 }), let aid = al.s("id") {
+            let order = ((try? await API.shared.json("/api/music/albums/" + aid))?.a("tracks") ?? []).compactMap { $0.s("id") }
+            mu.album(aid)
+            let inAlbum = await until(15) { mu.cur?.s("album_id") == aid }
+            let first = order.firstIndex(of: mu.cur?.s("id") ?? ""), then = order.firstIndex(of: mu.queued.first?.s("id") ?? "")
+            check(inAlbum && first == 0 && then == 1, "an album plays from its first track, in its order", "track \((first ?? -2) + 1), then \((then ?? -2) + 1) of \(order.count)")
+            await captureView(MusicMenu(), m, width: 330, height: 420, "81-music-menu")
+            // the playing track, as I say it is: a mood of my own, then taken off again
+            mu.page = .track
+            await captureView(MusicMenu().onAppear { Music.shared.page = .track }, m, width: 330, height: 520, "82-music-track")
+            mu.page = .main
+            await mu.newWord("moods", "selftest")
+            let said = mu.moods.contains { $0.s("id") == "selftest" }
+            await mu.trackMood("selftest")
+            let unsaid = !mu.moods.contains { $0.s("id") == "selftest" }
+            check(said && unsaid, "a mood of my own on the playing track, and taken off again", "\(said), \(unsaid)")
+            // Not for reading: kept off, and the next one plays
+            let off = mu.cur?.s("id") ?? ""
+            await mu.notForReading()
+            let tracks = (try? await API.shared.json("/api/music/albums/" + aid))?.a("tracks") ?? []
+            check(mu.cur?.s("id") != off && tracks.first { $0.s("id") == off }?.b("off") == true, "Not for Reading keeps a track off, and the next plays", mu.cur?.s("title") ?? "-")
+            _ = try? await API.shared.send("POST", "/api/music/tracks/" + off, ["off": false])       // the sandbox as it was
+            mu.album(nil)
+        } else { check(false, "an album to play") }
+        // Radio: a station of my own, listed, and taken off again (nothing is played from the web)
+        await mu.loadStations()
+        let added = await mu.addStation(name: "Self-test Radio", url: "https://radio.example.com/stream.mp3")
+        let listed = mu.stations?.first { $0.s("name") == "Self-test Radio" }
+        if let id = listed?.s("id") { await mu.removeStation(id) }
+        check(added && listed != nil && mu.stations?.contains { $0.s("name") == "Self-test Radio" } == false, "Radio: a station added, listed and taken off", "\(mu.stations?.count ?? -1) left")
+        // the Music page: every album, the unsorted ones too
+        await go(m, .music)
+        let all = (try? await API.shared.json("/api/music/albums"))?.a("albums") ?? []
+        await pause(2)
+        capture("83-music-page")
+        check(all.count > mu.albums.count && all.contains { !$0.b("sorted") }, "the Music page has every album, the unsorted ones too", "\(all.count) albums, \(all.filter { !$0.b("sorted") }.count) not sorted")
+        // Stop: both players quiet
+        mu.turn(false)
+        let quiet = await until(5) { mu.cur == nil && !mu.playingNow.contains(true) }
+        check(quiet && !mu.going, "Stop fades the music out")
+        // in a book: Music on for books plays while one is open, and stops with it
+        UserDefaults.standard.set(true, forKey: "musicOn")
+        m.openRoute = "#ebook/" + API.enc("cal:45")
+        let inBook = await until(45) { mu.open && mu.cur != nil && mu.playingNow.contains(true) && !mu.beside }
+        await pause(1)
+        if let w = BookModel.last?.pages?.window { capture("84-music-book", w) }
+        await captureView(SoundMenu(), m, width: 330, height: 600, "85-sound-menu-music")
+        closeOthers()
+        let stopped = await until(8) { !mu.open && mu.cur == nil }
+        check(inBook && stopped, "Music on for books plays while a book is open, and stops with it", "\(inBook), \(stopped)")
+        UserDefaults.standard.set(false, forKey: "musicOn")
+        await go(m, .today)
     }
 
     static func finish(_ why: String?, only: String? = nil) {

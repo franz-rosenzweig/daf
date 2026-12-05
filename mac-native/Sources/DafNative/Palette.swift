@@ -23,16 +23,13 @@ struct PaletteSheet: View {
     }
 
     private static let places: [(String, Place)] = [
-        ("Today", .today), ("Edition", .edition), ("Recents", .recents), ("Feeds", .feeds), ("All Books", .catalog), ("Daily Review", .review), ("Home", .home), ("Inbox", .library("inbox")), ("Later", .library("later")),
+        ("Today", .today), ("Edition", .edition), ("Recents", .recents), ("Music", .music), ("Areas", .areas), ("Courses", .courses), ("Feeds", .feeds), ("All Books", .catalog), ("Daily Review", .review), ("Home", .home), ("Inbox", .library("inbox")), ("Later", .library("later")),
         ("Shortlist", .shortlist), ("Archive", .library("archive")), ("All Feeds", .feed(nil)), ("Books", .books), ("Manga", .manga),
         ("Highlights", .highlights), ("Stats", .stats), ("Torah", .torah), ("Recovery", .recovery), ("Podcasts", .podcasts),
         ("Paper Pages", .paper), ("Sources", .sources),
     ] + Place.kinds.map { ($0.1, .kind($0.0)) }
-    private static let settings: [(String, String)] = [
-        ("Settings", "general"), ("Reading Settings", "reading"), ("Goals", "goals"), ("Account", "account"),
-        ("Phone, Podcasts and Hardcover", "connections"), ("Newsletters and the Morning Email", "connections"),
-        ("AI Settings", "ai"), ("Library Tags", "tags"), ("Import from Another App", "import"),
-    ]
+    /// Preferences and each of its pages.
+    private static let settings: [(String, String)] = [("Preferences", "account")] + PrefPage.groups.flatMap(\.1).map { ($0.name, $0.rawValue) }
 
     private var rows: [Row] {
         let term = q.trimmingCharacters(in: .whitespaces)
@@ -43,8 +40,8 @@ struct PaletteSheet: View {
         }
         for (label, p) in Self.places where has(label) { add(label, "Go to") { model.place = p } }
         for (cat, label, _) in Sidebar.listen where has(label) { add(label, "Go to") { model.podNav = .cat(cat); model.place = .podcasts } }
-        for (label, tab) in Self.settings where has(label) {
-            add(label, "Go to") { UserDefaults.standard.set(tab, forKey: "prefsTab"); model.showSettings = true }
+        for (label, page) in Self.settings where has(label) {
+            add(label, "Preferences") { model.openSettings(page) }
         }
         let acts: [(String, () -> Void)] = [
             ("Add a Link, a Book or a PDF", { model.sheet = .addLink }), ("Log Paper Minutes", { model.sheet = .paper }),
@@ -117,7 +114,10 @@ struct PaletteSheet: View {
             }
         }
         .frame(width: 640, height: 480)
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            if let seed = model.paletteSeed { q = seed; model.paletteSeed = nil }   // (a course's reading: Find)
+        }
         .onChange(of: q) { _, _ in index = 0 }
         .task(id: q) {
             let term = q.trimmingCharacters(in: .whitespaces)
@@ -171,7 +171,7 @@ struct PaletteSheet: View {
 struct ShortcutsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    private static let groups: [(String, [(String, String)])] = [
+    static let groups: [(String, [(String, String)])] = [
         ("Everywhere", [("⌘K", "Search everything, or go somewhere"), ("⌘1 to ⌘8", "Today, Review, Library, Feed, Highlights, Books, Manga, Stats"), ("⌘[ and ⌘]", "Back and Forward"),
                         ("⌘L", "Add a link, a book or a PDF"), ("⌘V", "Add the link or the files copied (nothing to paste into)"),
                         ("⇧⌘P", "Log paper minutes"), ("⌘R", "Refresh"), ("⌘Z", "Undo")]),

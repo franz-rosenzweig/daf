@@ -15,6 +15,10 @@ enum Place: Hashable {
     case today
     case edition                      // the day's paper (Edition.swift)
     case recents                      // what was read, watched and listened to, a day at a time (Recents.swift)
+    case areas                        // Learn › Areas (Learn.swift)
+    case courses                      // Learn › Courses: the areas that are courses
+    case area(String)                 // an area's page, or a course's (its classroom)
+    case music                        // every album in the music catalogue, to hear and sort into moods (MusicPage.swift)
     case home                         // the Library's home: its shelves
     case review
     case library(String)              // inbox, later, archive
@@ -39,7 +43,15 @@ enum Place: Hashable {
     case search
 
     /// A page of its own across the window (sidebar and page), rather than a list and what's open.
-    var isPage: Bool { self == .today || self == .edition || self == .recents || self == .feeds || self == .catalog || self == .review || self == .stats || self == .podcasts || self == .sources || self == .home || self == .recovery }
+    var isPage: Bool { isLearn || self == .today || self == .edition || self == .recents || self == .music || self == .feeds || self == .catalog || self == .review || self == .stats || self == .podcasts || self == .sources || self == .home || self == .recovery }
+
+    /// Learn's own pages: Areas, Courses, and an area's or a course's page.
+    var isLearn: Bool {
+        switch self {
+        case .areas, .courses, .area: return true
+        default: return false
+        }
+    }
 
     /// A list of the Library's (Inbox, Later, Archive, or a kind).
     var isLibrary: Bool {
@@ -58,6 +70,10 @@ enum Place: Hashable {
         case .today: return "Today"
         case .edition: return "Edition"
         case .recents: return "Recents"
+        case .areas: return "Areas"
+        case .courses: return "Courses"
+        case .area: return "Learn"
+        case .music: return "Music"
         case .listen(let c): return PodcastCategories.cats.first { $0.0 == c }?.1 ?? "Podcasts"
         case .home: return "Home"
         case .review: return "Review"
@@ -297,6 +313,15 @@ final class AppModel {
     var sheet: Sheet?
     /// A route to open in a window of its own ("#ebook/…", "#mread/…"), from code (menus, the self-test).
     var openRoute: String?
+    /// Learn › Courses shows once Daf has a lecture folder or a course (GET /api/areas "courses").
+    var hasCourses = false
+    /// Words the search palette opens with.
+    var paletteSeed: String?
+
+    func learnCheck() async {
+        guard let j = try? await API.shared.json("/api/areas") else { return }
+        hasCourses = j.b("courses") || j.a("areas").contains { $0.b("course") }
+    }
     /// Where the Podcasts page is: a category, a show (its feed), or one of Audiobookshelf's recordings.
     var podNav: PodNav = .cat("") {
         didSet {
@@ -494,7 +519,7 @@ final class AppModel {
                 items = []
             case .recovery:
                 items = []
-            case .review, .highlights, .stats, .podcasts, .listen, .sources, .edition, .recents, .feeds, .catalog:
+            case .review, .highlights, .stats, .podcasts, .listen, .sources, .edition, .recents, .music, .feeds, .catalog, .areas, .courses, .area:
                 items = []
             case .manga:
                 let j = try await API.shared.json("/api/manga")
@@ -821,7 +846,7 @@ final class AppModel {
             if let i = items.firstIndex(where: { $0.id == item.id }) {
                 let next = items.indices.contains(i + 1) ? items[i + 1].id : (i > 0 ? items[i - 1].id : nil)
                 items.remove(at: i)
-                // as Mail does: the next one opens (Settings › Reading turns it off)
+                // as Mail does: the next one opens (Settings › Reader turns it off)
                 if selection == item.id { selection = (UserDefaults.standard.object(forKey: "autoAdvance") as? Bool ?? true) ? next : nil }
             }
             counts = try? await API.shared.json("/api/docs/counts")
@@ -866,7 +891,7 @@ final class AppModel {
         } catch { self.error = error.localizedDescription }
     }
 
-    /// The places pinned in the sidebar, changed here (Settings › Reading › Sidebar): kept with today's settings.
+    /// The places pinned in the sidebar, changed here (Settings › Sidebar): kept with today's settings.
     func pinned(_ keys: [String]) {
         guard var t = today?.raw else { return }
         var s = t["settings"] as? [String: Any] ?? [:]
@@ -893,6 +918,9 @@ final class AppModel {
         case "edition":
             place = .edition
             NSApp.activate()
+        case "learn":
+            place = parts.count < 2 ? .areas : parts[1] == "courses" ? .courses : .area(parts[1])
+            NSApp.activate()
         case "feeds":
             place = .feeds
             NSApp.activate()
@@ -909,10 +937,9 @@ final class AppModel {
         }
     }
 
-    /// Settings at a tab, scrolled to a section there ("podcasts" in Connections).
-    func openSettings(tab: String, at section: String? = nil) {
-        UserDefaults.standard.set(tab, forKey: "prefsTab")
-        UserDefaults.standard.set(section, forKey: "prefsFocus")
+    /// Settings at one of its pages (PrefPage: "appearance", "podcasts"…).
+    func openSettings(_ page: String) {
+        UserDefaults.standard.set(page, forKey: "prefsTab")
         showSettings = true
     }
 

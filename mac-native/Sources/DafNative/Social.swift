@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Settings › Connections › AniList, as the page has it (web/anilist.js).
+// Settings › AniList, as the page has it (web/anilist.js).
 
 /// AniList: the sign-in Daf's manga tracker sets your progress on AniList with, every hour.
 /// Connect opens AniList in the browser, which comes back to Daf's own page.
@@ -12,8 +12,6 @@ struct AniListSection: View {
 
     var body: some View {
         Section {
-            Text("Every hour Daf's manga tracker works out how far you've read each series (on the Kindle, in Daf, in Komga) and sets it on AniList, turning volumes into chapters. It never lowers what AniList has.")
-                .font(.callout).foregroundStyle(.secondary)
             if let s {
                 LabeledContent {
                     if s.s("client_id") != nil {
@@ -59,8 +57,7 @@ struct AniListSection: View {
                     .textSelection(.enabled)
                 }
             } else { ProgressView().controlSize(.small) }
-        } header: { Text("AniList") }
-        .id("anilist")
+        }
         .task { await load() }
     }
 

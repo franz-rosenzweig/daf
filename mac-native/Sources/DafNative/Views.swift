@@ -16,6 +16,10 @@ struct MainView: View {
         case .today: TodayView()
         case .edition: EditionView()
         case .recents: RecentsView()
+        case .areas: AreasPage()
+        case .courses: CoursesPage()
+        case .area(let id): AreaPage(id: id)
+        case .music: MusicPage()
         case .feeds: FeedsPage()
         case .catalog: CatalogPage()
         case .review: ReviewView()
@@ -65,7 +69,7 @@ struct MainView: View {
                 } detail: {
                     page
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .themed()
+                        .themed(page: true)
                         .toolbar { FrameNav() }
                         .overlay(FrameTail())
                 }
@@ -179,6 +183,13 @@ struct ItemList: View {
         @Bindable var model = model
         List(selection: $model.multi) {
             if model.place == .books {
+                // the first book on the nightstand, as a panel in its own colour (the new look's Reading Now)
+                if model.findWords.isEmpty, let first = model.bookSections.first, first.0 == "Nightstand", let b = first.1.first {
+                    ReadingNow(book: b.j)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 14, trailing: 10))
+                        .selectionDisabled()
+                }
                 ForEach(model.bookSections, id: \.0) { title, list in
                     Section(title) { ForEach(list) { item in ItemRow(item: item).tag(item.id) } }
                 }
@@ -558,6 +569,7 @@ struct Detail: View {
                         }
                         .help(item.whereIn == "feed" ? "Mark seen (E)" : "Done: to the Archive (E)")
                     }
+                    MusicButton()
                     Menu { ReaderMore(item: item) } label: { Label("More", systemImage: "ellipsis.circle") }
                         .help("More actions")
                     Button { model.showInspector.toggle() } label: { Label("Notebook", systemImage: "sidebar.right") }

@@ -33,18 +33,22 @@ final class SoundBed {
 
     // MARK: in the book reader
 
-    /// A book opened: with Sound on, its scene plays from the first page it shows.
+    /// A book opened: with Sound on, its scene plays from the first page it shows; Music plays while it's open.
     func open(_ b: BookModel) {
         if let old = book, old !== b { closed(old) }
         book = b
         answer = nil
         if on && mode != .kindle { mode = .book }
+        Music.shared.opened()
         moved(b)
     }
 
+    /// The scene is asked for while Sound plays it, or while my music follows it (Music's Auto).
+    private var following: Bool { mode == .book || (mode != .kindle && Music.shared.follows) }
+
     /// The pages settled: a moment later, ask for the scene there.
     func moved(_ b: BookModel) {
-        guard b === book, mode == .book else { return }
+        guard b === book, following else { return }
         ask(after: 1.2)
     }
 
@@ -54,6 +58,26 @@ final class SoundBed {
         if mode == .book { hush(); mode = nil }
         book = nil
         answer = nil
+        Music.shared.closed()
+    }
+
+    /// Ask now, since who follows the scene changed (Music): the open book's, or with none open the Kindle's.
+    func scene() {
+        if book != nil && following { ask(after: 0) }
+        kindleLoop()
+    }
+
+    /// Music came or went: the scene's own music loops out of the mix, or back in.
+    func remix() {
+        if mode == .book, let r = answer, r.s("state") == "ready" { mix(sounds(of: r)) }
+    }
+
+    /// With my own music playing, the scene's music loops stay out: two musics at once would clash.
+    private func sounds(of r: J) -> [String: Double] {
+        let all = r.o("sounds")?.raw.compactMapValues { ($0 as? NSNumber)?.doubleValue } ?? [:]
+        let tunes = r.strings("tunes")
+        guard Music.shared.going, !tunes.isEmpty else { return all }
+        return all.filter { !tunes.contains($0.key) }
     }
 
     /// Turn on Sound / Turn off Sound, in the reader.
@@ -74,15 +98,18 @@ final class SoundBed {
         asking?.cancel()
         asking = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1e9))
-            while !Task.isCancelled, let self, self.mode == .book, let b = self.book {
-                guard let place = b.place() else { return }
+            while !Task.isCancelled, let self, self.following, let b = self.book {
+                guard var place = b.place() else { return }
+                if Music.shared.follows { place["music"] = true }
                 let r: J?
                 do { r = J(try await API.shared.send("POST", "/api/ebooks/\(API.enc(b.id))/sound", place)) }
                 catch { try? await Task.sleep(nanoseconds: 20_000_000_000); continue }
-                guard !Task.isCancelled, self.book === b, self.mode == .book, let r else { return }
+                guard !Task.isCancelled, self.book === b, self.following, let r else { return }
                 self.got(r)
-                guard r.s("state") == "reading" else { return }
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                // still being read: soon again; read before there was music to ask about: it's being read again
+                if r.s("state") == "reading" { try? await Task.sleep(nanoseconds: 5_000_000_000) }
+                else if r.b("music_soon") { try? await Task.sleep(nanoseconds: 12_000_000_000) }
+                else { return }
             }
         }
     }
@@ -94,33 +121,43 @@ final class SoundBed {
     private func startKindle() {
         if mode == .book { asking?.cancel() }
         mode = .kindle
+        kindleLoop()
+    }
+
+    private func stopKindle() {
+        mode = nil
+        hush()
+        answer = nil
+        kindleLoop()
+    }
+
+    /// The Kindle's page is listened for while Sound plays its scene, or while music started with no book open
+    /// follows it (Music's Auto) and no book is open here. One loop at a time: starting again ends the last.
+    private var kindleWanted: Bool { mode == .kindle || (book == nil && Music.shared.beside && Music.shared.follows) }
+
+    private func kindleLoop() {
         listening?.cancel()
+        guard kindleWanted else { return }
         listening = Task { [weak self] in
             var after = 0.0
             while !Task.isCancelled {
-                guard let self, self.mode == .kindle else { return }
-                guard let r = await Self.kindle(after: after) else {
+                guard let self, self.kindleWanted else { return }
+                guard let r = await Self.kindle(after: after, music: Music.shared.follows) else {
                     try? await Task.sleep(nanoseconds: 15_000_000_000); continue
                 }
-                guard !Task.isCancelled, self.mode == .kindle else { return }
+                guard !Task.isCancelled, self.kindleWanted else { return }
                 self.got(r)
                 if r.s("state") == "reading" { after = 0; try? await Task.sleep(nanoseconds: 5_000_000_000) }
+                else if r.b("music_soon") { after = 0; try? await Task.sleep(nanoseconds: 12_000_000_000) }
                 else { after = r.d("seen") ?? Date().timeIntervalSince1970 }
             }
         }
     }
 
-    private func stopKindle() {
-        listening?.cancel()
-        mode = nil
-        hush()
-        answer = nil
-    }
-
     /// The Kindle's scene: with `after`, Daf waits for a page newer than that. Asked straight, not
     /// through API.send, so the waiting answers aren't kept on the Mac one by one.
-    static func kindle(after: Double) async -> J? {
-        var r = URLRequest(url: API.shared.url("/api/sound/kindle" + (after > 0 ? "?after=\(after)&wait=20" : "")))
+    static func kindle(after: Double, music: Bool = false) async -> J? {
+        var r = URLRequest(url: API.shared.url("/api/sound/kindle?after=\(after > 0 ? after : 0)" + (after > 0 ? "&wait=20" : "") + (music ? "&music=1" : "")))
         r.cachePolicy = .reloadIgnoringLocalCacheData
         r.timeoutInterval = 45
         guard let (data, res) = try? await API.shared.session.data(for: r), (res as? HTTPURLResponse)?.statusCode == 200 else { return nil }
@@ -135,11 +172,14 @@ final class SoundBed {
 
     private func got(_ r: J) {
         answer = r
-        switch r.s("state") {
-        case "ready": mix(r.o("sounds")?.raw.compactMapValues { ($0 as? NSNumber)?.doubleValue } ?? [:])
-        case "none", "failed": hush()
-        default: break
+        if mode != nil {
+            switch r.s("state") {
+            case "ready": mix(sounds(of: r))
+            case "none", "failed": hush()
+            default: break
+            }
         }
+        Music.shared.scene(r)
     }
 
     // MARK: the mixer
@@ -274,9 +314,14 @@ struct SoundMenu: View {
                 Divider()
             }
             Button(on ? "Turn Off Sound" : "Turn On Sound") { bed.toggleBook() }
+            if Music.shared.has == true {
+                Divider()
+                MusicSection()
+            }
         }
         .padding(14)
-        .frame(minWidth: 220, alignment: .leading)
+        .frame(width: 330, alignment: .leading)
+        .task { await Music.shared.load() }
     }
 }
 

@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-// The rest of Daf's preferences, as the page has them (web/app.js renderPrefs and its cards), each
-// a tab in Settings: Account, Connections, AI, Library Tags, Import. And Help › Send Feedback….
+// Daf's preferences as the page has them (web/app.js renderPrefs and its cards), each a page in
+// Settings (Preferences.swift): Account, Devices & extension, the connections, AI, Library tags, Import.
+// And Help › Send Feedback….
 
 /// A token shown once, to copy.
 struct TokenBox: View {
@@ -31,88 +32,43 @@ func whenSeen(_ d: J) -> String {
 
 // MARK: Account
 
-/// The username and password, the other browsers, the connected devices and the browser extension's token.
+/// Account: where Daf is and who's signed in, the username and password, the other browsers, signing out.
 struct AccountPrefs: View {
     @Environment(AppModel.self) private var model
+    @State private var address = API.shared.base.absoluteString
     @State private var user = ""
     @State private var signedAs = ""
     @State private var newPassword = ""
     @State private var current = ""
-    @State private var devices: [J] = []
-    @State private var browserToken: String?
     @State private var confirmOthers = false
-    @State private var disconnect: String?
-
-    private static let labels = ["kindle": "The Kindle (Daf plugin)", "phone": "The phone (Tasker and the widget)", "mac": "Daf for Mac",
-                                 "android": "Daf for Android", "safari": "Safari extension (connected by Daf for Mac)", "antennapod": "AntennaPod (podcasts)"]
 
     var body: some View {
         Form {
+            Section {
+                TextField("Daf", text: $address).onSubmit { UserDefaults.standard.set(address, forKey: API.baseKey); model.reload() }
+                LabeledContent("Signed in as", value: API.shared.cookie == nil ? "No one" : signedAs)
+            }
             Section {
                 TextField("Username", text: $user)
                 SecureField("New password", text: $newPassword)
                 SecureField("Current password", text: $current)
                 HStack { Spacer(); Button("Save") { Task { await save() } }.disabled(current.isEmpty || (user == signedAs && newPassword.isEmpty)) }
-            } header: { Text("Signed in as \(signedAs)") } footer: {
-                Text("A new password is optional, at least 10 characters, and signs out every other browser. The current password is needed for either change.").foregroundStyle(.secondary)
             }
             Section {
                 LabeledContent("Other browsers") { Button("Sign Them Out…") { confirmOthers = true } }
-            } footer: { Text("The Kindle, the phone, the apps and AntennaPod use their own tokens and stay connected.").foregroundStyle(.secondary) }
-            Section {
-                ForEach(devices.filter { $0.s("name") != "browser" }, id: \.self) { d in
-                    let name = d.s("name") ?? ""
-                    LabeledContent {
-                        Button("Disconnect…") { disconnect = name }
-                    } label: {
-                        Text(Self.label(name))
-                        Text(whenSeen(d))
-                    }
-                }
-                let br = devices.first { $0.s("name") == "browser" }
-                LabeledContent {
-                    HStack {
-                        Button(br == nil ? "Make a Token" : "New Token") { Task { await makeBrowserToken() } }
-                        if br != nil {
-                            Button("Another Browser") { Task { await makeBrowserToken(another: true) } }
-                            Button("Disconnect…") { disconnect = "browser" }
-                        }
-                    }
-                } label: {
-                    Text("Browser extension")
-                    Text(br.map { whenSeen($0) + ". A new token replaces it." } ?? "Highlight on any web page and keep it in Daf.")
-                }
-                if let browserToken { TokenBox(token: browserToken, note: "Paste it into the extension's options now; Daf only shows it once.") }
-            } header: { Text("Connected devices") } footer: {
-                Text("Each has its own token. Disconnecting one stops it until it connects again.").foregroundStyle(.secondary)
+                LabeledContent("This Mac") { Button("Sign Out") { Task { await signOut() } } }
             }
-            Section { Button("Sign Out") { Task { await signOut() } } }
         }
         .formStyle(.grouped)
         .task { await load() }
         .confirmationDialog("Sign out every other browser?", isPresented: $confirmOthers) {
             Button("Sign Them Out") { Task { await signOutOthers() } }
-        }
-        .confirmationDialog("Disconnect \(Self.label(disconnect ?? ""))?", isPresented: Binding(get: { disconnect != nil }, set: { if !$0 { disconnect = nil } })) {
-            Button("Disconnect", role: .destructive) { if let d = disconnect { Task { await off(d) } } }
-        } message: {
-            Text(disconnect == "kindle" ? "It stops sending pages and highlights until a new token is made on the server and put on the Kindle." : "It stops until it connects again.")
-        }
-    }
-
-    static func label(_ name: String) -> String {
-        if let l = labels[name] { return l }
-        if name.hasPrefix("android-") { return "Daf for Android · " + name.dropFirst(8).uppercased() }
-        for (k, l) in [("mac-", "Daf for Mac"), ("safari-", "Safari extension"), ("browser-", "Browser extension")] where name.hasPrefix(k) {
-            return l + " · " + name.dropFirst(k.count)
-        }
-        return name == "browser" ? "the browser extension" : name
+        } message: { Text("The Kindle, the phone, the apps and AntennaPod stay connected.") }
     }
 
     private func load() async {
         signedAs = (try? await API.shared.json("/api/me"))?.s("user") ?? ""
         if user.isEmpty { user = signedAs }
-        devices = (try? await API.shared.json("/api/phone"))?.a("devices") ?? []
     }
 
     private func save() async {
@@ -131,10 +87,89 @@ struct AccountPrefs: View {
         catch { model.error = error.localizedDescription }
     }
 
+    private func signOut() async {
+        _ = try? await API.shared.send("POST", "/api/logout", [:])
+        API.shared.signOut()
+        model.needsSignIn = true
+    }
+}
+
+// MARK: Devices & extension
+
+/// Devices & extension: everything connected with a token of its own (the Kindle, the phone, the apps,
+/// Safari), the browser extension's token, and Daf for Safari.
+struct DevicesPrefs: View {
+    @Environment(AppModel.self) private var model
+    @State private var devices: [J]?
+    @State private var browserToken: String?
+    @State private var disconnect: String?
+
+    private static let labels = ["kindle": "The Kindle (Daf plugin)", "phone": "The phone (Tasker and the widget)", "mac": "Daf for Mac",
+                                 "android": "Daf for Android", "safari": "Safari extension (connected by Daf for Mac)", "antennapod": "AntennaPod (podcasts)"]
+
+    var body: some View {
+        Form {
+            if let devices {
+                Section("Connected devices") {
+                    let list = devices.filter { $0.s("name") != "browser" }
+                    if list.isEmpty { Text("None").foregroundStyle(.secondary) }
+                    ForEach(list, id: \.self) { d in
+                        let name = d.s("name") ?? ""
+                        LabeledContent {
+                            Button("Disconnect…") { disconnect = name }
+                        } label: {
+                            Text(Self.label(name))
+                            Text(whenSeen(d))
+                        }
+                    }
+                }
+                Section("Browser extension") {
+                    let br = devices.first { $0.s("name") == "browser" }
+                    LabeledContent {
+                        HStack {
+                            Button(br == nil ? "Make a Token" : "New Token") { Task { await makeBrowserToken() } }
+                            if br != nil {
+                                Button("Another Browser") { Task { await makeBrowserToken(another: true) } }
+                                Button("Disconnect…") { disconnect = "browser" }
+                            }
+                        }
+                    } label: {
+                        Text("Token")
+                        Text(br.map { whenSeen($0) } ?? "Not connected")
+                    }
+                    if let browserToken { TokenBox(token: browserToken, note: "Shown once") }
+                    LabeledContent("Daf for Safari") { Button("Set Up…") { Task { await Safari.setUp() } } }
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .formStyle(.grouped)
+        .task { await load() }
+        .confirmationDialog("Disconnect \(Self.label(disconnect ?? ""))?", isPresented: Binding(get: { disconnect != nil }, set: { if !$0 { disconnect = nil } })) {
+            Button("Disconnect", role: .destructive) { if let d = disconnect { Task { await off(d) } } }
+        } message: {
+            Text(disconnect == "kindle" ? "It stops sending pages and highlights until a new token is made on the server and put on the Kindle." : "It stops until it connects again.")
+        }
+    }
+
+    static func label(_ name: String) -> String {
+        if let l = labels[name] { return l }
+        if name.hasPrefix("android-") { return "Daf for Android · " + name.dropFirst(8).uppercased() }
+        for (k, l) in [("mac-", "Daf for Mac"), ("safari-", "Safari extension"), ("browser-", "Browser extension")] where name.hasPrefix(k) {
+            return l + " · " + name.dropFirst(k.count)
+        }
+        return name == "browser" ? "the browser extension" : name
+    }
+
+    private func load() async {
+        devices = (try? await API.shared.json("/api/phone"))?.a("devices") ?? []
+    }
+
     /// The extension's token; another browser (another account on the Mac, another computer) gets one
     /// of its own, "browser-2" and on, so the first keeps working.
     private func makeBrowserToken(another: Bool = false) async {
-        let taken = Set(devices.compactMap { $0.s("name") })
+        let taken = Set((devices ?? []).compactMap { $0.s("name") })
         let name = another ? (2...99).map { "browser-\($0)" }.first { !taken.contains($0) } ?? "browser-99" : "browser"
         do {
             browserToken = J(try await API.shared.send("POST", "/api/devices", ["name": name]))?.s("token")
@@ -151,19 +186,14 @@ struct AccountPrefs: View {
             await load()
         } catch { model.error = error.localizedDescription }
     }
-
-    private func signOut() async {
-        _ = try? await API.shared.send("POST", "/api/logout", [:])
-        API.shared.signOut()
-        model.needsSignIn = true
-    }
 }
 
 // MARK: Connections
 
-/// The phone, AntennaPod, Hardcover, newsletters and the morning email.
+/// The phone, AntennaPod, Hardcover and the morning email, each a page of its own.
 struct ConnectionsPrefs: View {
     @Environment(AppModel.self) private var model
+    let page: PrefPage
     @State private var phone: J?
     @State private var phoneToken: String?
     @State private var pod: J?
@@ -176,27 +206,16 @@ struct ConnectionsPrefs: View {
     private var base: String { (settings?.s("public_url") ?? API.shared.base.absoluteString).replacingOccurrences(of: "/+$", with: "", options: .regularExpression) }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            Form {
-                phoneSection
-                podSection
-                hcSection
-                NewslettersSection()
-                digestSection
-                AniListSection()
-                ReaderAppsSection()
-            }
-            .formStyle(.grouped)
-            .task {
-                await load()
-                // opened at a section (the Podcasts page)
-                if let at = UserDefaults.standard.string(forKey: "prefsFocus") {
-                    UserDefaults.standard.removeObject(forKey: "prefsFocus")
-                    try? await Task.sleep(nanoseconds: 300_000_000)
-                    withAnimation { proxy.scrollTo(at, anchor: .top) }
-                }
+        Form {
+            switch page {
+            case .phone: phoneSection
+            case .podcasts: podSection
+            case .hardcover: hcSection
+            default: digestSection
             }
         }
+        .formStyle(.grouped)
+        .task { await load() }
     }
 
     private func load() async {
@@ -216,7 +235,7 @@ struct ConnectionsPrefs: View {
     }
 
     @ViewBuilder private var phoneSection: some View {
-        Section("Phone") {
+        Section {
             if let phone {
                 let shown = phone.o("nudges")?.i("shown") ?? 0, followed = phone.o("nudges")?.i("followed") ?? 0
                 let dev = phone.a("devices").first { $0.s("name") == "phone" }
@@ -224,10 +243,10 @@ struct ConnectionsPrefs: View {
                 LabeledContent {
                     Button(dev == nil ? "Make a Token" : "New Token") { Task { await newPhoneToken() } }
                 } label: {
-                    Text("Phone token")
-                    Text(dev.map { whenSeen($0) + ". A new one replaces it." } ?? "For Tasker and the widget.")
+                    Text("Token")
+                    Text(dev.map { whenSeen($0) } ?? "Not connected")
                 }
-                if let phoneToken { TokenBox(token: phoneToken, note: "Copy it now; Daf only shows it once.") }
+                if let phoneToken { TokenBox(token: phoneToken, note: "Shown once") }
                 DisclosureGroup("Set up the nudge in Tasker") {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("1. Profiles → + → Application: tick Instagram, Reddit, X and Discord, then back. Long-press the profile → Add → Time, from 21:00 to 03:00.")
@@ -245,16 +264,15 @@ struct ConnectionsPrefs: View {
     }
 
     @ViewBuilder private var podSection: some View {
-        Section("Podcasts (AntennaPod)") {
+        Section("AntennaPod") {
             if let pod {
                 LabeledContent {
                     Button(pod.o("device") != nil || pod.b("device") ? "New Password" : "Make a Password") { Task { await newPodToken() } }
                 } label: {
                     Text("Sync")
-                    Text((pod.d("last_sync").map { "Last sync " + TodayView.ago($0) + ", " + plural(pod.a("subs").count, "subscription") + "." } ?? "Not connected yet.")
-                         + " Listening shows on Today but never counts toward the hour.")
+                    Text(pod.d("last_sync").map { "Last sync " + TodayView.ago($0) + " · " + plural(pod.a("subs").count, "subscription") } ?? "Not connected")
                 }
-                if let podToken { TokenBox(token: podToken, note: "The AntennaPod password. Daf only shows it once.") }
+                if let podToken { TokenBox(token: podToken, note: "Shown once") }
                 Toggle("Transcribe episodes I play or open", isOn: Binding(get: { settings?.o("podcasts")?.raw["transcribe"] as? Bool != false }, set: { on in
                     guard var raw = settings?.raw else { return }
                     raw["podcasts"] = ["transcribe": on]
@@ -266,7 +284,7 @@ struct ConnectionsPrefs: View {
                         } catch { model.error = error.localizedDescription }
                     }
                 }))
-                DisclosureGroup("Set up AntennaPod") {
+                DisclosureGroup("Set Up AntennaPod") {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("1. AntennaPod → Settings → Synchronization → gpodder.net.")
                         Text("2. Server: \(base) (AntennaPod may insist on https). Username: \(user). Password: the one above.")
@@ -277,27 +295,20 @@ struct ConnectionsPrefs: View {
                 }
             } else { ProgressView().controlSize(.small) }
         }
-        .id("podcasts")
     }
 
     @ViewBuilder private var hcSection: some View {
-        Section("Hardcover") {
+        Section {
             if let hc {
                 if !hc.b("connected") {
-                    Text("Not connected: Daf needs HARDCOVER_API_KEY in the vault's settings file (see docs/OPERATIONS.md).").foregroundStyle(.secondary)
+                    Text("Not connected").foregroundStyle(.secondary)
                 } else {
                     let c = hc.o("counts")
                     LabeledContent("@" + (hc.s("user") ?? ""), value: ["Want to read", "Reading", "Read", "Paused", "Did not finish"]
                         .compactMap { k in c?.i(k).flatMap { $0 > 0 ? "\($0) \(k.lowercased())" : nil } }.joined(separator: " · "))
-                    Text("\(hc.i("linked") ?? 0) of the books are linked, through the vault notes.").font(.caption).foregroundStyle(.secondary)
-                    Toggle(isOn: setting("hc_progress")) {
-                        Text("Send progress from Daf's reader")
-                        Text("Forward only, never to a book I've finished. The Kindle's progress already goes up through the vault's own Hardcover sync.")
-                    }
-                    Toggle(isOn: setting("hc_autostart")) {
-                        Text("Start books as Reading")
-                        Text("A Want to Read book I begin in Daf moves to Reading on Hardcover.")
-                    }
+                    LabeledContent("Linked", value: plural(hc.i("linked") ?? 0, "book"))
+                    Toggle("Send progress from Daf's reader", isOn: setting("hc_progress"))
+                    Toggle("Start books as Reading", isOn: setting("hc_autostart"))
                     if let last = hc.o("last") {
                         Text("Last sent " + TodayView.ago(last.d("at")) + ": " + last.a("items").compactMap { $0.s("did") }.joined(separator: ", "))
                             .font(.caption).foregroundStyle(.secondary)
@@ -308,10 +319,10 @@ struct ConnectionsPrefs: View {
     }
 
     @ViewBuilder private var digestSection: some View {
-        Section("Morning email") {
+        Section {
             if let g = digest {
                 if !g.b("configured") {
-                    Text("Needs Proton Mail Bridge on the server.").foregroundStyle(.secondary)
+                    Text("Needs Proton Mail Bridge").foregroundStyle(.secondary)
                 } else {
                     let d = g.o("digest"), last = g.o("last"), new = g.o("now")?.i("new") ?? 0, feed = g.o("now")?.i("feed") ?? 0
                     Toggle(isOn: Binding(get: { d?.b("on") ?? false }, set: { on in Task { await putDigest(["on": on], on ? "The morning email is on, at " + Self.hour(d?.i("hour") ?? 6) : "No morning email") } })) {
@@ -322,10 +333,7 @@ struct ConnectionsPrefs: View {
                     Picker("At", selection: Binding(get: { d?.i("hour") ?? 6 }, set: { h in Task { await putDigest(["hour": h], "At " + Self.hour(h)) } })) {
                         ForEach(4...12, id: \.self) { h in Text(Self.hour(h)).tag(h) }
                     }
-                    Toggle(isOn: Binding(get: { d?.b("feed") ?? false }, set: { on in Task { await putDigest(["feed": on], on ? "With the Feed" : "Without the Feed") } })) {
-                        Text("The Feed too")
-                        Text("How many new posts, by folder.")
-                    }
+                    Toggle("The Feed too", isOn: Binding(get: { d?.b("feed") ?? false }, set: { on in Task { await putDigest(["feed": on], on ? "With the Feed" : "Without the Feed") } }))
                     HStack {
                         Spacer()
                         Button("See It") { Task { await preview() } }
@@ -396,10 +404,9 @@ struct NewslettersSection: View {
         Section {
             if let r {
                 if !r.b("configured") {
-                    Text("Needs Proton Mail Bridge on the server.").foregroundStyle(.secondary)
+                    Text("Needs Proton Mail Bridge").foregroundStyle(.secondary)
                 } else {
-                    Text("Daf reads the Proton mail through Bridge without marking anything read or moving it. Tick the senders whose emails belong in Daf, and their issues come into Library › Emails" + ((r.i("count") ?? 0) > 0 ? " (\(r.i("count") ?? 0) so far)." : "."))
-                        .font(.callout).foregroundStyle(.secondary)
+                    if (r.i("count") ?? 0) > 0 { LabeledContent("In Library › Emails", value: "\(r.i("count") ?? 0)") }
                     TextField("Find a sender", text: $find)
                     let all = r.a("senders").filter { find.isEmpty || ($0.s("name") ?? "").localizedCaseInsensitiveContains(find) || ($0.s("address") ?? "").localizedCaseInsensitiveContains(find) }
                     let likely = all.filter { $0.b("likely") || chosen.contains($0.s("address") ?? "") }
@@ -416,7 +423,7 @@ struct NewslettersSection: View {
                     }
                 }
             } else { ProgressView().controlSize(.small) }
-        } header: { Text("Newsletters") }
+        }
         .task { await load(fresh: false) }
     }
 
@@ -468,25 +475,17 @@ struct AIPrefs: View {
         Form {
             if let a, let ai = a.o("ai") {
                 Section {
-                    Toggle(isOn: Binding(get: { ai.b("auto_summary") }, set: { on in Task { await put(["auto_summary": on], on ? "Summaries on" : "Summaries off: Summarize still works") } })) {
-                        Text("Summaries of what I save")
-                        Text("Two or three lines on every article in the Library, a few each sync. Off, Summarize still works one at a time.")
-                    }
-                    Toggle(isOn: Binding(get: { ai.b("auto_tags") }, set: { on in Task { await put(["auto_tags": on], on ? "New saves get tags" : "No tags from the model") } })) {
-                        Text("Tags for what I save")
-                        Text("Two to four on each new save in the Library, from the tags I already use where one fits. Never on a private one.")
-                    }
+                    Toggle("Summaries of what I save", isOn: Binding(get: { ai.b("auto_summary") }, set: { on in Task { await put(["auto_summary": on], on ? "Summaries on" : "Summaries off") } }))
+                    Toggle("Tags for what I save", isOn: Binding(get: { ai.b("auto_tags") }, set: { on in Task { await put(["auto_tags": on], on ? "New saves get tags" : "No tags from the model") } }))
                     Picker("Model", selection: Binding(get: { ai.s("model") ?? "" }, set: { m in
                         Task { await put(["model": m], "The model is " + Self.short(a.a("models").first { $0.s("id") == m }?.s("label") ?? m)) }
                     })) {
                         ForEach(a.a("models"), id: \.self) { m in Text(m.s("label") ?? "").tag(m.s("id") ?? "") }
                     }
-                } footer: {
-                    Text("Summaries, Ask, the meaning of a word in its sentence and flashcard suggestions. Private titles never go on their own (summaries skip them); what I ask about myself does.").foregroundStyle(.secondary)
                 }
                 Section("Ready questions") {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("In an article's Ask, one a line")
+                        Text("In an article's Ask")
                         TextEditor(text: $questions).font(.callout).frame(height: 64)
                     }
                     VStack(alignment: .leading, spacing: 4) {
@@ -502,7 +501,6 @@ struct AIPrefs: View {
                         let mine = (own?.s(k) ?? "").isEmpty == false
                         DisclosureGroup {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text((lab.count > 1 ? lab[1] + " " : "") + "Daf adds what it's about.").font(.caption).foregroundStyle(.secondary)
                                 TextEditor(text: Binding(get: { drafts[k] ?? own?.s(k).flatMap { $0.isEmpty ? nil : $0 } ?? a.o("defaults")?.s(k) ?? "" }, set: { drafts[k] = $0 }))
                                     .font(.callout).frame(height: 90)
                                 HStack {
@@ -515,9 +513,7 @@ struct AIPrefs: View {
                             HStack { Text(lab.first ?? k); if mine { Text("mine").font(.caption2).padding(.horizontal, 5).background(.quaternary, in: Capsule()) } }
                         }
                     }
-                } header: { Text("What Daf asks for each") } footer: {
-                    Text("Each starts as Daf's own. One changed here is kept on the server for every device, and Daf's Own brings the original back.").foregroundStyle(.secondary)
-                }
+                } header: { Text("What Daf asks for each") }
             } else { ProgressView() }
         }
         .formStyle(.grouped)
@@ -572,8 +568,7 @@ struct TagsPrefs: View {
                         Button(tidy == nil ? "Propose a Tidy-Up" : "Propose Again") { Task { await propose() } }.disabled(busy)
                     } label: {
                         Text("Tidy up")
-                        Text(busy ? "The model is looking at the list. This takes a minute or two."
-                             : tidy.map { "Proposed " + TodayView.ago($0.d("at")) + ": tick what you want, then Apply." } ?? "The model proposes merges for the whole list. Nothing changes until you tick and apply.")
+                        if busy { Text("Working…") } else if let tidy { Text("Proposed " + TodayView.ago(tidy.d("at"))) }
                     }
                     if job?.s("status") == "failed", !busy { Text("The last try didn't work: " + (job?.s("error") ?? "")).font(.caption).foregroundStyle(.secondary) }
                     if let tidy {
@@ -592,7 +587,7 @@ struct TagsPrefs: View {
                         }
                     }
                 } footer: {
-                    Text("\(plural(tags.count, "tag")) on saved articles" + (once > 0 ? ", \(once) of them used once" : "") + ". Renaming one to a name already in use merges the two.").foregroundStyle(.secondary)
+                    Text(plural(tags.count, "tag") + (once > 0 ? " · \(once) used once" : "")).foregroundStyle(.secondary)
                 }
                 Section {
                     TextField("Find a tag", text: $find)
@@ -704,8 +699,6 @@ struct ImportPrefs: View {
                     return true
                 }
                 if let reading { Text("Reading \(reading)…").font(.callout).foregroundStyle(.secondary) }
-            } footer: {
-                Text("Bring a library over from another app. Daf shows what's in the file before anything happens. Links go to the Library with when they were saved, whether they were read, stars and tags.").foregroundStyle(.secondary)
             }
             if !list.isEmpty {
                 Section("Imports") { ForEach(list, id: \.self) { row($0) } }

@@ -84,7 +84,10 @@ struct RouteView: View {
                     Button { Task { await reader.saveToLibrary() } } label: { Label("Save to Library", systemImage: "tray.and.arrow.down") }
                 }
             }
-            if ["read", "pdf"].contains(parts.first ?? "") { ToolbarItem { FocusButton() } }
+            if ["read", "pdf"].contains(parts.first ?? "") {
+                ToolbarItem { MusicButton() }
+                ToolbarItem { FocusButton() }
+            }
         }
         .navigationTitle(reader?.title ?? "Daf")
         .task(id: route) {
@@ -94,6 +97,7 @@ struct RouteView: View {
             r.pendingFind = parts.count > 2 ? parts.last.flatMap { $0.hasPrefix("q:") ? String($0.dropFirst(2)) : nil } : nil
             r.podAt = parts.count > 2 ? parts.last.flatMap { $0.hasPrefix("t:") ? Double($0.dropFirst(2)) : nil } : nil   // a time in an episode
             reader = r
+            ReaderModel.routed = r
             await r.load()
         }
         .onDisappear { reader?.stop() }

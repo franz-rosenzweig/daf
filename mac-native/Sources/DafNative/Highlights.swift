@@ -86,6 +86,7 @@ struct HighlightGroups: View {
         List(selection: $hl.groupID) {
             ForEach(hl.groups, id: \.self) { g in
                 HStack(spacing: 10) {
+                    TintSpine(book: g.b("has_cover") ? g.s("book_id") : nil).frame(height: 60)     // the book's spine, in its own colour
                     Thumb(path: g.b("has_cover") ? "/api/cover/" + API.enc(g.s("book_id") ?? "") : nil, book: true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(g.s("title") ?? "").font(.system(.body, design: .serif).weight(.semibold)).lineLimit(2)
@@ -229,7 +230,7 @@ struct HighlightCard: View {
             }
         }
         .padding(14)
-        .background(Theme.shared.card, in: RoundedRectangle(cornerRadius: 10))
+        .dafCard(10)
         .contextMenu {
             Button("Open at Its Spot", action: open)
             Button("Edit the Note…", action: edit)

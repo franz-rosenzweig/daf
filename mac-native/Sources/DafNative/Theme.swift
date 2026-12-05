@@ -15,6 +15,13 @@ struct Palette: Sendable {
     var hls: [String: String] = [:]
     /// Absolute's: the quiet text and the cards in the text's and the page's own colours, nothing grey.
     var pure = false
+    /// A room's (wood, rustic, gothic, cyber): the wall behind the cards, and the frame (the sidebar) with
+    /// its own text and accent.
+    var wall: String? = nil
+    var frame: String? = nil
+    var frameFg: String? = nil
+    var frameAccent: String? = nil
+    var room: String? = nil
 }
 
 struct Family: Identifiable, Sendable {
@@ -31,9 +38,10 @@ final class Theme {
     static let shared = Theme()
 
     nonisolated static let families: [Family] = [
-        Family(id: "daf", name: "Daf", note: "Teal on white; a warm, softer dark",
-               light: Palette(bg: "#ffffff", side: "#f7f7f8", fg: "#1d2127", accent: "#1a7da4"),
-               dark: Palette(bg: "#141519", side: "#1a1b20", fg: "#e8e6e1", read: "#d9d6cf", accent: "#62b6da")),
+        // Daf's own is the new look's (look2.css): a cream sheet, white cards and one blue
+        Family(id: "daf", name: "Daf", note: "Cream and blue; a soft dark",
+               light: Palette(bg: "#fbfaf7", side: "#efeeea", fg: "#1d1d1f", accent: "#2b4c8c"),
+               dark: Palette(bg: "#1e1f22", side: "#17181a", fg: "#ececef", accent: "#8fb0ee")),
         Family(id: "paper", name: "Paper", note: "Sepia, like a printed page",
                light: Palette(bg: "#f7f0e3", side: "#f0e7d6", fg: "#3a3127", accent: "#9a5b1f", hls: ["yellow": "#d9ae35", "green": "#7fae66", "blue": "#7a9fc4", "pink": "#d4839a", "purple": "#a68bc2"]),
                dark: Palette(bg: "#1d1915", side: "#241f19", fg: "#e8dcc6", read: "#dccfb6", accent: "#d39a5b")),
@@ -80,11 +88,32 @@ final class Theme {
                light: Palette(bg: "#ffffff", side: "#f3f3f3", fg: "#000000", accent: "#0040c0"),
                dark: Palette(bg: "#000000", side: "#0c0c0c", fg: "#ffffff", accent: "#7ab8ff")),
         Family(id: "oled", name: "Black", note: "Pure black for OLED screens; Daf’s light by day",
-               light: Palette(bg: "#ffffff", side: "#f7f7f8", fg: "#1d2127", accent: "#1a7da4"),
+               light: Palette(bg: "#fbfaf7", side: "#efeeea", fg: "#1d1d1f", accent: "#2b4c8c"),
                dark: Palette(bg: "#000000", side: "#0b0b0c", fg: "#e8e6e1", read: "#d6d3cc", accent: "#62b6da")),
         Family(id: "absolute", name: "Absolute", note: "Pure black on white and pure white on black, nothing grey",
                light: Palette(bg: "#ffffff", side: "#ffffff", fg: "#000000", accent: "#000000", pure: true),
                dark: Palette(bg: "#000000", side: "#000000", fg: "#ffffff", accent: "#ffffff", pure: true)),
+        // the rooms
+        Family(id: "wood", name: "Wood bookshelf", note: "Oak shelves and a walnut frame; walnut at night",
+               light: Palette(bg: "#fbf5ea", side: "#f5ead7", fg: "#2e2015", accent: "#86410f", hls: ["yellow": "#e2b33c", "green": "#88ad62", "blue": "#7d9fc0", "pink": "#d58a8f", "purple": "#a58ab8"],
+                              wall: "#efdfc3", frame: "#4e3220", frameFg: "#f6ead6", frameAccent: "#f2bb6b", room: "wood"),
+               dark: Palette(bg: "#2b2018", side: "#251b14", fg: "#efe2cc", read: "#e3d5bd", accent: "#e2a75c", hls: ["yellow": "#d9a83a", "green": "#7fa65a", "blue": "#6f93b8", "pink": "#c97f86", "purple": "#9b80b2"],
+                             wall: "#1d150f", frame: "#120c08", frameFg: "#f0dfc2", frameAccent: "#e9b268", room: "wood")),
+        Family(id: "rustic", name: "Rustic library", note: "Leather, brass and parchment",
+               light: Palette(bg: "#f9f1e0", side: "#f2e6cc", fg: "#33241a", accent: "#862c19", hls: ["yellow": "#d9ae35", "green": "#7fae66", "blue": "#7a9fc4", "pink": "#d4839a", "purple": "#a68bc2"],
+                              wall: "#eedfc0", frame: "#5a1e18", frameFg: "#f3e3c3", frameAccent: "#dcae5a", room: "rustic"),
+               dark: Palette(bg: "#2b2019", side: "#261c16", fg: "#ecdcbf", read: "#e2d1b2", accent: "#d9a75a",
+                             wall: "#1c1511", frame: "#3a130f", frameFg: "#f0dcb8", frameAccent: "#e3b562", room: "rustic")),
+        Family(id: "gothic", name: "Gothic library", note: "Stone, crimson and gold",
+               light: Palette(bg: "#f5f2ec", side: "#ece7de", fg: "#231b1d", accent: "#8a1b2a", hls: ["yellow": "#d8b13e", "green": "#7ea26f", "blue": "#7b93b8", "pink": "#c9798c", "purple": "#9a7cb5"],
+                              wall: "#e3ded5", frame: "#5a0f1e", frameFg: "#f5e6c8", frameAccent: "#e6c36c", room: "gothic"),
+               dark: Palette(bg: "#1e1c21", side: "#1b191e", fg: "#ebe3d3", read: "#ddd3c1", accent: "#d6b25e", hls: ["yellow": "#d6b25e", "green": "#7fa274", "blue": "#6f8db8", "pink": "#c06a80", "purple": "#9474b8"],
+                             wall: "#131215", frame: "#3a0b14", frameFg: "#f2e3c4", frameAccent: "#e4bf64", room: "gothic")),
+        Family(id: "cyber", name: "Cyberpunk library", note: "Neon on a night grid; a bright terminal by day",
+               light: Palette(bg: "#f8f9ff", side: "#eef0fa", fg: "#14162b", accent: "#00687f", hls: ["yellow": "#f2d22e", "green": "#3ee08f", "blue": "#3fb6ff", "pink": "#ff5fa8", "purple": "#a77bff"],
+                              wall: "#eceff8", frame: "#11142a", frameFg: "#dfe6ff", frameAccent: "#ff4f9a", room: "cyber"),
+               dark: Palette(bg: "#0f1226", side: "#0c0f20", fg: "#dbe3ff", read: "#cdd6f5", accent: "#2ee6e6", hls: ["yellow": "#f2d22e", "green": "#3ee08f", "blue": "#3fb6ff", "pink": "#ff4f9a", "purple": "#a77bff"],
+                             wall: "#070913", frame: "#05060e", frameFg: "#d6e0ff", frameAccent: "#ff4f9a", room: "cyber")),
     ]
 
     var mode = "system"        // system, light, dark
@@ -169,10 +198,48 @@ final class Theme {
     nonisolated(unsafe) private(set) static var nsQuiet = NSColor.secondaryLabelColor
     nonisolated(unsafe) private(set) static var nsAccent = NSColor.controlAccentColor
 
+    nonisolated(unsafe) private(set) static var nsPage = NSColor.windowBackgroundColor
+    nonisolated(unsafe) private(set) static var nsP1 = NSColor.black
+    nonisolated(unsafe) private(set) static var nsP2 = NSColor.black
+
+    /// Daf's own theme is the new look's own colours (look2.css), not worked out from the palette.
+    nonisolated static func own(_ p: Palette) -> Bool { p.bg == "#fbfaf7" || p.bg == "#1e1f22" }
+
+    /// The new look's layers from a palette (themes.js T.vars2): the backdrop a step darker than the
+    /// sidebar, the page (the sheet behind the cards) a step toward it, the cards a step lighter than
+    /// the page; a room's page is its wall and its cards its page. And the pair Daf's own panels are
+    /// painted in until a book lends its colour: the accent (a room's frame), dark enough for white.
+    nonisolated static func layers(_ p: Palette, _ dark: Bool) -> (page: NSColor, card: NSColor, p1: NSColor, p2: NSColor) {
+        if own(p) {
+            return dark ? (rgb("#1a1b1e"), rgb("#303136"), rgb("#1f2a44"), rgb("#2b4c8c")) : (rgb("#f3f2ef"), rgb("#ffffff"), rgb("#1f2a44"), rgb("#2b4c8c"))
+        }
+        let bg = rgb(p.bg), fg = rgb(p.fg), white = NSColor.white, black = NSColor.black
+        let side = p.side.map(rgb) ?? mix(bg, fg, dark ? 0.04 : 0.025)
+        let back = p.pure ? bg : dark ? mix(bg, black, 0.4) : mix(side, fg, 0.08)
+        let card = p.frame != nil ? bg : dark ? mix(bg, fg, 0.05) : mix(bg, white, 0.65)
+        var p2 = rgb(p.frame ?? p.accent)
+        for _ in 0..<12 where contrast(p2, white) < 4.8 { p2 = mix(p2, black, 0.12) }
+        if p.frame != nil { return (rgb(p.wall ?? p.bg), card, mix(p2, black, 0.35), p2) }
+        return (mix(bg, back, 0.38), mix(card, white, dark ? 0.12 : 0.5), mix(p2, black, 0.35), p2)
+    }
+
+    nonisolated static func contrast(_ a: NSColor, _ b: NSColor) -> CGFloat {
+        func lum(_ c: NSColor) -> CGFloat {
+            let s = c.usingColorSpace(.sRGB) ?? c
+            func ch(_ v: CGFloat) -> CGFloat { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * ch(s.redComponent) + 0.7152 * ch(s.greenComponent) + 0.0722 * ch(s.blueComponent)
+        }
+        let x = lum(a), y = lum(b)
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
     nonisolated static func make() {
         nsBG = dynamic { p, _ in rgb(p.bg) }
         nsSide = dynamic { p, dark in p.side.map(rgb) ?? mix(rgb(p.bg), rgb(p.fg), dark ? 0.04 : 0.025) }
-        nsCard = dynamic { p, dark in p.pure ? rgb(p.bg) : mix(rgb(p.bg), rgb(p.fg), dark ? 0.06 : 0.04) }
+        nsCard = dynamic { p, dark in layers(p, dark).card }
+        nsPage = dynamic { p, dark in layers(p, dark).page }
+        nsP1 = dynamic { p, dark in layers(p, dark).p1 }
+        nsP2 = dynamic { p, dark in layers(p, dark).p2 }
         nsFG = dynamic { p, _ in rgb(p.fg) }
         nsRead = dynamic { p, _ in rgb(p.read ?? p.fg) }
         nsQuiet = dynamic { p, _ in p.pure ? rgb(p.fg) : mix(rgb(p.fg), rgb(p.bg), 0.34) }
@@ -192,6 +259,28 @@ final class Theme {
     var side: Color { _ = revision; return Color(nsColor: Self.nsSide) }
     var card: Color { _ = revision; return Color(nsColor: Self.nsCard) }
     var accent: Color { _ = revision; return Color(nsColor: Self.nsAccent) }
+    /// The page behind the cards (the new look's sheet).
+    var page: Color { _ = revision; return Color(nsColor: Self.nsPage) }
+    /// Daf's own panel pair, for a panel with no book's colour.
+    var p1: Color { _ = revision; return Color(nsColor: Self.nsP1) }
+    var p2: Color { _ = revision; return Color(nsColor: Self.nsP2) }
+
+    /// The palette in use for light or dark.
+    func palette(dark: Bool) -> Palette { _ = revision; return dark ? Self.palettes.dark : Self.palettes.light }
+
+    /// A panel's title: the new look's serif, or a room's own face (the page's Alegreya, EB Garamond,
+    /// Vollkorn and Lexend, as the Mac's own nearest).
+    func display(_ size: CGFloat) -> Font {
+        _ = revision
+        let dark = NSApp?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        switch (dark ? Self.palettes.dark : Self.palettes.light).room {
+        case "wood"?: return .custom("Iowan Old Style", size: size).weight(.bold)
+        case "rustic"?: return .custom("Baskerville", size: size).weight(.semibold)
+        case "gothic"?: return .custom("Cochin", size: size).weight(.bold)
+        case "cyber"?: return .custom("Avenir Next", size: size * 0.92).weight(.semibold)
+        default: return .system(size: size, weight: .semibold, design: .serif)
+        }
+    }
 
     /// A family's swatch: its page, its text and its accent.
     static func swatch(_ p: Palette) -> (Color, Color, Color) { (Color(nsColor: rgb(p.bg)), Color(nsColor: rgb(p.fg)), Color(nsColor: rgb(p.accent))) }
@@ -206,17 +295,21 @@ extension Notification.Name {
     static let dafTheme = Notification.Name("dafTheme")
 }
 
-/// A page on the theme's background (and a list's, without its own).
+/// A page on the theme's background (and a list's, without its own). A page across the window (Today,
+/// Stats, Learn…) sits on the new look's sheet instead, or in a room on its wall, with its cards on it.
 struct Themed: ViewModifier {
     var list = false
+    var page = false
     @ViewBuilder func body(content: Content) -> some View {
         let t = Theme.shared
-        if list { content.scrollContentBackground(.hidden).background(t.bg) } else { content.background(t.bg) }
+        if list { content.scrollContentBackground(.hidden).background(t.bg) }
+        else if page { content.background { PageBack().ignoresSafeArea() } }
+        else { content.background(t.bg) }
     }
 }
 
 extension View {
-    func themed(list: Bool = false) -> some View { modifier(Themed(list: list)) }
+    func themed(list: Bool = false, page: Bool = false) -> some View { modifier(Themed(list: list, page: page)) }
 }
 
 /// Settings › Appearance: when it's light and when dark, and the theme for each.
@@ -232,8 +325,6 @@ struct AppearancePrefs: View {
                     Text("Dark").tag("dark")
                 }
                 .pickerStyle(.segmented)
-            } footer: {
-                Text("Kept in Daf, so the page and the phone look the same. Books keep their own themes, in the Aa panel.").foregroundStyle(.secondary)
             }
             Section("When it's light") { families(dark: false) }
             Section("When it's dark") { families(dark: true) }
@@ -257,7 +348,15 @@ struct AppearancePrefs: View {
                         RoundedRectangle(cornerRadius: 2).fill(fg.opacity(0.2)).frame(width: 70, height: 3)
                     }
                     .padding(10)
-                    .background(bg, in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.leading, p.frame != nil ? 16 : 0)
+                    .background {
+                        // a room: a strip of its frame's material beside its page
+                        ZStack(alignment: .leading) {
+                            bg
+                            if p.frame != nil { RoomFrameBack(p: p, dark: dark).frame(width: 16) }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(chosen ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: chosen ? 2.5 : 1))
                     .overlay(alignment: .bottomLeading) {
                         Text(f.name).font(.caption).foregroundStyle(.secondary).offset(y: 18)

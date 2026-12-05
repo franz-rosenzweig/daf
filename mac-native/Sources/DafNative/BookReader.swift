@@ -1231,7 +1231,7 @@ struct BookReaderView: View {
                     Button { Task { await m.toggleBookmark() } } label: { Label(m.marked ? "Remove the Bookmark" : "Bookmark", systemImage: m.marked ? "bookmark.fill" : "bookmark") }
                         .help(m.marked ? "Remove the bookmark (B)" : "Bookmark this page (B)")
                     Button { showSound.toggle() } label: { Label("Sound", systemImage: "waveform") }
-                        .symbolVariant(SoundBed.shared.mode == .book ? .circle.fill : .none)
+                        .symbolVariant(SoundBed.shared.mode == .book || Music.shared.going ? .circle.fill : .none)     // lit for my music too
                         .help(SoundBed.shared.mode == .book ? SoundBed.shared.answer?.s("scene") ?? "Sound" : "Sound")
                         .popover(isPresented: $showSound, arrowEdge: .bottom) { SoundMenu() }
                     Menu {
