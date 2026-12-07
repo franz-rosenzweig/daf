@@ -87,7 +87,8 @@ function ringSvg(frac){
     '<circle cx="13" cy="13" r="9" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + (Math.min(1, frac) * c).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 13 13)"/></svg>';
 }
 
-// The tabs' pictures: beside their names in the side bar, alone when it's folded (and never in the row on top).
+// The tabs' pictures: beside their names in the side bar, alone when it's folded, over them along a phone's
+// foot (and never in the row on top).
 const TICON = { Today: 'M10 6.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7zM10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8',
   Books: 'M4 4.5h3.5v11H4zM9 4.5h3.5v11H9zM13.6 5.2l2.8.8-2.6 9.8-2.8-.8', Library: 'M5 3.5h10v13l-5-3.3-5 3.3z',
   Feed: 'M5 4.5a10.5 10.5 0 0 1 10.5 10.5M5 9a6 6 0 0 1 6 6M5.5 14.5h.01', Learn: 'M2.5 8 10 4.5 17.5 8 10 11.5zM5.5 9.6v3.6c1.4 1.3 2.9 2 4.5 2s3.1-.7 4.5-2V9.6M17.5 8v4.2',
@@ -127,7 +128,6 @@ L.side = () => {
       : pages.map(p => sub(p, ' nested')).join('') + folders.map(nest).join(''))).join('') +
     '<button class="l2fold" data-act="l2fold" aria-label="Fold the side bar" title="Fold the side bar">' + FOLD + '</button>';
   const date = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-  const phone = all.filter(t => t[0] !== 'Listen').slice(0, 5);
   sd.innerHTML =
     '<div class="l2brand"><button class="l2pill" data-go="today">Daf</button>' + HIST + '<span class="l2date">' + esc(date) + '</span></div>' +
     '<nav class="l2tabs" aria-label="Daf">' + tabRow + '</nav>' +
@@ -140,8 +140,8 @@ L.side = () => {
     '</div>' +
     '<div class="l2subs">' + (firstThen ? sub(pages[0], onFolder ? ' off' : '') + folders.map(fsub).join('') + pages.slice(1).map(p => sub(p)).join('')
       : pages.map(p => sub(p, onFolder && p[0] === 'feed' ? ' off' : '')).join('') + folders.map(fsub).join('')) + '</div>' +
-    '<div class="mobbar l2bar">' + phone.map(t => '<button class="mb' + (t === cur ? ' on' : '') + '" data-go="' + t[1][0][0] + '"><span>' + t[0] + '</span></button>').join('') +
-      '<button class="mb l2more" data-act="l2menu" aria-label="More">' + DOTS + '</button></div>';
+    '<div class="mobbar l2bar">' + all.map(t => '<button class="mb' + (t === cur ? ' on' : '') + '" data-go="' + t[1][0][0] + '">' + tIcon(t[0]) + '<span>' + t[0] + '</span></button>').join('') +
+      '<button class="mb l2more" data-act="l2menu">' + DOTS + '<span>More</span></button></div>';
   if (onFolder) sd.querySelectorAll('.l2sub.off').forEach(b => b.classList.remove('on'));
   $('#app').classList.toggle('hassubs', pages.length + folders.length > 0);
   histState();
@@ -558,11 +558,11 @@ function screenItems(){
   else if (v === 'learn' && r[1] !== 'ask') { add('Add', 'plus', { press: '#main [data-ln="add"]' }); pr('Rearrange', 'grid', '[data-ln="rearrange"]'); pr('Find more', 'refresh', '[data-ln="more"]'); }      // its search finds shows in the directory too
   return it;
 }
-// The places with no tab, small at the foot (on a phone, Search and Add as well, and Listen's pages).
+// The places with no tab, small at the foot (on a phone, Search and Add as well).
 function footRows(){
-  const phone = L.shape() === 'phone', listen = (tabs().find(t => t[0] === 'Listen') || [0, []])[1];
+  const phone = L.shape() === 'phone';
   const f = (label, how) => '<button ' + how + '>' + label + '</button>';
-  return (phone ? f('Search', 'data-l2search') + f('Add to Daf', 'data-act="add"') + listen.map(x => f(x[1], 'data-go="' + x[0] + '"')).join('') : '') +
+  return (phone ? f('Search', 'data-l2search') + f('Add to Daf', 'data-act="add"') : '') +
     [['stats', 'Stats'], ['sources', 'Sources'], ['prefs', 'Preferences']].filter(x => x[0] !== (S.route || [])[0]).map(x => f(x[1], 'data-go="' + x[0] + '"')).join('') + (C.Tips ? f('What’s new', 'data-go="tips"') : '');
 }
 function rowHTML([label, icon, how], i){
