@@ -81,7 +81,7 @@ html.l2-side .l2corner{grid-area:1/2}
 html.l2-side .l2subs{display:none}
 html.l2-side .main,html.l2-side .app.hassubs .main{grid-area:2/2;margin:0 16px 16px 0;border-radius:22px}
 
-/* a phone: the page edge to edge, five tabs along the bottom */
+/* a phone: the page edge to edge, the tabs (a picture over each name) and More along the bottom */
 html.l2-phone .app:not(.loggedout){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
 html.l2-phone .l2brand,html.l2-phone .l2tabs,html.l2-phone .l2corner{display:none}
 html.l2-phone .l2subs{grid-area:1/1;margin:0;border-radius:0;justify-content:flex-start;height:calc(44px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 6px 0}
@@ -89,9 +89,10 @@ html.l2-phone .app.hassubs .top{padding-top:10px}
 html.l2-phone .main,html.l2-phone .app.hassubs .main{grid-area:2/1;margin:0;border-radius:0;box-shadow:none}
 html.l2-phone .mobbar{grid-area:3/1;display:flex;gap:2px;margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));padding:4px;background:var(--side);border-radius:16px;box-sizing:border-box}
 html.l2-phone body{background:var(--bg)}
-html.l2-phone .mb{min-height:48px;padding:0 2px;border-radius:12px;font-size:12px;font-weight:600;color:var(--fg-2)}
+html.l2-phone .mb{flex:1 1 0;min-width:0;min-height:52px;padding:5px 0 4px;gap:3px;border-radius:12px;font-size:11px;font-weight:600;line-height:1.1;color:var(--fg-2)}
+html.l2-phone .mb .l2ti,html.l2-phone .mb svg{display:block;width:22px;height:22px;flex:none}
+html.l2-phone .mb span{white-space:nowrap}
 html.l2-phone .mb.on{background:var(--l2-tab);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
-html.l2-phone .mb.l2more{flex:0 0 44px}
 
 /* reading: the frame steps away, as the sidebar always did */
 html[data-look="2"].reading .app:not(.loggedout){display:block}
