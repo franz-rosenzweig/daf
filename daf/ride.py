@@ -286,17 +286,27 @@ Transcript:
     return {"start": start, "end": end, "clip_title": str(p.get("title") or "")[:80], "about": str(p.get("about") or "")[:300]}
 
 
-def subscription_episodes(conn, src, now):
-    """New episodes of the podcasts you follow, long enough to hold a clip, but not the ones the source skips, not the
-    Edition's own, and not one a ride already took a clip from."""
+def used_episodes(but_day=None):
+    """Every episode an earlier ride played (a bulletin or a clip), so no ride plays one twice. The day being made again
+    doesn't count: its ride is replaced."""
     from . import edition_audio
     used = set()
     for p in edition_audio.DIR.glob("????-??-??-*.json") if edition_audio.DIR.exists() else []:
+        if but_day and p.name.startswith(but_day.isoformat()):
+            continue
         try:
             m = json.loads(p.read_text())
         except ValueError:
             continue
         used |= {c.get("episode") for c in m.get("chapters", []) if c.get("episode")}
+    return used
+
+
+def subscription_episodes(conn, src, now, used=None):
+    """New episodes of the podcasts you follow, long enough to hold a clip, but not the ones the source skips, not the
+    Edition's own, and not one a ride already played."""
+    from . import edition_audio
+    used = used_episodes() if used is None else used
     rows = conn.execute("SELECT e.url, e.title, e.podcast_title, e.duration, e.published, e.notes FROM gp_episodes e "
                         "JOIN gp_subs s ON s.url = e.podcast WHERE s.removed IS NULL AND e.published > ? ORDER BY e.published DESC",
                         (now - 12 * 86400,)).fetchall()
@@ -310,11 +320,15 @@ def subscription_episodes(conn, src, now):
     return out[:40]
 
 
-def gather(key, src, items, folder, now, use_ai=True):
-    """One source made ready: {key, kind, label, title, at, path, start?, end?, about?, episode}, or None."""
+def gather(key, src, items, folder, now, use_ai=True, used=frozenset()):
+    """One source made ready: {key, kind, label, title, at, path, start?, end?, about?, episode}, or None. Nothing an
+    earlier ride played (`used`): a bulletin whose newest is one of those is left out until the next one comes."""
     try:
         if src["kind"] == "bulletin":
             ep = latest(src["feed"])[0]
+            if ep["url"] in used:
+                log.info("ride: %s left out (nothing new since the last ride)", key)
+                return None
             path = fetch(ep["url"], folder / key)
             out = {"key": key, "kind": "bulletin", "label": src["label"], "title": ep["title"], "at": ep["at"], "path": str(path), "episode": ep["url"]}
             if src.get("language"):
@@ -327,10 +341,10 @@ def gather(key, src, items, folder, now, use_ai=True):
             return None
         if src.get("from") == "subscriptions":
             with db.session() as conn:
-                cands = subscription_episodes(conn, src, now)
+                cands = subscription_episodes(conn, src, now, used)
         else:
             eps = latest(src["feed"])
-            cands = [e for e in eps if eps and e["at"] >= eps[0]["at"] - NEWEST_DAY][:8]
+            cands = [e for e in eps if e["at"] >= eps[0]["at"] - NEWEST_DAY and e["url"] not in used][:8]
         if not cands:
             return None
         ep = choose_episode(cands, src, items)
@@ -588,8 +602,9 @@ def make(day=None, use_ai=True):
             h, parasha = {}, None
     t0 = time.time()
     got = {}
+    used = used_episodes(but_day=day)
     for key in [k for k in r["program"] if k in r["sources"]]:
-        g = gather(key, r["sources"][key], items, folder, now, use_ai)
+        g = gather(key, r["sources"][key], items, folder, now, use_ai, used)
         if g:
             got[key] = g
     if not got:

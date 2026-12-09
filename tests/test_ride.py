@@ -221,6 +221,38 @@ class Clips(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
         self.assertEqual([e["title"] for e in got], ["Long talk"])
 
+    def test_nothing_an_earlier_ride_played_comes_back(self):
+        tmp = Path(tempfile.mkdtemp())
+        d0, latest0, fetch0, choose0, tx0, cut0 = EA.DIR, ride.latest, ride.fetch, ride.choose_episode, ride.transcript, ride.choose_stretch
+        EA.DIR = tmp
+        now = time.time()
+        (tmp / "2026-03-17-1.json").write_text(json.dumps({"key": "2026-03-17-1", "kind": "ride", "chapters": [
+            {"episode": "https://news.example.org/9am.mp3"}, {"episode": "https://talk.example.com/monday.mp3"}]}))
+        (tmp / "2026-03-18-1.json").write_text(json.dumps({"key": "2026-03-18-1", "kind": "ride", "chapters": [
+            {"episode": "https://talk.example.com/tuesday-hour-2.mp3"}]}))
+        feeds = {"https://news.example.org/hourly.xml": [{"title": "9am", "url": "https://news.example.org/9am.mp3", "at": now - 3600, "seconds": 300}],
+                 "https://talk.example.com/rss": [{"title": "Tuesday, hour 2", "url": "https://talk.example.com/tuesday-hour-2.mp3", "at": now - 7200, "seconds": 2400},
+                                                 {"title": "Tuesday, hour 1", "url": "https://talk.example.com/tuesday-hour-1.mp3", "at": now - 9000, "seconds": 2400},
+                                                 {"title": "Monday", "url": "https://talk.example.com/monday.mp3", "at": now - 86400, "seconds": 7200}]}
+        offered = []
+        ride.latest = lambda feed: feeds[feed]
+        ride.fetch = lambda url, folder: tmp / "audio"
+        ride.choose_episode = lambda cands, src, items: (offered.append([c["title"] for c in cands]), cands[0])[1]
+        ride.transcript = lambda path, key: []
+        ride.choose_stretch = lambda tx, src, ep, items: {"start": 0, "end": 300, "clip_title": "A clip", "about": ""}
+        try:
+            self.assertIn("https://talk.example.com/tuesday-hour-2.mp3", ride.used_episodes())
+            used = ride.used_episodes(but_day=DAY)
+            self.assertIsNone(ride.gather("world", SOURCES["world"], [], tmp, now, used=used))
+            got = ride.gather("talk", SOURCES["talk"], [], tmp, now, used=used)
+            self.assertEqual(offered, [["Tuesday, hour 2", "Tuesday, hour 1"]])     # Monday's is played; today's remake may redo hour 2
+            self.assertEqual(got["episode"], "https://talk.example.com/tuesday-hour-2.mp3")
+            used |= {"https://talk.example.com/tuesday-hour-2.mp3", "https://talk.example.com/tuesday-hour-1.mp3"}
+            self.assertIsNone(ride.gather("talk", SOURCES["talk"], [], tmp, now, used=used))
+        finally:
+            EA.DIR, ride.latest, ride.fetch, ride.choose_episode, ride.transcript, ride.choose_stretch = d0, latest0, fetch0, choose0, tx0, cut0
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 class Feed(unittest.TestCase):
     def setUp(self):

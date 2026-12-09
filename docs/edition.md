@@ -93,7 +93,7 @@ A paper read aloud by synthetic voices turned out to be awkward to listen to, so
 
 One synthetic voice links it all, and only links: good morning, the date and the Hebrew date, the weather for the ride and for the day, a line before each part saying what's next, three or four headlines from the paper, and a line to send me off. It never comments on the news. Sections of the paper I keep to myself are never read out.
 
-Everything is a chapter, so the skip button on my earphones moves from part to part. It comes in the same private podcast feed as the spoken Edition, as "Morning ride" with the day, a little while after the paper is made. A bulletin that wraps its news in advertisements in another language is cut to just the news, by finding where its own language starts and stops. If a feed is down or the model doesn't answer, that part is left out and the rest still plays.
+Everything is a chapter, so the skip button on my earphones moves from part to part. It comes in the same private podcast feed as the spoken Edition, as "Morning ride" with the day, a little while after the paper is made. A bulletin that wraps its news in advertisements in another language is cut to just the news, by finding where its own language starts and stops. If a feed is down or the model doesn't answer, that part is left out and the rest still plays. Nothing plays twice: an episode an earlier ride used is never picked again, so a show that hasn't posted since yesterday gives a clip from another of its episodes, and a bulletin with nothing new since the last ride (a weekday programme on a Monday morning, say) sits that day out.
 
 It's set up in the Edition's settings under `"ride"`, and nothing in it is built in: the stations, shows and place are all mine to name.
 
