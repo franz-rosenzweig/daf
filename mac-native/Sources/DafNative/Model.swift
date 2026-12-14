@@ -482,6 +482,7 @@ final class AppModel {
         loading = true
         error = nil
         defer { loading = false }
+        let pinsAt = pinsChanged
         do {
             async let c = API.shared.json("/api/docs/counts")
             async let t = API.shared.json("/api/today")
@@ -588,7 +589,13 @@ final class AppModel {
                 }
             }
             counts = try await c
-            today = try await t
+            let fresh = try await t
+            if pinsChanged != pinsAt, let mine = today?.o("settings")?.raw["nav_pins"] {   // pinned here while it loaded
+                var r = fresh.raw, st = r["settings"] as? [String: Any] ?? [:]
+                st["nav_pins"] = mine
+                r["settings"] = st
+                today = J(r)
+            } else { today = fresh }
             Theme.shared.adopt(today?.o("settings")?.o("appearance"))
             needsSignIn = false
             if !keptBooks { keptBooks = true; keepNightstand() }
@@ -892,7 +899,11 @@ final class AppModel {
     }
 
     /// The places pinned in the sidebar, changed here (Settings › Sidebar): kept with today's settings.
+    /// Bumped when the pins change here: a load that started before keeps them, not the server's older answer.
+    @ObservationIgnored private var pinsChanged = 0
+
     func pinned(_ keys: [String]) {
+        pinsChanged += 1
         guard var t = today?.raw else { return }
         var s = t["settings"] as? [String: Any] ?? [:]
         s["nav_pins"] = keys

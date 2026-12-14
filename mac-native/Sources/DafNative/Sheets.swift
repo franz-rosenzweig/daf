@@ -53,9 +53,20 @@ struct PaperSheet: View {
 struct RouteView: View {
     let route: String
     @State private var reader: ReaderModel?
+    @State private var panel = false
     @AppStorage("torahLang") private var torahLang = "both"
 
     private var parts: [String] { route.drop { $0 == "#" }.split(separator: "/").map { $0.removingPercentEncoding.map(String.init) ?? String($0) } }
+
+    /// What the panel (the Notebook and Info) is about: the article or video open, or the PDF.
+    private var panelItem: Item? {
+        guard parts.count > 1 else { return nil }
+        switch parts.first {
+        case "read": return reader?.asItem
+        case "pdf": return Item(J(["id": parts[1], "type": "doc", "kind": "pdf"]))
+        default: return nil
+        }
+    }
 
     var body: some View {
         Group {
@@ -76,6 +87,9 @@ struct RouteView: View {
             }
         }
         .frame(minWidth: 640, minHeight: 520)
+        .inspector(isPresented: $panel) {
+            if let it = panelItem { SidePanel(item: it, reader: reader, open: panel).inspectorColumnWidth(min: 240, ideal: 300, max: 420) }
+        }
         .themed()
         .tint(Theme.shared.accent)
         .toolbar {
@@ -87,6 +101,13 @@ struct RouteView: View {
             if ["read", "pdf"].contains(parts.first ?? "") {
                 ToolbarItem { MusicButton() }
                 ToolbarItem { FocusButton() }
+            }
+            if panelItem != nil {
+                ToolbarItem {
+                    Button { panel.toggle() } label: { Label("Notebook", systemImage: "sidebar.right") }
+                        .help("Notebook (⌥⌘I)")
+                        .keyboardShortcut("i", modifiers: [.command, .option])
+                }
             }
         }
         .navigationTitle(reader?.title ?? "Daf")
@@ -101,6 +122,7 @@ struct RouteView: View {
             await r.load()
         }
         .onDisappear { reader?.stop() }
+        .onChange(of: reader?.wantsPanel) { _, w in if w == true { panel = true; reader?.wantsPanel = false } }
         .onChange(of: torahLang) { _, _ in if reader?.doc?.s("kind") == "torah" { reader?.compose(keepPlace: true) } }
         .sheet(item: Binding(get: { reader?.editing }, set: { reader?.editing = $0 })) { e in
             NoteSheet(h: e.h, saved: { n in reader?.changed(e.id) { $0["user_note"] = n } })

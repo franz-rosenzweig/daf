@@ -55,6 +55,16 @@ final class ReaderModel {
     @ObservationIgnored var lastFraction = -1.0
     /// "12 min left", under the text, as the page says it.
     var minutesLeft: String?
+    /// The panel asked for (T, N, Ask) in a window of its own, which opens its panel and puts this back.
+    var wantsPanel = false
+
+    /// The panel beside this reader: the main window's when it's the one open there, else its own window's.
+    func showPanel() {
+        if AppModel.shared.reader === self { AppModel.shared.showInspector = true } else { wantsPanel = true }
+    }
+
+    /// The doc as an item, for a window of its own (the keys and the panel act on it, not on the list's).
+    var asItem: Item? { doc.map { var r = $0.raw; r["id"] = id; return Item(J(r)) } }
 
     init(id: String) {
         self.id = id
@@ -1023,7 +1033,7 @@ final class ReaderTextView: NSTextView {
     @MainActor
     private func articleKey(_ ch: String) -> Bool {
         let m = model, app = AppModel.shared, sel = selectedRange()
-        let item = app.selected
+        let item = app.selected.flatMap { $0.id == m?.id ? $0 : nil } ?? m?.asItem   // in a window of its own, its doc
         switch ch {
         case "h", "n":
             let note = ch == "n"
@@ -1038,8 +1048,8 @@ final class ReaderTextView: NSTextView {
         case "s": if let item, item.whereIn == "feed" { Task { await app.saveToLibrary(item) } }
         case "f": if let item, item.whereIn != "feed" { Task { await app.star(item) } }
         case "t":                                                           // on a video, Theater and back; else its tags
-            if let v = m?.video, v.kind != .episode { VideoView.shared.theater() } else { app.showInspector = true; app.focusTags += 1 }
-        case "N": app.showInspector = true; app.focusNote += 1
+            if let v = m?.video, v.kind != .episode { VideoView.shared.theater() } else { m?.showPanel(); app.focusTags += 1 }
+        case "N": m?.showPanel(); app.focusNote += 1
         case "d": if let item { Task { await app.delete(item) } }
         case "z": app.undoLast()
         case "o": if let u = m?.doc?.s("url").flatMap(URL.init(string:)) { NSWorkspace.shared.open(u) }
@@ -1106,7 +1116,7 @@ final class ReaderTextView: NSTextView {
     @objc func askAboutSelection() {
         let quote = (string as NSString).substring(with: selectedRange()).trimmingCharacters(in: .whitespacesAndNewlines)
         let m = model
-        MainActor.assumeIsolated { AppModel.shared.showInspector = true }
+        MainActor.assumeIsolated { m?.showPanel(); AppModel.shared.focusAsk += 1 }
         Task { @MainActor in await m?.ask("What does this passage mean here?", quote: quote) }
     }
     @objc func readFromHere(_ sender: NSMenuItem) {
