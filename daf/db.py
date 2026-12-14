@@ -322,6 +322,11 @@ CREATE TABLE IF NOT EXISTS gp_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, pod
 CREATE TABLE IF NOT EXISTS gp_episodes (url TEXT PRIMARY KEY, link TEXT, title TEXT, podcast TEXT, podcast_title TEXT, published INTEGER);
 CREATE TABLE IF NOT EXISTS episode_text (    -- a podcast episode's transcript (episodes.py), by its audio's address
   audio TEXT PRIMARY KEY, blocks TEXT NOT NULL, chapters TEXT, source TEXT, lang TEXT, made INTEGER);
+CREATE TABLE IF NOT EXISTS shortlist (       -- books and audiobooks on the Shortlist (shortlist.py; a document's is docs.starred)
+  kind TEXT NOT NULL,                       -- book | audiobook
+  ref TEXT NOT NULL,                        -- the book's id | Audiobookshelf's item
+  title TEXT, author TEXT, added INTEGER NOT NULL,
+  PRIMARY KEY (kind, ref));
 CREATE TABLE IF NOT EXISTS ep_files (        -- podcast episodes kept on the server (downloads.py), by their audio's address
   audio TEXT PRIMARY KEY, feed TEXT, path TEXT, size INTEGER, type TEXT,
   state TEXT NOT NULL,                      -- queued | going | done | failed

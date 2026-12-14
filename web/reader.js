@@ -356,7 +356,8 @@ async function listView(where, arg){
     '<button class="btn sm' + (R.selecting ? ' on' : '') + '" data-ract="selmode" title="Select several (x)">' + (R.selecting ? 'Done' : 'Select') + '</button>' +
     '<select class="field sm" id="lsort" aria-label="Order">' + [['new', 'Newest'], ['old', 'Oldest'], ['published', 'Published'], ['short', 'Shortest'], ['long', 'Longest'], ['progress', 'Started first']].map(o => '<option value="' + o[0] + '"' + (sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' +
     C.Find.html(findKey(where, arg), 'Search ' + (R.view ? R.view.name : where === 'feed' && !arg ? 'the Feed' : title), findRows, 300) +
-    '<button class="ib" data-ract="lmore" aria-label="More for this list" title="More">' + ICON.dots + '</button></div>' + filterChips() + '<div class="lrows" id="rows"><span class="mute" style="padding:20px">Loading…</span></div><div class="bulkbar" id="bulkbar" hidden></div></div><aside class="lvinfo" id="lvinfo"></aside></div>';
+    '<button class="ib" data-ract="lmore" aria-label="More for this list" title="More">' + ICON.dots + '</button></div>' + filterChips() + (arg === KIND_STAR ? '<div class="shthings" id="shthings"></div>' : '') + '<div class="lrows" id="rows"><span class="mute" style="padding:20px">Loading…</span></div><div class="bulkbar" id="bulkbar" hidden></div></div><aside class="lvinfo" id="lvinfo"></aside></div>';
+  if (arg === KIND_STAR) drawShThings();
   // The list the bar is for, at once: a search typed while it loads is for this one (findRows).
   const me = R.listing = { where, arg }, url = listURL(where, arg), fq = C.Find.q(findKey(where, arg));
   // A search isn't kept on the device: every word typed is a new address.
@@ -369,6 +370,36 @@ async function listView(where, arg){
   drawRows();
   if (where === 'library' && tab !== 'archive' && !fq) prefetchDocs(r.items);
 }
+/* ---------- the Shortlist's books and audiobooks (shortlist.py) ---------- */
+// Their star is on a book's page (app.js) and an audiobook's (abshelf.js); the Shortlist shows them in a
+// row of covers above its documents, the last starred first.
+C.Shortlist = {
+  btn: (kind, id, on) => '<button class="btn shstar' + (on ? ' on' : '') + '" data-shstar="' + kind + '" data-id="' + esc(id) + '" aria-pressed="' + !!on + '">' +
+    ICON.star(!!on) + '<span>Shortlist</span></button>',
+};
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-shstar]'); if (!b || b.disabled) return;
+  const kind = b.dataset.shstar, id = b.dataset.id, on = b.getAttribute('aria-pressed') !== 'true';
+  b.disabled = true;
+  try {
+    const r = await api('/api/shortlist', { method: 'PUT', body: JSON.stringify({ kind, id, on }) });
+    b.outerHTML = C.Shortlist.btn(kind, id, r.on);
+    window.dispatchEvent(new CustomEvent('daf-shortlist', { detail: { kind, id, on: r.on } }));
+    toast(r.on ? 'On the Shortlist' : 'Off the Shortlist');
+  } catch(err){ b.disabled = false; toast(err.message); }
+});
+const shHue = t => [...String(t || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+async function drawShThings(){
+  let r; try { r = await api('/api/shortlist'); } catch(e){ return; }
+  const box = $('#shthings'); if (!box) return;
+  const pic = t => t.kind === 'audiobook' ? '<img class="shcv sq" src="/api/abs/cover/' + encodeURIComponent(t.id) + '" alt="" loading="lazy">'
+    : t.has_cover ? '<img class="shcv" src="/api/cover/' + encodeURIComponent(t.id) + '" alt="" loading="lazy">'
+    : '<span class="shcv tile" style="background:hsl(' + shHue(t.title) + ' 32% 42%)">' + esc(shortTitle(t.title)) + '</span>';
+  box.innerHTML = r.things.map(t => '<a class="shthing" href="#' + (t.kind === 'book' ? 'book/' : 'podcasts/audiobooks/') + encodeURIComponent(t.id) + '">' + pic(t) +
+    '<b dir="auto">' + esc(shortTitle(t.title)) + '</b><span class="mute tiny" dir="auto">' + esc(t.author) + '</span></a>').join('');
+  if (R.list && R.list.arg === KIND_STAR && !R.list.items.length && r.things.length) { const e = $('#rows .empty'); if (e) e.remove(); }
+}
+
 // A list's address: its kind, folder or feed, its tab, order and filters, and what its search asks.
 function listURL(where, arg){
   const key = where === 'feed' ? 'feed' : 'library', tab = R.tabs[key], fk = findKey(where, arg), fq = C.Find.q(fk);
@@ -419,10 +450,11 @@ function drawRows(){
   const L = R.list; if (!L) return;
   const rows = $('#rows'); if (!rows) return;
   drawTabCounts();
+  const sh = $('#shthings'); if (sh) sh.hidden = !!C.Find.q(findKey(L.where, L.arg));      // a search is through the documents only
   if (!L.items.length && C.Find.q(findKey(L.where, L.arg))) { rows.innerHTML = findScope() + C.Find.none(); $('#lvinfo').innerHTML = ''; drawBulk(); return; }
   if (!L.items.length) {
     const c = R.counts || {};
-    rows.innerHTML = '<div class="empty"><b>' + (L.where === 'feed' && R.tabs.feed === 'unseen' ? 'All caught up' : 'Nothing here') + '</b></div>';
+    rows.innerHTML = sh && sh.childElementCount ? '' : '<div class="empty"><b>' + (L.where === 'feed' && R.tabs.feed === 'unseen' ? 'All caught up' : 'Nothing here') + '</b></div>';
     $('#lvinfo').innerHTML = '';
     return;
   }
@@ -1511,7 +1543,10 @@ const P = { doc: null };
 const RATES = [1, 1.2, 1.4, 1.6, 1.8, 2, 0.8];
 const rateLabel = r => (Math.round(r * 10) / 10) + '×';
 const Pl = C.Player;
-const epId = d => 'ep:' + d.id;
+// The player knows an episode by its page, and one of Audiobookshelf's recordings (episodes.py: d.episode.abs)
+// the way the Podcasts tab plays it from its row (audiobooks.js), so the page and the row are one in the player.
+const epAbs = d => d.episode && d.episode.abs;
+const epId = d => epAbs(d) && C.Audiobooks ? C.Audiobooks.key(epAbs(d).item, epAbs(d).episode) : 'ep:' + d.id;
 function podStatusHTML(st){
   st = st || {};
   if (st.status === 'done') return '';
@@ -1533,7 +1568,7 @@ function podHead(d){
     (chs.length ? '<select class="field sm" id="pchap" aria-label="Chapters"><option value="">Chapters</option>' + chs.map(c => '<option value="' + c.t + '">' + fmtT(c.t) + '  ' + esc(c.title) + '</option>').join('') + '</select>' : '') +
     (notesAt(d) > 0 ? '<button class="btn sm" data-pod="notes">Show notes</button>' : '') +
     '<span id="trstatus">' + podStatusHTML(e.transcript) + '</span><span class="spacer"></span>' +
-    (e.feed ? '<a class="tiny" href="#podcasts/' + encodeURIComponent(e.feed) + '">' + esc(e.podcast || 'The show') + '</a>' : '') + '</div></div>';
+    (e.feed || e.abs ? '<a class="tiny" href="#podcasts/' + (e.abs ? 'abs/' + encodeURIComponent(e.abs.item) : encodeURIComponent(e.feed)) + '">' + esc(e.podcast || 'The show') + '</a>' : '') + '</div></div>';
 }
 // Where the show notes start, after a transcript (episodes.blocks): Show notes goes there.
 const notesAt = d => d.blocks.findIndex(b => b.t === 'h3' && b.x === 'Show notes');
@@ -1563,6 +1598,8 @@ C.Episode = { item: episodeItem, id: epId };
 // Play this episode (from at), or go on with it if it's the one playing.
 function playEpisode(d, at){
   if (Pl.is(epId(d))) { if (at != null) Pl.seek(at); if (!Pl.playing()) Pl.toggle(); return; }
+  const x = epAbs(d);       // a recording: where you stop goes to Audiobookshelf (audiobooks.js), not AntennaPod
+  if (x && C.Audiobooks) { C.Audiobooks.play(x.item, x.episode, at != null ? at : P.from || 0).then(drawEp, err => toast(err.message)); return; }
   Pl.play(episodeItem(d), { at: at != null ? at : P.from || 0 });
 }
 function startPod(d){

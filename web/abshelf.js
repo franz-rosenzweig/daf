@@ -32,6 +32,8 @@ const ICON = {
   more: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.6" fill="currentColor"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><circle cx="15.5" cy="10" r="1.6" fill="currentColor"/></svg>',
 };
 const X = { tab: 'chapters', found: null, sleepPick: 0 };
+// The star (reader.js C.Shortlist) on this audiobook: the page keeps it for its next drawing.
+window.addEventListener('daf-shortlist', e => { const d = e.detail || {}; if (d.kind === 'audiobook' && X.page && X.page.item === d.id) X.page.starred = d.on; });
 
 /* ---------- pieces ---------- */
 const img = (item, cls) => '<img class="' + cls + '" src="/api/abs/cover/' + esc(enc(item)) + '" alt="" loading="lazy" onerror="this.outerHTML=DafCore.PodArt(\'' + cls + '\')">';
@@ -135,7 +137,8 @@ function head(b){
       (b.done ? 'Finished' : Math.round(pct) + '% · ' + len(b.duration - at) + ' left') + '</span></span>' +
     '<div class="pcacts"><button class="btn primary" data-ab="play">' + (on ? ICON.pause + 'Pause' : ICON.play + 'Play') + '</button>' +
       (b.book && b.readable ? '<button class="btn" data-ab="along">Read along</button>' : '') +
-      '<button class="btn" data-ab="mark">Bookmark</button><button class="btn abmore" data-ab="more" aria-label="More">' + ICON.more + '</button></div></div></div>';
+      '<button class="btn" data-ab="mark">Bookmark</button>' + (C.Shortlist ? C.Shortlist.btn('audiobook', b.item, b.starred) : '') +
+      '<button class="btn abmore" data-ab="more" aria-label="More">' + ICON.more + '</button></div></div></div>';
 }
 function rows(b){
   const row = (n, a, sub, right, attrs, cls, after) => '<div class="abrow' + (cls ? ' ' + cls : '') + '"><' + (attrs ? 'button class="abrowb" ' + attrs : 'div class="abrowb"') + '>' +

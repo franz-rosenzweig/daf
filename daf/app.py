@@ -3047,6 +3047,8 @@ def get_book(book_id: str, c=Depends(conn)):
             card["kindle"] = {"shelf": w[0], "after_file": True}
     if not card["has_cover"] and b["hc_id"] and c.execute("SELECT cover FROM book_adds WHERE hc_id = ? AND cover IS NOT NULL", (b["hc_id"],)).fetchone():
         card["has_cover"] = True
+    from . import shortlist
+    card["starred"] = shortlist.is_on(c, "book", book_id)
     return card
 
 
@@ -4981,9 +4983,54 @@ def get_abs(c=Depends(conn)):
 
 
 @app.get("/api/abs/show/{item_id}", dependencies=[Depends(user)])
-def get_abs_show(item_id: str):
+def get_abs_show(item_id: str, c=Depends(conn)):
+    """A recording's show and its episodes, each with what Daf has of it: its transcript and its page's
+    highlights (episodes.py, by "abs:<item>/<episode>")."""
     from . import absapi
-    return _abs(absapi.show, item_id)
+    x = _abs(absapi.show, item_id)
+    pre = f"abs:{item_id}/"
+    have = {r[0][len(pre):] for r in c.execute("SELECT audio FROM episode_text WHERE substr(audio, 1, ?) = ?", (len(pre), pre))}
+    n = {r[0][len(pre):]: r[1] for r in c.execute(
+        "SELECT d.enclosure, COUNT(*) FROM highlights h JOIN docs d ON d.id = h.book_id WHERE d.kind = 'podcast' AND h.deleted = 0 "
+        "AND substr(d.enclosure, 1, ?) = ? GROUP BY d.enclosure", (len(pre), pre))}
+    for e in x["episodes"]:
+        e["transcript"], e["clips"] = e["id"] in have, n.get(e["id"], 0)
+    return x
+
+
+@app.post("/api/abs/open", dependencies=[Depends(user)])
+def post_abs_open(b=Depends(json_body), c=Depends(conn)):
+    """{item, episode}: a recording's page (episodes.abs_doc), made if it has none yet → {id}."""
+    from . import episodes
+    item, ep = str(b.get("item") or ""), str(b.get("episode") or "")
+    if not re.match(r"^[\w-]+$", item) or not re.match(r"^[\w-]+$", ep):
+        raise HTTPException(400, "A recording")
+    return {"id": _abs(episodes.abs_doc, c, item, ep)}
+
+
+# ---- the Shortlist's books and audiobooks (shortlist.py; a document's star is /api/docs/<id>/star) ----
+
+@app.get("/api/shortlist", dependencies=[Depends(user)])
+def get_shortlist(c=Depends(conn)):
+    from . import shortlist
+    return {"things": shortlist.things(c)}
+
+
+@app.put("/api/shortlist", dependencies=[Depends(user)])
+def put_shortlist(b=Depends(json_body), c=Depends(conn)):
+    """{kind: book | audiobook, id, on} → {on}."""
+    from . import absapi, shortlist
+    kind, ref = str(b.get("kind") or ""), str(b.get("id") or "")
+    if not ref or len(ref) > 200 or (kind == "audiobook" and not re.match(r"^[\w-]+$", ref)):
+        raise HTTPException(400, "A book or an audiobook")
+    try:
+        return {"on": shortlist.set_on(c, kind, ref, bool(b.get("on")))}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except KeyError:
+        raise HTTPException(404, "No such book" if kind == "book" else "Not in Audiobookshelf")
+    except absapi.Unavailable as e:
+        raise HTTPException(503, str(e))
 
 
 # ---- an audiobook's page: chapters, bookmarks, details, files, collections, its week ----------
@@ -5099,7 +5146,7 @@ def get_abs_play(item_id: str, episode: str = "", c=Depends(conn)):
 
 
 @app.post("/api/abs/progress", dependencies=[Depends(user)])
-def post_abs_progress(b=Depends(json_body)):
+def post_abs_progress(b=Depends(json_body), c=Depends(conn)):
     """{item, episode, at, listened, duration, end}: where you are, to ABS (its playback session)."""
     from . import absapi
     try:
@@ -5113,6 +5160,12 @@ def post_abs_progress(b=Depends(json_body)):
         absapi.played(item, str(b.get("episode") or "") or None, at, listened, b.get("duration"), end=bool(b.get("end")))
     except Exception as e:  # noqa: BLE001 - ABS away: the place is kept on the device and sent again
         raise HTTPException(502, f"Audiobookshelf didn't take it: {e}")
+    if b.get("episode"):                          # a recording played in Daf gets its transcript (episodes.want)
+        from . import episodes
+        try:
+            episodes.want(c, episodes.abs_key(item, str(b["episode"])), "auto")
+        except Exception:  # noqa: BLE001
+            log.exception("transcript for a recording")
     return {"ok": True}
 
 

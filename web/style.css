@@ -240,6 +240,16 @@ code{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12px;word-brea
 .lvmain{min-width:0}
 .lvinfo{border-left:1px solid var(--line);background:var(--panel);position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto}
 .lrows{padding:6px 10px 40px;display:flex;flex-direction:column}
+/* the Shortlist's books and audiobooks (reader.js drawShThings): a row of covers above its documents */
+.shthings{display:flex;gap:14px;overflow-x:auto;padding:10px 20px 6px;scrollbar-width:thin}
+.shthings:empty,.shthings[hidden]{display:none}
+.shthing{flex:none;display:flex;flex-direction:column;gap:3px;width:76px;text-decoration:none;color:var(--fg)}
+.shthing:has(.sq){width:112px}
+.shcv{width:100%;height:112px;object-fit:cover;border-radius:5px;box-shadow:0 1px 3px rgba(0,0,0,.22);background:var(--active)}
+.shcv.tile{display:flex;align-items:flex-end;padding:6px;box-sizing:border-box;color:#fff;font-family:var(--serif);font-size:10px;line-height:1.15;font-weight:600;overflow:hidden}
+.shthing b{font-size:12.5px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.shthing .tiny{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shstar.on{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line-2))}
 .row{display:flex;gap:14px;padding:12px;border-radius:10px;cursor:pointer;position:relative}
 .row:hover{background:var(--hover)} .row.on{background:var(--active)}
 .lrows .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:0 0 auto;margin-top:8px;display:block}

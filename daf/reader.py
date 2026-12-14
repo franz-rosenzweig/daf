@@ -141,6 +141,8 @@ def list_docs(conn, settings, where, tab, kind=None, cat=None, limit=200, offset
 
     def select(text):
         args, sql = [where], "SELECT * FROM docs WHERE where_ = ? AND status != 'deleted'"
+        if where == "library" and kind == "starred":       # the Shortlist: episodes' and recordings' own pages too
+            args, sql = [], "SELECT * FROM docs WHERE where_ IN ('library', 'podcast') AND status != 'deleted'"
         sql += _scope(where, kind, cat, feed, args) + _all_feeds(where, cat, feed, q) + _tab(where, tab, kind, exp, args)
         sql += _filters(flt, args)
         order = SORTS.get(sort, SORTS["new"])
@@ -234,7 +236,8 @@ def counts(conn, settings):
             "feed_reader": "daf" if feedsrc.daf() else "freshrss",
             "library": {r[0]: r[1] for r in lib},
             "emails_on": bool(settings.get("newsletters")),
-            "starred": conn.execute("SELECT COUNT(*) FROM docs WHERE where_ = 'library' AND starred = 1 AND status NOT IN ('archive', 'deleted')").fetchone()[0]}
+            "starred": conn.execute("SELECT COUNT(*) FROM docs WHERE where_ IN ('library', 'podcast') AND starred = 1 "
+                                    "AND status NOT IN ('archive', 'deleted')").fetchone()[0]}
 
 
 def feed_pins(conn, settings, exp=None):
@@ -507,7 +510,7 @@ def set_starred(conn, doc_id, starred):
     d = conn.execute("SELECT * FROM docs WHERE id = ?", (doc_id,)).fetchone()
     if not d:
         raise KeyError(doc_id)
-    if d["where_"] != "library":
+    if d["where_"] not in ("library", "podcast"):          # (an episode's or a recording's own page can be starred as it is)
         raise ValueError("Save it to the Library first")
     if doc_id.startswith("kk:"):
         karakeep.set_favourited(d["ext_id"], starred)
