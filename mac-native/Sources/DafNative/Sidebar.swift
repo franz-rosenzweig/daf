@@ -149,12 +149,27 @@ struct Sidebar: View {
     /// list scrolls to the row first, and lights it a moment later. What the list itself lets go of (a row
     /// that's gone) isn't a place to go.
     @State private var lit: Place?
+    /// The rows lit from here lately, and when: the list can hand back one it was given a moment before (its
+    /// table catching up after two pages in quick succession, Back twice), and that isn't a choice.
+    @State private var litByUs: [(place: Place, at: Date)] = []
 
     private func light(_ h: Place?, _ proxy: ScrollViewProxy) {
         guard lit != h else { return }
         guard let h else { lit = nil; return }
         proxy.scrollTo(h)
-        Task { try? await Task.sleep(nanoseconds: 120_000_000); if here == h, lit != h { lit = h } }
+        Task {
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            guard here == h, lit != h else { return }
+            litByUs = litByUs.filter { -$0.at.timeIntervalSinceNow < 2 }.suffix(5) + [(h, Date())]
+            lit = h
+        }
+    }
+
+    /// A row lit: a place chosen, unless it's one lit from here in the last second that I've since left.
+    private func lit(_ p: Place?, _ proxy: ScrollViewProxy) {
+        guard let p, p != here else { return }
+        if litByUs.contains(where: { $0.place == p && -$0.at.timeIntervalSinceNow < 1 }) { light(here, proxy); return }
+        choose(p)
     }
 
     var body: some View {
@@ -252,7 +267,7 @@ struct Sidebar: View {
         .listStyle(.sidebar)
         .onAppear { light(here, proxy) }
         .onChange(of: here) { _, h in light(h, proxy) }
-        .onChange(of: lit) { _, p in if let p, p != here { choose(p) } }
+        .onChange(of: lit) { _, p in lit(p, proxy) }
         .task { await model.learnCheck() }
     }
 

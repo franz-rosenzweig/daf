@@ -573,7 +573,7 @@ struct Detail: View {
                     Menu { ReaderMore(item: item) } label: { Label("More", systemImage: "ellipsis.circle") }
                         .help("More actions")
                     Button { model.showInspector.toggle() } label: { Label("Notebook", systemImage: "sidebar.right") }
-                        .help("The notebook: highlights, the note and the tags (⌥⌘I)")
+                        .help("Notebook (⌥⌘I)")
                         .keyboardShortcut("i", modifiers: [.command, .option])
                 }
             }
@@ -607,7 +607,7 @@ struct Opened: View {
         }
         .navigationTitle(item.title)
         .inspector(isPresented: $model.showInspector) {
-            Inspector(item: item, reader: reader).inspectorColumnWidth(min: 240, ideal: 280, max: 380)
+            SidePanel(item: item, reader: reader, open: model.showInspector).inspectorColumnWidth(min: 240, ideal: 300, max: 420)
         }
         .sheet(item: Binding(get: { reader?.editing }, set: { reader?.editing = $0 })) { e in
             NoteSheet(h: e.h, saved: { n in reader?.changed(e.id) { $0["user_note"] = n } }).environment(model)

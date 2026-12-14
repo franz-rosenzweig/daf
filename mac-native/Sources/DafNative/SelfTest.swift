@@ -269,6 +269,8 @@ enum SelfTest {
         await pause(0.4)
         m.podNav = .cat("clips")
         await pause(0.4)
+        func trail() -> String { m.visits.enumerated().suffix(5).map { "\($0.offset == m.visitAt ? "*" : "")\($0.element.place)\($0.element.place == .podcasts ? "/\($0.element.pod)" : "")" }.joined(separator: " ") }
+        let had = trail()
         m.go(back: true)
         let toShows = m.place == .podcasts && m.podNav == .cat("shows")
         m.go(back: true)
@@ -277,7 +279,7 @@ enum SelfTest {
         let forwardAgain = m.place == .podcasts && m.podNav == .cat("shows") && m.canGoBack && m.canGoForward
         await go(m, .recents)                    // somewhere new: what was ahead is forgotten
         check(toShows && toStats && forwardAgain && !m.canGoForward && m.canGoBack, "Back and Forward step through where I've been, Listen's pages too",
-              "back to Shows \(toShows), to Stats \(toStats), forward again \(forwardAgain), nothing ahead after somewhere new \(!m.canGoForward)")
+              "back to Shows \(toShows), to Stats \(toStats), forward again \(forwardAgain), nothing ahead after somewhere new \(!m.canGoForward) | before: \(had)")
         m.podNav = .cat("")
         await go(m, .today)
         await pause(1)
@@ -302,6 +304,7 @@ enum SelfTest {
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "learn" { await learn(m); return finish(nil, only: "the frame and a course") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "newer" { await newer(m); return finish(nil, only: "the frame, Bold Word Starts, Imports and Sefaria's library") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "look" { await look(m); return finish(nil, only: "the frame and the new look") }
+        if UserDefaults.standard.string(forKey: "SelfTestOnly") == "notebook" { await notebook(m); return finish(nil, only: "the frame and the Notebook") }
         // Library › Articles, with Inbox, Later and Archive
         await go(m, .kind("article"))
         let arts = m.items
@@ -1120,6 +1123,7 @@ enum SelfTest {
         await lectures(m)
         await learn(m)
         await newer(m)
+        await notebook(m)
         await look(m)
 
         // a podcast episode's page (episodes.py): from where it was left, +30, the speed, where it stops
@@ -1854,7 +1858,9 @@ enum SelfTest {
             capture("52e-fill-results")
             check(f.step == .results && f.failed == nil && f.results.count == six.count && !f.some.isEmpty,
                   "Find Details for six books looks them all up (the sandbox's stand-in for Hardcover)", "\(f.some.count) with something, \(f.none.count) without" + (f.failed.map { " · " + $0 } ?? ""))
-            if let i = f.results.firstIndex(where: { !$0.fill.isEmpty }) {
+            // a book with more than one line: with its only line taken out, a book has nothing to send at all
+            let more = f.results.firstIndex { $0.fill.keys.filter { $0 != "series_index" }.count > 1 }
+            if let i = more ?? f.results.firstIndex(where: { !$0.fill.isEmpty }) {
                 let r = f.results[i], k = r.fill["series"] != nil ? "series" : (r.lines.first ?? "cover")
                 f.results[i].off.insert(k)
                 let sent = f.chosen.first { ($0["id"] as? Int) == r.id }?["fill"] as? [String: Any]
@@ -2293,6 +2299,97 @@ enum SelfTest {
         check((at?.d("video_at") ?? 0) >= 3 && (at?.d("progress") ?? 0) > 0, "a lecture keeps where it was stopped, and how far it has played",
               "at \(at?.d("video_at") ?? -1) s, \(at?.d("progress") ?? -1)%")
         m.selection = nil
+    }
+
+    /// The Notebook (Notebook.swift): beside an article in the main window, a typed note kept (under the article's
+    /// last highlight, if it has one) and T going to Info; the same panel in an article's window of its own, as the
+    /// Edition, Today and ⌘K open one, with Notebook on its bar; and beside a lecture, a note carrying the time, the
+    /// time taking it back there. The self-test's notes go after.
+    static func notebook(_ m: AppModel) async {
+        let d = UserDefaults.standard, tabWas = d.string(forKey: "panelTab")
+        d.set("notebook", forKey: "panelTab")
+        defer { if let tabWas { d.set(tabWas, forKey: "panelTab") } else { d.removeObject(forKey: "panelTab") } }
+        func panel(_ w: NSWindow?) -> Bool { (w?.contentView?.superview ?? w?.contentView).map { segmented($0, "Notebook") } ?? false }
+        var other: NSWindow? { NSApp.windows.first { $0.isVisible && $0 != main && $0.level == .normal } }
+
+        await go(m, .kind("article"))
+        guard let a = m.items.first(where: { !$0.isBook && !($0.j.s("url") ?? "").contains("example.com") && ($0.j.i("words") ?? 1000) > 200 }) else {
+            return log("SKIP  the Notebook: no article to write beside")
+        }
+        m.selection = a.id
+        let open = await until(15) { m.reader?.id == a.id && (m.reader?.storage.length ?? 0) > 200 }
+        guard open, let r = m.reader else { return check(false, "the Notebook: the article opens", m.reader?.error ?? "") }
+        let nb = NotebookModel(item: "doc:" + a.id)
+        await nb.load()
+        let before = nb.blocks.count, gs = nb.groups(r.highlights), g = NotebookModel.target(nil, in: gs)
+        await nb.type("A note from the self-test", under: g, in: gs, at: nil)
+        let back = NotebookModel(item: nb.item)
+        await back.load()
+        let mine = back.blocks.first { $0.s("text") == "A note from the self-test" }
+        check(mine != nil && back.blocks.count == before + 1 && (mine?.s("hl") ?? "") == g.id,
+              "the Notebook keeps a typed note, under the article's last highlight when it has one", "\(before) → \(back.blocks.count) blocks, under “\(g.id)”")
+        m.showInspector = true
+        let shown = await until(6) { panel(window) }
+        await pause(1.5)
+        capture("96-notebook")
+        m.focusTags += 1
+        let info = await until(3) { d.string(forKey: "panelTab") == "info" }
+        await pause(0.8)
+        capture("96b-notebook-info")
+        m.showInspector = false
+        d.set("notebook", forKey: "panelTab")
+        check(shown && info, "the panel beside an article opens on the Notebook, and T goes to Info's tags", "panel \(shown), info \(info)")
+
+        // an article in a window of its own, as the Edition opens one
+        m.selection = nil
+        m.openRoute = "#read/" + API.enc(a.id)
+        let routed = await until(20) { ReaderModel.routed?.id == a.id && ReaderModel.routed?.doc != nil && other != nil }
+        await pause(0.8)
+        let button = other?.toolbar?.items.contains { $0.label == "Notebook" || ($0.toolTip ?? "").hasPrefix("Notebook") } ?? false
+        ReaderModel.routed?.showPanel()
+        let rshown = await until(6) { panel(other) }
+        await pause(1.5)
+        if let w = other { capture("97-notebook-window", w) }
+        check(routed && button && rshown, "an article in a window of its own (the Edition's, Today's, ⌘K's) has Notebook on its bar, and the panel beside it",
+              "opened \(routed), button \(button), panel \(rshown)")
+        closeOthers()
+        if let id = mine?.s("id") { await back.remove(id) }
+
+        // beside a lecture: a note carrying the time
+        let lid = "lec:393920f5a3e7bf3f"
+        guard (try? await API.shared.json("/api/docs/" + API.enc(lid)))?.b("lecture") == true else {
+            return log("SKIP  the Notebook beside a lecture: this Daf has no made-up course (sandbox_lectures.py)")
+        }
+        await pause(0.5)
+        m.openRoute = "#read/" + API.enc(lid)
+        let ready = await until(20) { ReaderModel.routed?.id == lid && ReaderModel.routed?.video?.frame != nil && other != nil }
+        guard ready, let lr = ReaderModel.routed, let v = lr.video else { closeOthers(); return check(false, "the Notebook beside a lecture: the lecture opens") }
+        v.av?.isMuted = true
+        v.av?.play()
+        _ = await until(10) { v.time > 5 }
+        v.av?.pause()
+        let ln = NotebookModel(item: "doc:" + lid)
+        await ln.load()
+        let lg = ln.groups(lr.highlights)
+        await ln.type("A moment from the self-test", under: NotebookModel.target(nil, in: lg), in: lg, at: v.time)
+        let lb = NotebookModel(item: ln.item)
+        await lb.load()
+        let note = lb.blocks.first { $0.s("text") == "A moment from the self-test" }, t = note?.d("t") ?? -1
+        lr.showPanel()
+        let lshown = await until(6) { panel(other) }
+        await pause(1.5)
+        if let w = other { capture("98-notebook-lecture", w) }
+        v.seek(1, play: false)
+        let went = await until(4) { abs(v.time - 1) < 1 }
+        check(t > 4 && lshown && went, "beside a lecture, a typed note carries the time, and the time takes it back there", String(format: "at %.1f s, panel %@, back %@", t, "\(lshown)", "\(went)"))
+        closeOthers()
+        if let id = note?.s("id") { await lb.remove(id) }
+    }
+
+    /// A segmented control with this segment, in a view or under it (the side panel's Notebook | Info).
+    static func segmented(_ v: NSView, _ label: String) -> Bool {
+        if let s = v as? NSSegmentedControl, (0..<s.segmentCount).contains(where: { s.label(forSegment: $0) == label }) { return true }
+        return v.subviews.contains { segmented($0, label) }
     }
 
     /// Learn and a course (Learn.swift, Classroom.swift) on the sandbox's made-up course (sandbox_lectures.py, with an

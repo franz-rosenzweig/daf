@@ -126,7 +126,8 @@ rounds go: **here** means the Mac app has it, **not yet** means it's still to co
 
 ## The Sketchbook (2026-11-05)
 
-- not yet: the Sketchbook beside a book, an article, a video, a PDF and a manga volume (web/sketchbook.js): a panel on the right whose width is dragged, a tab a chapter (following where you are) or a volume and General, typed text blocks (add, edit, move up and down, delete, type below), handwriting and pictures shown (the pen itself is tablet-only), time stamps that seek a video, the camera on a manga or PDF page, dictation (/api/sketchbook/dictate), all through /api/sketchbook
+- here (2026-12-13, Notebook.swift): the Notebook beside an article, a video, a lecture, an episode and a PDF, in the side panel (Notebook | Info), in the main window and in an article's window of its own (the Edition's, Today's, ⌘K's): its one page with the highlights as cards in reading order (a click goes to one), typed blocks under each (`hl`, `hat`), add at the end or under a card picked, edit, delete; handwriting, drawings and pictures drawn as they were written (the pen itself is tablet-only); a video's notes carry its time (the clock turns it off) and the time seeks it; all through /api/sketchbook
+- not yet: the rest of the Sketchbook beside a book and a manga volume (web/sketchbook.js): a panel on the right whose width is dragged, a tab a chapter (following where you are) or a volume and General, typed text blocks (add, edit, move up and down, delete, type below), handwriting and pictures shown (the pen itself is tablet-only), time stamps that seek a video, the camera on a manga or PDF page, dictation (/api/sketchbook/dictate), all through /api/sketchbook
 
 ## The Edition (2026-11-09)
 
@@ -213,7 +214,7 @@ rounds go: **here** means the Mac app has it, **not yet** means it's still to co
 
 - not yet: Margin (study.js): the page over to the left and a margin beside it with a line for each highlight in its colour, its note and the Notebook's words under it, a tap opens the highlight
 - not yet: Side by side (study.js): a second reader on the right half of the window, its back a ×, reading time for the side touched last
-- not yet: the Notebook as the side panel's first tab beside Info and Ask, one bar button opening the tab used last (sketchbook.js panelTab, 2026-11-11)
+- here: the Notebook as the side panel's first tab beside Info (Ask is under Info on the Mac), one bar button opening the tab used last (panelTab), for articles, videos and PDFs (2026-12-13)
 
 ## A book's details (2026-11-12)
 
