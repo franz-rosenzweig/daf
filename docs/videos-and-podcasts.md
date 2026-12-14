@@ -82,6 +82,8 @@ Any episode in the results plays with its round button, and opens to its page li
 
 The things I've put in Audiobookshelf myself are in the tab too, and they never mix with AntennaPod's shows. **Recordings** is Audiobookshelf's podcast library: each set of recordings is a tile, and it opens to its episodes, which sort and filter like a show's (when a recording has no date, **Oldest** goes by its number and then its title).
 
+A recording opens to its own page, the same page an episode gets (below): the player on top and the transcript under it, with **Clip 30s**, highlights and their notes, the Notebook, Ask, and the Shortlist in its **…** menu. Audiobookshelf's files are right there on the server, so Daf writes the transcript itself the first time I open a recording or play it in Daf, and the row gets the same **Transcript** and clips tags an episode's does. The round button on a row still plays it without leaving the list. Where I stop goes back to Audiobookshelf, never to AntennaPod.
+
 **Audiobooks** has chips along the top: **All**, **Series**, **Authors**, **Narrators** and **Collections**. All starts with **Continue**, the ones I'm in the middle of, and then every audiobook, by **Recent** or **A–Z**, each with how much is left and a play button under it. The other chips turn the books into cards, one for each series, author, narrator or collection, with three of the covers fanned out on it and how many books it holds. A card opens to just those books, and a series is in its order, Book 1 first. Collections also get an **Other** card for the books that aren't in any.
 
 ![Audiobooks by collection](images/listen-collections.webp)
@@ -92,7 +94,7 @@ They play in Daf's player the same way an episode does, and an audiobook's files
 
 ![An audiobook's page](images/listen-audiobook.webp)
 
-Every audiobook opens to its own page now, which is where I wanted the things Audiobookshelf can do without having to go to Audiobookshelf. On top it has the cover, who wrote it and who reads it, the series and which book it is, and a bar for how far I am with how much is left. Under that are **Play**, **Read along** (when the audiobook is matched to a book in Daf, it starts playing and opens the book, which follows the narrator if it's prepared), **Bookmark**, and **⋯** for **Mark as finished** and the book's own page.
+Every audiobook opens to its own page now, which is where I wanted the things Audiobookshelf can do without having to go to Audiobookshelf. On top it has the cover, who wrote it and who reads it, the series and which book it is, and a bar for how far I am with how much is left. Under that are **Play**, **Read along** (when the audiobook is matched to a book in Daf, it starts playing and opens the book, which follows the narrator if it's prepared), **Bookmark**, **Shortlist**, and **⋯** for **Mark as finished** and the book's own page.
 
 Under those are four tabs:
 

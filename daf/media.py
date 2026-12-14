@@ -474,7 +474,13 @@ def podcast_clip(detail):
                 reader.add_highlight(conn, s, doc_id, i, 0, len(b["x"]), b["x"], t=b["ts"])
             _keep(conn, doc_id)
         return title, pos, " ".join(b["x"] for _, b in cues)
-    res = whisper(audio, start=max(0.0, pos - sec), duration=sec)
+    if episodes.is_abs(audio):                   # one of Audiobookshelf's recordings: its file on this disk
+        tmpdir = config.STATE / "tmp"
+        tmpdir.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=tmpdir) as tmp:
+            res = whisper(episodes.abs_audio(audio, tmp), start=max(0.0, pos - sec), duration=sec)
+    else:
+        res = whisper(audio, start=max(0.0, pos - sec), duration=sec)
     text = " ".join(x["text"] for x in res["segments"]).strip()
     if not text:
         raise RuntimeError("nothing intelligible in that stretch")

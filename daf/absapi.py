@@ -362,6 +362,16 @@ def audio_file(item_id, ino):
     return local, f"/api/items/{urllib.parse.quote(item_id)}/file/{urllib.parse.quote(str(ino))}", f.get("mimeType") or "audio/mpeg"
 
 
+def episode_file(item_id, episode):
+    """(the file on this disk or None, ABS's path for it) of a recording's audio (episodes.abs_audio)."""
+    it = item(item_id)
+    e = next((x for x in (it.get("media") or {}).get("episodes") or [] if x.get("id") == episode), None)
+    if not e:
+        raise KeyError(episode)
+    local, path, _ = audio_file(item_id, (e.get("audioFile") or {}).get("ino"))
+    return local, path
+
+
 def file_at(item_id, t):
     """The audio file a book's time t falls in, on this disk, and the time within it (for whisper)."""
     from .media import ABS_MOUNTS
@@ -438,8 +448,9 @@ def book_page(conn, item_id):
               "kind": f.get("fileType") or ""} for f in it.get("libraryFiles") or []]
     cols = [{"id": c["id"], "name": c["name"], "on": item_id in c["books"]} for c in collections() if c["library"] == it.get("libraryId")]
     bid = for_book(conn, item_id)
-    from . import ebooks
-    return {"item": item_id, "library": it.get("libraryId"), "title": md.get("title") or "", "subtitle": md.get("subtitle") or "",
+    from . import ebooks, shortlist
+    return {"item": item_id, "library": it.get("libraryId"), "starred": shortlist.is_on(conn, "audiobook", item_id),
+            "title": md.get("title") or "", "subtitle": md.get("subtitle") or "",
             "authors": [a.get("name") for a in md.get("authors") or [] if a.get("name")] or _names(md.get("authorName")),
             "narrators": md.get("narrators") or _names(md.get("narratorName")),
             "series": [{"name": x.get("name") or "", "seq": x.get("sequence") or ""} for x in md.get("series") or []] or series_of(md.get("seriesName")),

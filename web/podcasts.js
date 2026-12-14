@@ -10,10 +10,11 @@
    #podcasts/<feed>           a show: its picture, what it's about, Follow, Download, Mark all played,
                               and its episodes (each with its download)
    #podcasts/abs/<item>       one of Audiobookshelf's recordings, and its episodes
+   #podcasts/abs/<item>/<ep>  one of its episodes' page (episodes.py: #read/rec:…), made if it has none yet
    #podcasts/audiobooks/…     an audiobook, or a series, author, narrator or collection (abshelf.js)
 
    A row's round button plays it in the player (player.js) without leaving the list; the row opens the
-   episode's page (its transcript, chapters and clips). Recordings and audiobooks play from their row. */
+   episode's page (its transcript, chapters and clips), a recording's as well. Audiobooks play from their row. */
 (() => {
 'use strict';
 const C = window.DafCore, { api, esc, toast, $, $$, epochDate, ago, I } = C;
@@ -81,15 +82,25 @@ function epRow(e, o){
 const DL = { done: ['dlon', 'Downloaded'], going: ['dlgo', 'Downloading'], queued: ['dlwait', 'Waiting to download'], failed: ['dl', 'Download again'] };
 const dlBtn = e => { const d = DL[e.kept] || ['dl', 'Download'];
   return '<button class="ib pcdl' + (e.kept ? ' ' + e.kept : '') + '" data-pcdl="' + esc(e.audio) + '" data-st="' + esc(e.kept || '') + '" aria-label="' + d[1] + '" title="' + d[1] + '">' + ICON[d[0]] + '</button>'; };
-// A recording's or an audiobook's row (Audiobookshelf): all of it plays.
+// A recording's or an audiobook's row (Audiobookshelf): a recording's opens its page, as an episode's
+// does, and an audiobook plays from all of it; the round button plays either.
 function absRow(e, o){
   o = o || {};
   const ep = e.kind === 'audiobook' ? '' : e.id || '', id = C.Audiobooks.key(e.item, ep);
   const meta = [o.show !== false && e.show, e.published ? epochDate(e.published) : '', len(e.duration)].filter(Boolean).map(esc).join(' · ');
   const go = 'data-abplay="' + esc(e.item) + '" data-abep="' + esc(ep) + '"';
-  return '<div class="pcrow' + (e.done ? ' done' : '') + '"><button class="pcmain" ' + go + '>' + (o.art === false ? '' : art(absArt(e.item), 'pcart')) +
-    '<span class="pctext"><b dir="auto">' + esc(e.title || '') + '</b><span class="pcmeta">' + meta + (e.kind === 'audiobook' ? '<span class="pcbadge">Audiobook</span>' : '') + '</span>' +
+  const badges = e.kind === 'audiobook' ? '<span class="pcbadge">Audiobook</span>' : (e.transcript ? '<span class="pcbadge">Transcript</span>' : '') +
+    (e.clips ? '<span class="pcbadge">' + e.clips + (e.clips === 1 ? ' clip' : ' clips') + '</span>' : '');
+  return '<div class="pcrow' + (e.done ? ' done' : '') + '"><button class="pcmain" ' + (ep ? 'data-abopen="' + esc(e.item) + '" data-abep="' + esc(ep) + '"' : go) + '>' + (o.art === false ? '' : art(absArt(e.item), 'pcart')) +
+    '<span class="pctext"><b dir="auto">' + esc(e.title || '') + '</b><span class="pcmeta">' + meta + badges + '</span>' +
     prog(e.at, e.duration, e.done) + '</span></button>' + playBtn(id, go) + '</div>';
+}
+// A recording's page: its doc, made the first time (episodes.abs_doc). replace: from #podcasts/abs/<item>/<ep>,
+// which steps aside so Back goes past it.
+async function openRec(item, ep, replace){
+  const r = await api('/api/abs/open', { method: 'POST', body: JSON.stringify({ item, episode: ep }) });
+  const to = '#read/' + enc(r.id);
+  if (replace) location.replace(to); else location.hash = to;
 }
 // A tile: a link, or (go starting "data-") a button that plays.
 const tile = (go, img, title, sub, extra) => {
@@ -120,6 +131,7 @@ const absData = () => P.abs || (P.abs = api('/api/abs').catch(e => { P.abs = nul
 /* ---------- the tab ---------- */
 C.views.podcasts = async args => {
   const a = (args || []).map(decodeURIComponent);
+  if (a[0] === 'abs' && a[1] && a[2]) { $('#main').innerHTML = '<div class="page"><span class="mute">Loading…</span></div>'; return openRec(a[1], a[2], true).catch(e => { $('#main .page').innerHTML = '<p class="mute">' + esc(e.message) + '</p>'; }); }
   if (a[0] === 'abs' && a[1]) return absShow(a[1]);
   if (a[0] === 'add') return addPage();
   if (a[0] === 'audiobooks' && a[1]) return a[1] === 'in' ? C.AbShelf.group(a[2], a[3]) : C.AbShelf.book(a[1]);
@@ -405,11 +417,12 @@ async function keepEp(b){
 }
 
 document.addEventListener('click', async e => {
-  const t = e.target.closest && e.target.closest('[data-pcplay],[data-pcopen],[data-abplay],[data-pcset],[data-pcfollow],[data-pcmore],[data-pcshown],[data-pcrest],[data-pcdesc],[data-pcback],[data-pcdl],[data-pcplayed],[data-pcrss]');
+  const t = e.target.closest && e.target.closest('[data-pcplay],[data-pcopen],[data-abopen],[data-abplay],[data-pcset],[data-pcfollow],[data-pcmore],[data-pcshown],[data-pcrest],[data-pcdesc],[data-pcback],[data-pcdl],[data-pcplayed],[data-pcrss]');
   if (!t) return;
   try {
     if (t.dataset.pcplay) await playEp(t.dataset.pcplay);
     else if (t.dataset.pcopen) await openEp(t.dataset.pcopen);
+    else if (t.dataset.abopen) await openRec(t.dataset.abopen, t.dataset.abep);
     else if (t.dataset.abplay) await C.Audiobooks.play(t.dataset.abplay, t.dataset.abep || null);
     else if (t.dataset.pcset === 'feedDl') await setDownload(t.dataset.v);
     else if (t.dataset.pcset === 'addScope') { setPref('addScope', t.dataset.v); $$('[data-pcset="addScope"]').forEach(b => { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); await addFind(P.addQ || ''); }

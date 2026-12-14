@@ -35,7 +35,7 @@ The settings are kept on the server, so the web app, the Android app, the Mac ap
 
 ## The Library
 
-The Library is what I save: **Articles**, **Videos**, **Tweets** and **PDFs**, plus **Emails** once you pick newsletters. Each list has **INBOX**, **LATER** and **ARCHIVE**. **Shortlist** (★, or f) is the few things I mean to read soon, and they stay there until I archive them.
+The Library is what I save: **Articles**, **Videos**, **Tweets** and **PDFs**, plus **Emails** once you pick newsletters. Each list has **INBOX**, **LATER** and **ARCHIVE**. **Shortlist** (★, or f) is the few things I mean to read soon, and they stay there until I archive them. An episode's page or a recording's goes on it straight from its **…** menu, without saving it to the Library first, and a book or an audiobook has **Shortlist** on its own page. Those show as a row of covers at the top of the Shortlist, the last one I starred first.
 
 Daf keeps the Library itself. When I save a link, Daf reads the page from my server: its text, its title, author and date, and its picture, which stays on the server so it outlives the site. A page that only shows itself to a real browser (a robot check, a page built by scripts) is read by a headless browser on the server instead. Saving a link I already have doesn't make a second copy: an archived one comes back to the top of the Inbox. Everything that was in Karakeep came across, notes, highlights and its lists (as tags) included. Karakeep itself is switched off now (October 19, 2026); its data is kept on the server, just in case.
 

@@ -21,6 +21,12 @@ page or played in AntennaPod is one episode.
 
 Transcribing is automatic for an episode you play (in AntennaPod or here) or open, unless
 Preferences → Podcasts says only when asked (settings "podcasts": {"transcribe": false}).
+
+Audiobookshelf's recordings (absapi.py: the episodes of its podcast libraries, added by hand, with no
+feed) get the same page. One has no audio address of its own, so it goes by "abs:<item>/<episode>"
+(abs_key): its doc's enclosure (a doc "rec:…", abs_doc), its transcript's audio and its jobs' ref. Its
+file, chapters and place come from ABS, and where you stop goes back to ABS (absapi.played), never to
+AntennaPod.
 """
 import hashlib
 import html
@@ -504,6 +510,8 @@ def transcribe(audio):
     from . import edition_audio, media
     if edition_audio.is_ours(audio):
         return edition_audio.store_transcript(audio)
+    if is_abs(audio):
+        return _transcribe_abs(audio)
     with db.session() as conn:
         d = conn.execute("SELECT * FROM docs WHERE kind = 'podcast' AND enclosure = ? LIMIT 1", (audio,)).fetchone()
         m = ensure_meta(conn, audio, dict(d) if d else None) or {}
@@ -595,6 +603,8 @@ def state(conn, d, opening=True):
     only opened, waits for its first play (played) or the Transcribe button: an hour of whisper for
     a look at its show notes is too much."""
     audio = d["enclosure"]
+    if is_abs(audio):
+        return _abs_state(conn, d, opening)
     m = meta(conn, audio) or {}
     if opening and (d.get("where_") != "podcast" or position(conn, audio) or
                     conn.execute("SELECT 1 FROM gp_subs WHERE url = ? AND removed IS NULL", (m.get("podcast") or "",)).fetchone()):
@@ -648,6 +658,104 @@ def on_actions(conn, actions):
             continue
         seen.add(a["episode"])
         want(conn, a["episode"], "auto")
+
+
+# ---- Audiobookshelf's recordings ------------------------------------------------------------
+
+def is_abs(audio):
+    return isinstance(audio, str) and audio.startswith("abs:")
+
+
+def abs_key(item, episode):
+    return f"abs:{item}/{episode}"
+
+
+def abs_parts(audio):
+    item, _, episode = audio[4:].partition("/")
+    return item, episode
+
+
+def abs_doc(conn, item, episode):
+    """A recording's page: its doc ("rec:…"), made the first time from what ABS says of it (its title,
+    its show, its description as the show notes)."""
+    from . import absapi
+    audio = abs_key(item, episode)
+    r = conn.execute("SELECT id FROM docs WHERE kind = 'podcast' AND enclosure = ? AND status != 'deleted' ORDER BY added DESC LIMIT 1",
+                     (audio,)).fetchone()
+    if r:
+        return r[0]
+    it = absapi.item(item)
+    med = it.get("media") or {}
+    md = med.get("metadata") or {}
+    e = next((x for x in med.get("episodes") or [] if x.get("id") == episode), None)
+    if not e:
+        raise KeyError(episode)
+    did = "rec:" + hashlib.sha1(audio.encode()).hexdigest()[:16]
+    notes = e.get("description") or ""
+    bl = content.blocks(notes) if notes.strip() else []
+    dur = e.get("duration") or (e.get("audioFile") or {}).get("duration") or None
+    conn.execute(
+        "INSERT OR REPLACE INTO docs (id, kind, where_, status, title, author, source, category, url, published, added, words, summary, "
+        "enclosure, thumb, duration) VALUES (?, 'podcast', 'podcast', 'seen', ?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?)",
+        (did, e.get("title") or "Recording", md.get("author") or "", md.get("title") or "", absapi._published(e), int(time.time()),
+         content.words(bl), content.summary(bl), audio, "/api/abs/cover/" + urllib.parse.quote(item), int(dur) if dur else None))
+    conn.execute("INSERT OR REPLACE INTO doc_content (id, blocks, fetched) VALUES (?, ?, ?)", (did, json.dumps(bl), int(time.time())))
+    return did
+
+
+def _abs_state(conn, d, opening):
+    """A recording's page: where ABS has you, its chapters (the transcript's, else ABS's) and the
+    transcript's state. Opening it asks for the transcript, as any episode's page does. ABS away, the
+    page comes all the same, without the place."""
+    from . import absapi
+    audio = d["enclosure"]
+    item, episode = abs_parts(audio)
+    if opening:
+        want(conn, audio, "auto")
+    tr = transcript(conn, audio)
+    pos, chapters = None, tr[1] if tr else []
+    try:
+        p = absapi.where(item, episode)
+        if p and not p.get("isFinished") and (p.get("currentTime") or 0) > 0:
+            pos = {"t": int(p["currentTime"]), "from": "Audiobookshelf", "at": absapi._ms(p.get("lastUpdate"))}
+        if not chapters:
+            chapters = absapi.playable(item, episode).get("chapters") or []
+    except Exception as e:  # noqa: BLE001
+        log.info("recording %s: %s", audio, e)
+    return {"audio": None, "abs": {"item": item, "episode": episode}, "orig": audio, "kept": False, "position": pos,
+            "duration": d.get("duration"), "chapters": chapters, "image": d.get("thumb"), "podcast": d.get("source"),
+            "feed": None, "transcript": status(conn, audio)}
+
+
+def abs_audio(audio, folder):
+    """A recording's file for whisper: on this disk where ABS's folders are mounted, else from ABS into folder."""
+    from . import absapi
+    item, episode = abs_parts(audio)
+    local, path = absapi.episode_file(item, episode)
+    if local:
+        return str(local)
+    out = Path(folder) / "audio"
+    with absapi.stream(path) as r, open(out, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+    return str(out)
+
+
+def _transcribe_abs(audio):
+    """A recording through whisper, with ABS's chapters."""
+    from . import absapi, media
+    item, episode = abs_parts(audio)
+    chapters = [{"t": c["t"], "title": c["title"]} for c in absapi.playable(item, episode).get("chapters") or []]
+    tmpdir = config.STATE / "tmp"
+    tmpdir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=tmpdir) as tmp:
+        res = media.whisper(abs_audio(audio, tmp))
+    lines = [{"ts": int(s["start"]), "spk": None, "x": s["text"]} for s in res["segments"] if s["text"].strip()]
+    if not lines:
+        raise RuntimeError("nothing intelligible in the audio")
+    bl = media._blocks_from_lines(lines, [{"start_time": c["t"], "title": c["title"]} for c in chapters])
+    with db.session() as conn:
+        _store(conn, audio, bl, chapters, "whisper", res.get("language"))
+    return len(bl)
 
 
 def clip(conn, d, t, sec=30):
