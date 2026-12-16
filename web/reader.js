@@ -1148,7 +1148,7 @@ function editMeta(){
   const t = $('#mtitle'); t.focus(); t.select();
   const save = async () => {
     try { const r = await api('/api/docs/' + encodeURIComponent(d.id) + '/meta', { method:'PUT', body:JSON.stringify({ title:$('#mtitle').value, author:$('#mauthor').value }) });
-      d.title = r.title; d.author = r.author; C.closeModal(); const h = $('.doc h1'); if (h) h.textContent = tweetParts(d).title; const by = $('.doc .byline'); if (by) by.innerHTML = [d.author ? '<bdi>' + esc(d.author) + '</bdi>' : '', d.mins ? d.mins + '\u00a0min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · '); drawPanel(); toast('Saved'); }
+      d.title = r.title; d.author = r.author; C.closeModal(); const h = $('.doc h1 a.origt') || $('.doc h1'); if (h) h.textContent = tweetParts(d).title; const by = $('.doc .byline'); if (by) by.innerHTML = [d.author ? '<bdi>' + esc(d.author) + '</bdi>' : '', d.mins ? d.mins + '\u00a0min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · '); drawPanel(); toast('Saved'); }
     catch(e){ toast(e.message); }
   };
   $('#msave').onclick = save;
@@ -1177,7 +1177,9 @@ async function readView(id){
   const showToc = R.toc && window.innerWidth > 1000 && (heads.length > 1 || d.highlights.length);
   let h = '<div class="progress"><i id="rprog"></i></div><div class="rv"><div class="top" id="rtop"></div><div class="rvgrid' + (showToc ? '' : ' notoc') + (R.panelOpen ? ' withpanel' : '') + '">' +
     '<nav class="toc" aria-label="Contents" id="toc"></nav><div class="docwrap"><article class="doc">' +
-    '<div class="eyebrow"' + dirAttr(d.source) + '>' + esc([d.source, d.category].filter(Boolean).join(' · ')) + '</div><h1' + dirAttr(d.title) + '>' + esc(tweetParts(d).title) + '</h1>' +
+    '<div class="eyebrow"' + dirAttr(d.source) + '>' + esc([d.source, d.category].filter(Boolean).join(' · ')) + '</div><h1' + dirAttr(d.title) + '>' +
+    // the title opens the original, in the browser (the apps send target=_blank out of Daf)
+    (/^https?:\/\//i.test(d.url || '') ? '<a class="origt" href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(tweetParts(d).title) + '</a>' : esc(tweetParts(d).title)) + '</h1>' +
     '<div class="byline">' + [d.author ? '<bdi>' + esc(d.author) + '</bdi>' : '', d.mins ? d.mins + '\u00a0min' : '', d.published ? epochDate(d.published) : ''].filter(Boolean).join(' · ') + '</div>';
   if (d.kind === 'video') h += videoHead(d);
   if (d.episode) h += podHead(d);

@@ -99,7 +99,7 @@ Two more ways to lay out what I'm reading are in the **⋯** menu, beside the No
 
 ## Articles
 
-Articles from the Feed and the Library open in the same view. Click a picture to highlight it: it gets a frame in the color, and it shows as the picture in the Notebook, Highlights, the review and the vault. Hebrew titles and paragraphs read right to left on their own.
+Articles from the Feed and the Library open in the same view. Click a picture to highlight it: it gets a frame in the color, and it shows as the picture in the Notebook, Highlights, the review and the vault. Hebrew titles and paragraphs read right to left on their own. The title opens the original in the browser, the same as **Open the original** in the **…** menu.
 
 The bar has six things on it: back, **Aa**, **Listen** (p), **Done** (e), the **…** menu and the side panel (]), whose tabs are the Notebook, Info and Ask. A Feed item has **Save to Library** (s) too. It slides away while I read on, and comes back when I scroll up a little or move the pointer to the top, with the title in the middle once the heading has gone by. Under the text, quietly, is how many minutes are left.
 
