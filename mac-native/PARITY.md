@@ -36,6 +36,7 @@ rounds go: **here** means the Mac app has it, **not yet** means it's still to co
 - not yet: Code shape in Aa, for articles (hl.js H.shape + H.shapeLines, reader.js shapeBlocks): a sentence a line, side clauses a step in, the steering words coloured (English and Hebrew lists), the paragraph's text unchanged so highlights keep their offsets
 - not yet: a recording's page (episodes.py abs_doc/_abs_state, POST /api/abs/open, #podcasts/abs/<item>/<ep>): Audiobookshelf's recordings open to the episode page (player, transcript by whisper on open or play, Clip 30s, highlights, Notebook, Ask), playing as the ABS item (place to /api/abs/progress); the recording rows open it, their round button plays
 - not yet: the Shortlist past the Library (shortlist.py, GET|PUT /api/shortlist): ★ Shortlist on a book's page and an audiobook's, an episode's or a recording's page starred as it is (docs.starred, where_ podcast), and the Shortlist's row of covers above its documents
+- not yet: an article's title opens the original in the browser (reader.js renderDoc h1 a.origt, any http(s) d.url), as Open the original does
 - not needed: underlining with the pen (underline.js) is the tablet's
 - here: next in the series and the Hardcover "finished" question near the end
 - here: the time left in the chapter and the book, the page and the percent

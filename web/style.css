@@ -305,6 +305,8 @@ code{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12px;word-brea
 .doc{max-width:var(--measure);margin:0 auto;display:flex;flex-direction:column;gap:18px}
 .doc .eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-2)}
 .doc h1{font-family:var(--serif);font-weight:600;font-size:36px;line-height:1.15;margin:0;text-wrap:balance}
+.doc h1 a.origt{color:inherit;text-decoration:none}
+@media (hover:hover){ .doc h1 a.origt:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.14em} }
 .byline{color:var(--fg-2);font-size:13.5px}
 .body{font-family:var(--read);font-size:var(--read-size);line-height:var(--read-lh,1.62);display:flex;flex-direction:column;gap:1em;overflow-wrap:anywhere}
 .body p,.body h2,.body h3,.body blockquote,.body pre{margin:0;position:relative;border-radius:4px}
