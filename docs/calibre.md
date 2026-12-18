@@ -33,6 +33,8 @@ The search box understands Calibre's search language, so anything I'd type in Ca
 
 If Daf can't make sense of something, like a date it doesn't know, the box goes red and the page says what it didn't understand.
 
+**Want to read**, beside the search, shows just the books on my Hardcover Want to read shelf (the same Want to read that's in the Status column, which comes from Hardcover through my book notes), and pressing it again shows everything. Some of the shelf isn't in Calibre at all, only a note in the vault, so the status bar says how many aren't, and that opens the whole shelf on Books.
+
 **Highlight**, beside the search, is Calibre's "highlight instead of restricting": the search then leaves every book in the table and colours the ones that match (in the cover grid the others fade), and the status bar says how many match. N and Shift N jump to the next and the previous match.
 
 ## The Tag browser
@@ -217,14 +219,14 @@ Nothing is lost straight away. Removed and merged books go to Calibre's own tras
 
 **Library › Check library**, in the toolbar, compares Calibre's records with its folders, the way Calibre's own Check library does, and changes nothing: files a book lists that aren't there, books without a file, covers missing, a book's folder missing, book files in a folder that its book doesn't list, and folders no book points to. Each book in the list opens its page.
 
-Under those it lists what Calibre's Quality Check plugin would: books with no description, no ISBN, no page count or no language, titles in capitals, and books by "Unknown". And **Read column differs from Daf** lists the books where Calibre's Read column and the book's status in Daf disagree (Calibre says Dropped, Daf says To read), with both, to settle by hand.
+Under those it lists what Calibre's Quality Check plugin would: books with no description, no ISBN, no page count or no language, titles in capitals, and books by "Unknown". And **Read column differs from Daf** lists the books where Calibre's Read column and the book's status in Daf disagree (Calibre says Dropped, Daf says Want to read), with both, to settle by hand.
 
 ## What Daf keeps up in Calibre
 
 At each sync Daf keeps a few things in Calibre in step, through Calibre itself:
 
-- **The Read column** follows each book's status in Daf (which follows Hardcover and the book's note): To read is Planning, Reading is Reading, Read is Finished, Paused is Paused, Dropped is Dropped. A book with nothing in the column gets Daf's status, and from then on, when the status changes in Daf (I start a book, finish it), the column follows. Where the two already disagreed, Daf leaves the column alone and Check library lists the book. Maybe counts as agreeing with To read.
-- **The KOReader columns**, the two that Calibre's KOReader Sync plugin fills: **KOReader Progress** shows how far I am in each book, the way Daf knows it from everywhere I read (the Kindle, Daf's own reader), and **Reading** shows the status in KOReader's words: reading, complete, or abandoned (KOReader's On hold) for a paused book. To read and Dropped have no KOReader word, so Daf leaves that column alone for those books.
+- **The Read column** follows each book's status in Daf (which follows Hardcover and the book's note): Want to read is Planning, Reading is Reading, Read is Finished, Paused is Paused, Dropped is Dropped. A book with nothing in the column gets Daf's status, and from then on, when the status changes in Daf (I start a book, finish it), the column follows. Where the two already disagreed, Daf leaves the column alone and Check library lists the book. Maybe counts as agreeing with Want to read.
+- **The KOReader columns**, the two that Calibre's KOReader Sync plugin fills: **KOReader Progress** shows how far I am in each book, the way Daf knows it from everywhere I read (the Kindle, Daf's own reader), and **Reading** shows the status in KOReader's words: reading, complete, or abandoned (KOReader's On hold) for a paused book. Want to read and Dropped have no KOReader word, so Daf leaves that column alone for those books.
 - **Page counts**: a book with an EPUB and nothing in the Pages column gets one, counted the way Calibre's Count Pages plugin does by default (its text, about 2,170 characters a page), a few books each sync. For any chosen books, **Library › Count pages** counts them again.
 
 `calibre_keep: false` in the settings turns all of it off.

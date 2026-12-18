@@ -696,7 +696,8 @@ async function renderBooks(){
     (r.others.length > 24 && !S.booksAll ? '<button class="btn" data-act="booksall" style="align-self:flex-start">Show all ' + r.others.length + '</button>' : '') + '</section>';
   h += '<section class="card"><div class="cardh"><h2>Your library</h2><span class="mute tiny">Calibre</span></div><div class="libgrid" id="libgrid"><span class="mute">Loading…</span></div></section>';
   $('#main .page').innerHTML = h;
-  if (window.DafCore.HC) window.DafCore.HC.shelf($('#hcwant'));
+  const want = window.DafCore.HC ? window.DafCore.HC.shelf($('#hcwant')) : null;
+  if (want && S.booksTo === 'want') { S.booksTo = null; want.then(() => { const w = $('#hcwant'); if (w) w.scrollIntoView({ block: 'start' }); }); }   // All books' "not in Calibre"
   if (window.DafCore.Shelves) window.DafCore.Shelves.section();
   drawLibrary('');
   if (window.DafCore.Find.q('books')) findBooks(window.DafCore.Find.q('books'));
