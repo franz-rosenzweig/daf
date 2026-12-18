@@ -51,7 +51,7 @@ BUILTIN = [
     ("ondevice", "On device", "text", ("on_device",)),       # the Kindle (kindlequeue.on_device): "Kindle", "Waiting" or nothing
 ]
 DEFAULT_COLS = ["title", "authors", "series", "tags", "rating", "added", "formats", "#pages", "status", "progress"]
-STATUS = {"to-read": "To read", "reading": "Reading", "read": "Read", "paused": "Paused", "dropped": "Dropped"}
+STATUS = {"to-read": "Want to read", "reading": "Reading", "read": "Read", "paused": "Paused", "dropped": "Dropped"}
 TEXTISH = ("title", "authors", "series", "tags", "publisher", "shelves", "status", "formats", "isbn")
 
 

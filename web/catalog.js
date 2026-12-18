@@ -23,6 +23,7 @@ const IC = {
   side: svg('<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M8 4v12"/>'),
   det: svg('<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12 4v12"/>'),
   hl: svg('<path d="M4 16h5M6.5 13.5l-1.5 1.5M14.5 3.5l2 2-8 8-3 .5.5-3z"/>'),
+  want: svg('<path d="M5.5 17V3.5M5.5 4h9l-2 3.5 2 3.5h-9"/>'),
   grid: svg('<rect x="3.5" y="3.5" width="5" height="5" rx="1"/><rect x="11.5" y="3.5" width="5" height="5" rx="1"/><rect x="3.5" y="11.5" width="5" height="5" rx="1"/><rect x="11.5" y="11.5" width="5" height="5" rx="1"/>'),
   qv: svg('<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 11.5h14M6 14h3"/>'),
   pin: '<svg class="catpin" width="13" height="13" viewBox="0 0 20 20" aria-label="Marked" role="img" fill="currentColor"><path d="M12.6 2.4l5 5-2.3.7-3.4 3.4.4 4.1-1.4 1.4-3.5-3.5L3.2 17.7l-.9-.9 4.2-4.2L3 9.1l1.4-1.4 4.1.4 3.4-3.4z"/></svg>',
@@ -107,6 +108,7 @@ C.views.catalog = async () => {
     TOOLS.filter(([k]) => k !== 'openwith' || canOpenWith()).map(([k, l, ic]) => '<button class="caltool' + (k === 'library' ? ' end' : '') + '" data-cal="' + k + '">' + ic + '<span>' + l + '</span></button>').join('') + '</div></div>' +
     '<div class="calsearch"><button class="btn sm catb" data-act="cat:views" id="catviewb">' + IC.views + '<span>' + esc(P.view || 'Views') + '</span></button>' +
     '<input class="field catq" id="catq" type="search" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search" value="' + esc(P.q) + '">' +
+    '<button class="btn sm catb" data-act="cat:want" aria-pressed="' + has(WANT) + '" title="Want to read">' + IC.want + '<span>Want to read</span></button>' +
     '<button class="btn sm catb" data-act="cat:hl" aria-pressed="' + P.hl + '">' + IC.hl + '<span>Highlight</span></button>' +
     '<button class="btn sm catb" data-act="cat:sort">' + IC.sort + '<span>Sort</span></button>' +
     '<button class="btn sm catb" data-act="cat:cols">' + IC.cols + '<span>Columns</span></button></div>' +
@@ -178,6 +180,7 @@ function bulkBar(){
     b.disabled = need === 1 ? n !== 1 : need === 2 ? n < 2 : need === 'n' ? !n : false;
   });
   const cn = $('#catn'); if (cn && P.data) cn.textContent = P.data.matches ? P.data.matches.length + ' of ' + P.data.total + ' books match' : P.data.count === P.data.total ? P.data.total + ' books' : P.data.count + ' of ' + P.data.total + ' books';
+  wantLine();
   const s = $('#calsel');
   if (s) s.innerHTML = n ? '<b>' + n + ' chosen</b>' + (n < all ? '<button class="linkbtn" data-catb="all">Choose all ' + all + '</button>' : '') + '<button class="linkbtn" data-catb="none">Clear</button>' : '';
   drawDet(); drawQv();
@@ -241,6 +244,27 @@ function dirtyView(){
   if (!v) return null;
   return v.q === P.q && v.sort === P.sort && !!v.desc === !!P.desc && JSON.stringify(v.then || []) === JSON.stringify(P.then || []) && JSON.stringify(v.cols) === JSON.stringify(P.cols || []) ? v.name : null;
 }
+
+/* ---------- Want to read ----------
+   The books on Hardcover's Want to read shelf (the status Daf has from it, through the vault's notes),
+   one button beside the search. Some of the shelf isn't in Calibre at all (a book that's only a note);
+   the count line says how many, and opens the whole shelf on Books. */
+const WANT = 'status:"=Want to read"';
+function toggleWant(){
+  setQ(has(WANT) ? P.q.replace(new RegExp('(^|[\\s(])(not )?' + esc_re(WANT) + '(?=$|[\\s)])', 'gi'), '$1') : (P.q ? P.q + ' ' : '') + WANT);
+}
+async function wantLine(){
+  const b = $('[data-act="cat:want"]'), on = has(WANT); if (b) b.setAttribute('aria-pressed', on);
+  const old = $('#catwantx'); if (old) old.remove();
+  if (!on) return;
+  if (P.hcWant == null) { P.hcWant = -1; try { const r = await api('/api/hardcover/shelf?status=1'); P.hcWant = r.books.filter(x => !/^cal:/.test(x.daf_id || '')).length; } catch(e){ P.hcWant = 0; } }
+  const cn = $('#catn'); if (!cn || P.hcWant <= 0 || !has(WANT) || $('#catwantx')) return;
+  cn.insertAdjacentHTML('afterend', '<a class="linkbtn tiny" id="catwantx" href="#books" data-catwant>' + P.hcWant + ' not in Calibre</a>');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-act="cat:want"]')) { toggleWant(); return; }
+  if (e.target.closest('[data-catwant]')) { C.S.booksTo = 'want'; if (C.HC) C.HC.wantAll = true; }
+});
 
 /* ---------- the Filter panel: Calibre's Tag browser ---------- */
 const term = (key, val) => key === 'rating' ? 'rating:' + val : key + ':"=' + String(val).replace(/"/g, '') + '"';
@@ -418,7 +442,7 @@ const CHECKS = [['missing_files', 'Files missing'], ['no_files', 'Books without 
   ['extra_files', 'Files Calibre doesn’t list'], ['unknown_folders', 'Folders Calibre doesn’t know'],
   ['read_differs', 'Read column differs from Daf'], ['no_description', 'No description'], ['no_isbn', 'No ISBN'], ['no_pages', 'No page count'],
   ['no_language', 'No language'], ['caps_title', 'Title in capitals'], ['unknown_author', 'Unknown author']];
-const DAFST = { 'to-read': 'To read', reading: 'Reading', read: 'Read', paused: 'Paused', dropped: 'Dropped' };
+const DAFST = { 'to-read': 'Want to read', reading: 'Reading', read: 'Read', paused: 'Paused', dropped: 'Dropped' };
 async function checkLibrary(){
   $('#scrim').hidden = false; const m = $('#modal'); m.hidden = false; m.classList.add('wide');
   m.innerHTML = '<h2>Check library</h2><p class="mute">Checking…</p>';
