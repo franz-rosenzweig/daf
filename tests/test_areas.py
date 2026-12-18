@@ -51,6 +51,17 @@ class Areas(unittest.TestCase):
         self.assertEqual(s["counts"], "3 books · 1 article · 1 video · 1 feed")
         self.assertEqual((s["n"], s["done"]), (5, 1))         # the feed is followed, not counted
 
+    def test_last_is_when_i_was_last_at_it(self):
+        made = self.c.execute("SELECT created FROM areas WHERE id = ?", (self.a,)).fetchone()[0]
+        b = areas.create(self.c, "Knots", suggest=False)
+        areas.add(self.c, self.a, "doc:kk:2")
+        areas.add(self.c, b, "book:cal:1")
+        last = lambda: {x["name"]: x["last"] for x in areas.list_areas(self.c)}
+        self.assertEqual(last()["Birdwatching"], made)                     # nothing done yet: when it was made
+        self.c.execute("UPDATE docs SET opened = ? WHERE id = 'kk:2'", (made + 500,))
+        self.c.execute("INSERT INTO sessions (id, source, origin, item, start, seconds) VALUES ('s1', 'kindle', 't', 'cal:1', ?, 60)", (made + 900,))
+        self.assertEqual(last(), {"Birdwatching": made + 500, "Knots": made + 960})   # opened; read until
+
     def test_a_private_book_never_shows(self):
         areas.add(self.c, self.a, "book:cal:3")
         self.assertEqual(areas.page(self.c, self.a)["items"], [])

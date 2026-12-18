@@ -51,7 +51,7 @@ Long-press the app icon for **Review**, **Continue reading** (the first book on 
 ## Reading on the phone
 
 - **The volume keys can turn pages** in a book: turn on **Preferences → Reader → Volume buttons turn pages** on this device, and then down is the next page and up the one before. While music or read-aloud is playing they change the volume as usual, and they always do when the switch is off. In the manga reader, **Volume keys** in its settings decides.
-- **Listening with the screen off:** read-aloud keeps going behind the lock screen, with its controls on the lock screen, in the notification shade and on headphones.
+- **Listening with the screen off:** read-aloud, an episode, an audiobook or a lecture keeps going behind the lock screen, with its controls on the lock screen, in the notification shade and on headphones. A lecture goes on as sound only and comes back into the picture when I open Daf again.
 - **Downloads**, like a highlight export or a book's file, go through the phone's save screen, and **Share as image** opens the share sheet.
 - You feel a small tap for **Keep** and **Less** in the review and for the bottom tabs.
 

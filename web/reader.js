@@ -1288,13 +1288,14 @@ function onScroll(){
 }
 // The bar goes while you read on and comes back when you scroll up, reach the top, or bring the
 // pointer to it; the title shows in it once the heading has scrolled away. Not while the
-// selection's bar or a menu is up.
+// selection's bar or a menu is up, and never on a video's page: there the transcript moves by
+// itself (Follow along), and the way out has to stay above the picture.
 function chrome(y){
   const rv = $('#main .rv'); if (!rv) return;
   const h1 = $('.doc h1'), past = h1 ? h1.getBoundingClientRect().bottom < 60 : y > 200;
   rv.classList.toggle('titled', past);
   const dy = y - (R.lastY || 0); R.lastY = y;
-  const busy = !$('#pop').hidden || H.visible() || Date.now() < (R.keepBar || 0);     // a jump isn't reading on
+  const busy = !$('#pop').hidden || H.visible() || Date.now() < (R.keepBar || 0) || (R.doc && R.doc.kind === 'video');     // a jump isn't reading on
   if (y < 80 || dy < -6 || busy) rv.classList.remove('chromehide');
   else if (dy > 6 && y > 160) rv.classList.add('chromehide');
 }
@@ -1312,14 +1313,18 @@ function setFocus(i, scroll){
 }
 
 /* ---------- video (YouTube's privacy-mode player, synced to the transcript) ---------- */
-const V = { player: null, playing: false, follow: true, timer: null, cur: -1, doc: null, keptT: 0, kept: 0 };
+const V = { player: null, playing: false, follow: true, timer: null, cur: -1, doc: null, keptT: 0, kept: 0, away: false, hidAt: 0 };
 // Where a video was stopped (kv vidat:<id>, on the doc as video_at): kept every ten seconds while it
 // plays, when it's paused and when Daf goes to the background, and it's cued there next time. Near
 // its end it's kept as the start, so a finished video starts over.
 function keepAt(beacon){
-  const d = V.doc; if (!d || d.episode || !V.player) return;
-  let t = Math.floor(curTime()), dur = 0;
+  const d = V.doc; if (!d || d.episode || !V.player || V.away) return;
+  let dur = 0;
   try { dur = V.player.getDuration ? V.player.getDuration() || 0 : 0; } catch(e){}
+  keepTime(d, curTime(), dur, beacon);
+}
+function keepTime(d, t, dur, beacon){
+  t = Math.floor(t || 0);
   if (!t && !beacon) return;
   if (d.lecture && dur > 0) {          // a lecture is as far along as it has played, not as far as its transcript was scrolled
     const pct = t > dur - 15 ? 100 : Math.floor(t / dur * 100);
@@ -1335,6 +1340,40 @@ function keepAt(beacon){
   else api(url, { method: 'POST', body }).catch(() => {});
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && V.doc) keepAt(true); });
+/* ---------- a lecture with the screen off ----------
+   A phone stops a video once Daf is behind the lock screen or another app (and Android freezes an app
+   that isn't playing soon after), but it lets a sound go on. So a lecture that was playing goes on in
+   Daf's player, sound only, from the same second (player.js; Listen.java keeps it playing and puts it
+   on the lock screen), and comes back into the picture when Daf is in front again, or when the lecture
+   is opened while the player has it. Only on a phone or a tablet: a computer plays the video on. */
+const PHONE = /Android|iPhone|iPad/i.test(navigator.userAgent);
+const lecItem = id => 'lecture:' + id;
+function toPlayer(){
+  const d = V.doc, el = $('#lvp');
+  if (!d || !d.lecture || !el || !C.Player || V.away) return;
+  const at = el.currentTime || 0, dur = el.duration || +d.duration || 0;
+  V.away = true;                       // the player's item keeps the place now, not the page
+  el.pause();
+  C.Player.play({ id: lecItem(d.id), kind: 'lecture', lecture: d.id, title: shortTitle(d.title || ''), sub: [d.source, d.author].filter(Boolean).join(' · '),
+    art: d.thumb || '', open: '#read/' + encodeURIComponent(d.id), url: el.currentSrc || lectureSrc(d), duration: dur,
+    save: (ev, info) => { if (ev !== 'play' && ev !== 'seek') keepTime(d, info.at, dur, !!info.beacon); } }, { at });
+}
+function fromPlayer(){
+  const d = V.doc, el = $('#lvp'), P = C.Player;
+  if (!d || !d.lecture || !el || !P || !P.is(lecItem(d.id))) { V.away = false; return; }
+  const at = P.time(), go = P.playing();
+  P.stop();                            // (its place is kept as it stops)
+  V.away = false;
+  const put = () => { try { el.currentTime = at; } catch(e){} if (go) V.player.playVideo(); else el.pause(); };
+  if (el.readyState >= 1) put(); else el.addEventListener('loadedmetadata', put, { once: true });
+}
+document.addEventListener('visibilitychange', () => {
+  if (!PHONE) return;
+  const el = $('#lvp');
+  if (!document.hidden) { fromPlayer(); return; }
+  V.hidAt = Date.now();
+  if (el && V.doc && V.doc.lecture && !el.paused && !el.ended) toPlayer();
+});
 const ytId = u => (String(u || '').match(/(?:v=|youtu\.be\/|\/shorts\/|\/embed\/)([A-Za-z0-9_-]{11})/) || [])[1];
 // A reel (social.py): Daf's own copy, standing up, in a <video>; V.player speaks the YouTube player's
 // few words (getCurrentTime, seekTo, playVideo, pauseVideo), so the transcript, Clip and the keys
@@ -1373,6 +1412,10 @@ function startReel(){
     el.src = V.doc.media; el.addEventListener('loadedmetadata', () => { el.currentTime = t; if (go) V.player.playVideo(); }, { once: true });
   }, { once: true });
   ['play', 'playing', 'pause', 'ended'].forEach(ev => el.addEventListener(ev, on));
+  // the phone stopped it as Daf went behind the lock screen, before Daf heard it had gone: the player takes it
+  if (PHONE && V.doc && V.doc.lecture) el.addEventListener('pause', () => { if (document.hidden && Date.now() - (V.hidAt || 0) < 3000 && !el.ended) toPlayer(); });
+  // the player has this lecture (it played on with the screen off): the picture takes it back
+  if (V.doc && V.doc.lecture && C.Player && C.Player.is(lecItem(V.doc.id))) fromPlayer();
   el.addEventListener('loadedmetadata', vApply, { once: true });
   // a post that's square or wide (Instagram's feed has both) gets a frame its own shape
   el.addEventListener('loadedmetadata', () => {
@@ -1392,7 +1435,7 @@ function videoHead(d){
 }
 function startPlayer(d){
   if (V.doc && V.doc !== d) keepAt();
-  clearInterval(V.timer); V.player = null; V.cur = -1; V.playing = false; V.doc = d; V.kept = d.video_at || 0;
+  clearInterval(V.timer); V.player = null; V.cur = -1; V.playing = false; V.doc = d; V.kept = d.video_at || 0; V.away = false;
   if (d.reel || d.lecture) { startReel(); return; }
   const id = ytId(d.url); if (!id) return;
   // opened at a moment (#read/<id>/t:<seconds>, from Learn's Ask): it starts there, its line in view
@@ -1896,8 +1939,13 @@ function prefetchDocs(items){
 }
 setInterval(() => {
   const T = R.tts, viewing = C.S.route[0] === 'read' && R.doc && !document.hidden && (Date.now() - R.lastActive < 90000 || (R.doc.kind === 'video' && V.playing)) && (!C.Split || C.Split.mine());
-  const id = T.on && T.playing ? T.doc : viewing ? R.doc.id : null;
-  if (id) sendBeat({ doc_id:id, seconds:15, at:Math.floor(Date.now() / 1000) });
+  // a lecture playing on in the player with the screen off counts too; a hidden page's timer comes
+  // as seldom as once a minute then, so it counts the time since its last beat
+  const P = C.Player, lec = P && P.cur && P.cur.lecture && P.playing() ? P.cur.lecture : null;
+  const id = T.on && T.playing ? T.doc : viewing ? R.doc.id : lec, now = Date.now();
+  const secs = id && id === lec && R.lecBeat ? Math.min(90, Math.max(15, Math.round((now - R.lecBeat) / 1000))) : 15;
+  R.lecBeat = id && id === lec ? now : 0;
+  if (id) sendBeat({ doc_id:id, seconds:secs, at:Math.floor(now / 1000) });
   const c = $('#counting'); if (c) c.classList.toggle('off', !id);
 }, 15000);
 ['mousemove', 'keydown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { R.lastActive = Date.now(); }, { passive:true }));

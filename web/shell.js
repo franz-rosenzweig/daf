@@ -201,9 +201,9 @@ const CMD = {
   // read-aloud's own buttons, for the lock screen, the headphones and the menus
   'listen:play': () => listenBtn('Play'),
   'listen:pause': () => listenBtn('Pause'),
-  'listen:next': () => press('#player [data-tts="next"]'),
-  'listen:prev': () => press('#player [data-tts="prev"]'),
-  'listen:stop': () => press('#player [data-tts="close"]'),
+  'listen:next': () => press('#player [data-tts="next"]') || lectureSkip(30),
+  'listen:prev': () => press('#player [data-tts="prev"]') || lectureSkip(-15),
+  'listen:stop': () => press('#player [data-tts="close"]') || lectureSkip(0, true),
   // the Listen widget's Play: the player's own item, or the episode last played
   'listen:resume': () => {
     const P = C() && C().Player;
@@ -219,10 +219,17 @@ const CMD = {
     return true;
   },
 };
+// A lecture's video in its page (reader.js), which the lock screen's buttons press while the player isn't up.
+function lecture(){ return view() === 'read' ? $('#main .rv video#lvp') : null; }
+function lectureSkip(by, stop){
+  const v = lecture(); if (!v) return false;
+  if (stop) v.pause(); else v.currentTime = Math.max(0, (v.currentTime || 0) + by);
+  return true;
+}
 // Play or Pause, only if that's what the player's button would do now.
 function listenBtn(want){
   const b = $('#player [data-tts="play"]');
-  if (!b) return false;
+  if (!b) { const v = lecture(); if (!v) return false; if (want === 'Play') v.play().catch(() => {}); else v.pause(); return true; }
   if (b.getAttribute('aria-label') === want) b.click();
   return true;
 }
@@ -424,10 +431,13 @@ if (!mac) {
     clearTimeout(soon);
     soon = setTimeout(() => {
       if (!can('media') || !document.body) return;
-      const ap = $('#player:not([hidden])'), btn = $('#player [data-tts="play"]');
-      const state = !ap ? 'stopped' : btn && btn.getAttribute('aria-label') === 'Pause' ? 'playing' : 'paused';
-      const title = ap ? (($('#player .pt b') || {}).textContent || '') : 'Daf';
-      const sub = ap ? (($('#player .pt .mute') || {}).textContent || '') : '';
+      const ap = $('#player:not([hidden])'), btn = $('#player [data-tts="play"]'), lv = !ap && lecture();
+      // a lecture playing in its page is told too, so the app is already keeping it when Daf goes
+      // behind the lock screen (Android won't let an app that's behind start that); the page hands
+      // its sound to the player then (reader.js)
+      const state = ap ? (btn && btn.getAttribute('aria-label') === 'Pause' ? 'playing' : 'paused') : lv && (!lv.paused || said) ? (lv.paused ? 'paused' : 'playing') : 'stopped';
+      const title = ap ? (($('#player .pt b') || {}).textContent || '') : lv ? (($('#main .doc h1') || {}).textContent || 'Daf') : 'Daf';
+      const sub = ap ? (($('#player .pt .mute') || {}).textContent || '') : lv ? (($('#main .doc .eyebrow') || {}).textContent || '') : '';
       const now = JSON.stringify({ state, title, sub });
       if (now === said || (state === 'stopped' && !said)) return;
       said = state === 'stopped' ? '' : now;
@@ -436,6 +446,7 @@ if (!mac) {
   };
   const watch = () => new MutationObserver(tell).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'aria-label'] });
   if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
+  ['play', 'pause', 'ended'].forEach(ev => document.addEventListener(ev, tell, true));    // (a video's own; they don't bubble)
 }
 
 /* ---------- Android: blob downloads, which its WebView can't save ---------- */

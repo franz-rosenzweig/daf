@@ -18,6 +18,10 @@
 (() => {
 const C = window.DafCore, { $, esc, api, toast, S } = C;
 const L = C.Learn = { areas: null, courses: !!(C.lsGet && C.lsGet('lncourses', false)) };
+// The order of the cards on Areas and Courses: the ones I was at last first (areas.py last), or the
+// order I gave them (Edit). Moving a card is choosing my own order. Kept per device (daf.lnsort).
+L.sort = (C.lsGet && C.lsGet('lnsort', 'recent')) === 'mine' ? 'mine' : 'recent';
+const setSort = v => { L.sort = v; if (C.lsSet) C.lsSet('lnsort', v); document.querySelectorAll('#main .top .lnsort button').forEach(b => b.classList.toggle('on', b.dataset.lnSort === v)); };
 const COLORS = ['#7a1f2b', '#3d5468', '#6b4a2b', '#2f5d46', '#4b3a78', '#8a5a12'];
 const shade = (hex, f) => '#' + (hex || COLORS[0]).slice(1).match(/../g).map(h => Math.round(parseInt(h, 16) * f).toString(16).padStart(2, '0')).join('');
 const tint = a => '--a1:' + shade(a.color, 0.5) + ';--a2:' + a.color;
@@ -61,7 +65,9 @@ const homeTabs = cur => look2() && cur === 'courses' ? '' : '<nav class="lntabs 
 const onHome = () => S.route[0] === 'learn' && (!S.route[1] || S.route[1] === 'courses');
 async function home(){
   const k = S.route[1] === 'courses';
-  $('#main').innerHTML = '<div class="top"><h1 class="lnhide">' + (k ? 'Courses' : 'Areas') + '</h1><span class="spacer"></span><button class="btn sm" data-ln="edit">' + (editing ? 'Done' : 'Edit') + '</button></div>' +
+  $('#main').innerHTML = '<div class="top"><h1 class="lnhide">' + (k ? 'Courses' : 'Areas') + '</h1><span class="spacer"></span>' +
+    '<span class="seg sm lnsort" role="group" aria-label="Order"' + (editing ? ' hidden' : '') + '>' + [['recent', 'Recent'], ['mine', 'My order']].map(o => '<button type="button" data-ln-sort="' + o[0] + '"' + (L.sort === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>').join('') + '</span>' +
+    '<button class="btn sm" data-ln="edit">' + (editing ? 'Done' : 'Edit') + '</button></div>' +
     '<div class="page lnhome">' + homeTabs(k ? 'courses' : 'areas') + '<div class="lnhomebody"></div></div>';
   const list = L.areas || await L.load();
   drawHome(list);
@@ -80,7 +86,8 @@ function art(a){
 }
 function drawHome(all){
   const page = $('#main .lnhome .lnhomebody'); if (!page || $('#main .lnaskhome')) return;
-  const k = S.route[1] === 'courses', list = all.filter(a => !!a.course === k);
+  const k = S.route[1] === 'courses', mine = all.filter(a => !!a.course === k);
+  const list = !editing && L.sort === 'recent' ? mine.slice().sort((a, b) => (b.last || 0) - (a.last || 0)) : mine;
   const card = (a, i) => editing
     ? '<div class="lncard editing" data-id="' + esc(a.id) + '" data-drow style="' + tint(a) + '">' + art(a) + '<span class="lncgrip">' + GRIP + '</span>' +
       '<span class="lnsw">' + COLORS.map(c => '<button class="' + (c === a.color ? 'on' : '') + '" data-ln-color="' + c + '" style="background:' + c + '" aria-label="Colour"></button>').join('') + '</span>' +
@@ -591,7 +598,7 @@ const onArea = () => S.route[0] === 'learn' && S.route[1] && S.route[1] !== 'ask
 // the new order, saved
 async function moved(list, group){
   const kind = list.dataset.dlist, rows = rowsOf(list);
-  if (kind === 'areas') { const r = await api('/api/areas/order', { method: 'PUT', body: JSON.stringify({ ids: orderWith(rows.map(c => c.dataset.id)) }) }); L.areas = r.areas; drawHome(r.areas); L.load(); return; }
+  if (kind === 'areas') { setSort('mine'); const r = await api('/api/areas/order', { method: 'PUT', body: JSON.stringify({ ids: orderWith(rows.map(c => c.dataset.id)) }) }); L.areas = r.areas; drawHome(r.areas); L.load(); return; }
   if (kind === 'items') {                 // (a list shows some of the things: they change places among their own)
     const shown = rows.map(c => c.dataset.ref), all = P.data.items.map(x => x.ref).concat(P.data.feeds.map(x => x.ref)), out = all.slice();
     all.map((r, i) => shown.includes(r) ? i : -1).filter(i => i >= 0).forEach((slot, k) => { out[slot] = shown[k]; });
@@ -643,11 +650,12 @@ async function takeOut(ref, bad){
 /* ---------- clicks ---------- */
 document.addEventListener('click', async e => {
   const t = e.target.closest && e.target.closest('[data-ln],[data-ln-color],[data-ln-del],[data-ln-move],[data-ln-kind],[data-ln-up],[data-ln-down],[data-ln-rm],[data-ln-take],[data-ln-skip],[data-ln-pick],[data-ln-addref],[data-ln-find],' +
-    '[data-ln-course],[data-ln-upto],[data-ln-pday],[data-ln-pper],[data-ln-sup],[data-ln-sdown],[data-ln-srm],[data-ln-addsec],[data-ln-tick],[data-ln-padd],[data-ln-mins],[data-ln-weeks],[data-ln-forget],[data-ln-oadd],[data-ln-any],[data-ln-goq],[data-ln-mkarea],[data-ln-to],[data-ln-x],[data-ln-out],[data-ln-sx]');
+    '[data-ln-course],[data-ln-upto],[data-ln-pday],[data-ln-pper],[data-ln-sup],[data-ln-sdown],[data-ln-srm],[data-ln-addsec],[data-ln-tick],[data-ln-padd],[data-ln-mins],[data-ln-weeks],[data-ln-forget],[data-ln-oadd],[data-ln-any],[data-ln-goq],[data-ln-mkarea],[data-ln-to],[data-ln-x],[data-ln-out],[data-ln-sx],[data-ln-sort]');
   if (!t) return;
   const d = t.dataset, cardId = (t.closest('[data-id]') || {}).dataset;
   try {
-    if (d.ln === 'edit') { editing = !editing; t.textContent = editing ? 'Done' : 'Edit'; drawHome(L.areas || []); }
+    if (d.ln === 'edit') { editing = !editing; t.textContent = editing ? 'Done' : 'Edit'; const o = $('#main .top .lnsort'); if (o) o.hidden = editing; drawHome(L.areas || []); }
+    else if (d.lnSort) { setSort(d.lnSort); drawHome(L.areas || []); }
     else if (d.ln === 'new' || d.ln === 'pnew') { areaSheet(null); $('#modal').dataset.lnthen = d.ln === 'pnew' ? '1' : ''; }
     else if (d.ln === 'cnew') courseSheet();
     else if (d.ln === 'pace') paceSheet();
@@ -693,6 +701,7 @@ document.addEventListener('click', async e => {
       const ids = [...t.closest('.lngrid').querySelectorAll('.lncard[data-id]')].map(c => c.dataset.id), i = ids.indexOf(cardId.id), j = i + +d.lnMove;
       if (j < 0 || j >= ids.length) return;
       [ids[i], ids[j]] = [ids[j], ids[i]];
+      setSort('mine');
       const r = await api('/api/areas/order', { method: 'PUT', body: JSON.stringify({ ids: orderWith(ids) }) }); L.areas = r.areas; drawHome(r.areas); L.load();
     }
     else if (d.ln === 'aedit') { P.editing = !P.editing; draw(); }

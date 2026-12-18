@@ -240,6 +240,18 @@ def _month_seconds(c, ids):
                      (*ids, start)).fetchone()[0]
 
 
+def _last(c, a, items):
+    """When I was last at an area (Learn's Recent order): the latest time spent with one of its things
+    (reading, watching, listening) or the last time one was opened, else when the area was made."""
+    last, ids = int(a["created"] or 0), [x["id"] for x in items if x.get("id")]
+    if ids:
+        q = ",".join("?" * len(ids))
+        spent = c.execute(f"SELECT MAX(start + seconds) FROM sessions WHERE item IN ({q}) AND start IS NOT NULL", ids).fetchone()[0]
+        opened = c.execute(f"SELECT MAX(CAST(opened AS INTEGER)) FROM docs WHERE id IN ({q})", ids).fetchone()[0]
+        last = max(last, int(spent or 0), int(opened or 0))
+    return last
+
+
 def _summary(c, a):
     items = _items(c, a["id"])
     count = {k: sum(1 for x in items if x["kind"] == k) for k in KINDS}
@@ -254,7 +266,7 @@ def _summary(c, a):
     things = [x for x in items if x["kind"] != "feed"]          # (a feed is followed, never finished)
     return {"id": a["id"], "name": a["name"], "goal": a["goal"] or "", "color": a["color"] or COLORS[0], "suggest": bool(a["suggest"]),
             "counts": counts, "n": len(things), "done": sum(1 for x in things if x["st"] == "Done"),
-            "month": _hm(secs) + " this month" if secs >= 60 else "", "course": bool(a["course"]),
+            "month": _hm(secs) + " this month" if secs >= 60 else "", "course": bool(a["course"]), "last": _last(c, a, items),
             "pics": pics[:4], "tiles": [x["title"] for x in items if not x["pic"]][:4]}
 
 
