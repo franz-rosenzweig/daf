@@ -269,3 +269,6 @@ body.lndragging,body.lndragging *{user-select:none;-webkit-user-select:none;curs
 @media (max-width:700px){
   .lnbpic{max-width:80px;height:64px}
 }
+/* Recent / My order, beside Edit on Areas and Courses */
+.lnsort{display:inline-grid;grid-auto-columns:auto;margin-right:6px}
+.lnsort[hidden]{display:none}

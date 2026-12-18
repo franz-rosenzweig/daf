@@ -10,6 +10,8 @@ In the new look Learn is one of the tabs, and it has four pages: **Areas**, **Co
 
 Areas is a card for each subject, in the area's own colour with a few of its covers on it, how many books, articles, videos and feeds it has, and how long I've spent on it this month. **New area** asks for a name, what I'm after (the goal), a colour, and whether I want suggestions. **Edit** lets me rename an area right on its card, change its colour, move it earlier or later, and delete it. Deleting an area only forgets the gathering; everything that was in it stays in Daf.
 
+Beside Edit, **Recent** and **My order** choose how the cards are laid out. Recent puts the area I was at last first: the one whose book, article, video or lecture I last read, watched, listened to or opened, so the course I'm in the middle of is always at the top. My order is the order I gave them in Edit, and moving a card there switches to it. Each device remembers its own choice.
+
 Next to Areas is **Ask**, the same helper as in an area but across all of them, so I can ask something that pulls from my D&D things and my Hebrew things at once. Its answers say where each part came from too, with **My sources** or **Anywhere**, and the Sources list lets me leave whole areas out. When I ask about something none of my areas is for ("I want to learn pour-over coffee"), it offers a new area with a name and a goal, and **New area** starts it with the helper looking for things to put in it. A book, article or video it offers from outside has **Add**, which asks which area it goes into.
 
 ## An area's page
@@ -45,7 +47,7 @@ A post from the Feed gets saved to the Library as it goes into an area, the same
 
 ## Courses
 
-A course I keep on the server, a folder of lecture videos, can be an area of its own. Courses have their own page in Learn, beside Areas, with the same cards, and Edit works there the same way. On Courses, **New course** lists the course folders there are, by who gives them, and **Add** brings one in: its lectures go into the Library as videos with their transcripts (see [Videos and podcasts](videos-and-podcasts.md)), and the course gets an area named after it. A course that's in already has **Open**, and **Read again**, which picks up lectures added to the folder since.
+A course I keep on the server, a folder of lecture videos, can be an area of its own. Courses have their own page in Learn, beside Areas, with the same cards, and Edit, Recent and My order work there the same way. On Courses, **New course** lists the course folders there are, by who gives them, and **Add** brings one in: its lectures go into the Library as videos with their transcripts (see [Videos and podcasts](videos-and-podcasts.md)), and the course gets an area named after it. A course that's in already has **Open**, and **Read again**, which picks up lectures added to the folder since.
 
 A course's page starts with its band: the course's picture, who gives it, how many lectures I've watched out of how many, how long is left, and one button for the lecture to go on with, which says **Start**, **Continue** or **Next**. A lecture counts as far along as it has actually played, and it's watched once it has played to the end. Under the band, **Lectures** has every lecture in order with its length, a tick on the ones I've watched and a bar on the one I'm in the middle of, and **Readings** has the course's reading list. A reading that's a book I have opens that book, and one I don't have gets **Find**, which looks for it with Shelfmark. An essay is looked for by the book it's in.
 
