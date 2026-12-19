@@ -2,6 +2,33 @@ import AppKit
 import SwiftUI
 
 extension SelfTest {
+    /// A series' volumes chosen and marked (POST /api/manga/read); the sandbox never sends it to Komga
+    /// (tools/sandbox.py's manga.mark), and what was read before is marked read again at the end.
+    static func mangaMarks(_ m: AppModel, _ sid: String) async {
+        let v = MangaVols.shared
+        _ = await until(15) { v.series?.s("id") == sid }
+        let order = v.order
+        if order.count >= 3 {
+            let had = v.books.prefix(3).map { ($0.s("id") ?? "", $0.b("completed")) }
+            v.picks.clear()
+            v.picks.toggle(order[0])
+            v.picks.extend(to: order[2], in: order)
+            check(v.picks.count == 3, "⌘-click then shift-click chooses the volumes between", "\(v.picks.count)")
+            await pause(1)
+            capture("12b-series-chosen")
+            if let read = v.actions(v.picks.on).first(where: { $0.0 == "Mark Read" }) {
+                read.1()
+                let done = await until(15) { v.books.prefix(3).allSatisfy { $0.b("completed") } && v.picks.isEmpty }
+                check(done, "Mark Read marks the chosen volumes read, and the choosing ends", v.books.prefix(3).map { $0.b("completed") ? "read" : "not" }.joined(separator: " "))
+            }
+            await v.mark(Array(order.prefix(3)), read: false)
+            check(v.books.prefix(3).allSatisfy { !$0.b("completed") && ($0.d("page") ?? 0) == 0 }, "Mark Unread takes them back")
+            check(v.before(order[2]) == Array(order.prefix(2)), "Mark the Ones Before Read takes the unread volumes before it", v.before(order[2]).joined(separator: ","))
+            let back = had.filter { $0.1 }.map { $0.0 }
+            if !back.isEmpty { await v.mark(back, read: true) }
+        }
+    }
+
     /// Manga's Sources, against the sandbox's made-up engine (tools/sandbox_sources.py): a repo, its
     /// extensions, a source, the searches, a series, a download, the reader, AniList by hand, and
     /// everything taken away again. No real source, no download and no AniList are ever reached.
@@ -129,6 +156,32 @@ extension SelfTest {
         let allRead = s.chapters.allSatisfy { $0.b("read") }
         await s.mark(s.ids(), read: false)
         check(allRead && s.chapters.allSatisfy { !$0.b("read") }, "Mark All Read and Mark All Unread")
+
+        // several chapters chosen (Finder's way), the bar, bookmarks; a chapter's menu
+        let keys = s.ids().map(String.init)                // oldest first, as the list shows them with Oldest First
+        let wasNewest = s.newest
+        s.newest = false
+        s.picks.clear()
+        s.picks.toggle(keys[1])
+        s.picks.extend(to: keys[4], in: keys)
+        check(s.picks.count == 4, "⌘-click then shift-click chooses the chapters between", "\(s.picks.count)")
+        let onBar = s.actions(s.picks.on).map(\.0)
+        check(onBar == ["Mark Read", "Bookmark", "Download"], "the bar has only what applies to the chosen", onBar.joined(separator: ", "))
+        await pause(1)
+        capture("68-chapters-chosen")
+        s.actions(s.picks.on).first { $0.0 == "Bookmark" }?.1()
+        let marked = await until(10) { s.chapters.filter { $0.b("bookmark") }.count == 4 && s.picks.isEmpty }
+        check(marked, "Bookmark bookmarks the chosen chapters, and the choosing ends", "\(s.chapters.filter { $0.b("bookmark") }.count) bookmarked")
+        s.picks.all(keys)
+        let after = s.actions(s.picks.on).map(\.0)
+        check(after.contains("Remove Bookmark") && after.contains("Bookmark"), "with some bookmarked, the bar has Bookmark and Remove Bookmark", after.joined(separator: ", "))
+        await pause(1)
+        capture("69-chapters-bookmarked")
+        s.picks.clear()
+        await s.bookmark(s.ids { $0.b("bookmark") }, false)
+        check(!s.chapters.contains { $0.b("bookmark") }, "Remove Bookmark")
+        check(s.chapters.allSatisfy { ($0.s("url") ?? "").hasPrefix("https://") }, "each chapter has its page on the web, for Open on the Web")
+        s.newest = wasNewest
 
         // taken away again: unfollowed, the extension removed, the repo removed
         await s.follow(false)

@@ -69,6 +69,20 @@ def _hardcover(q, v=None):          # reads go to Hardcover; writes never leave 
 hardcover.gql = _hardcover
 manga.set_progress = lambda bid, page, completed=False, at=None: said("KOMGA PROGRESS", bid, page, completed)
 
+
+def _manga_mark(bids, read):        # volumes marked by hand: never to Komga; shown back through the library's copy
+    bids = list(dict.fromkeys(str(b) for b in bids if str(b)))
+    said("KOMGA MARK", bids, read)
+    lib = manga._lib["data"]
+    for bid in bids:
+        b = lib and lib["books"].get(bid)
+        if b:
+            b.update(completed=True, page=b["pages"] or b["page"]) if read else b.update(completed=False, page=0, at=None)
+    return len(bids)
+
+
+manga.mark = _manga_mark
+
 # Manga sources: a made-up engine (tools/sandbox_sources.py), never the real one, a real source or AniList.
 _spec = importlib.util.spec_from_file_location("daf_sandbox_sources", os.path.join(os.path.dirname(os.path.abspath(__file__)), "sandbox_sources.py"))
 _sources = importlib.util.module_from_spec(_spec)

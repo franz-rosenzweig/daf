@@ -94,6 +94,7 @@ struct MoreMenu: View {
         case .review?:
             Button("Review More") { model.startReview(themed: "n=10") }
         case .manga?:
+            MangaSeriesMenu()
             Button("AniList…") { prefs("anilist") }
         case .msrc?:
             MsrcMenu()

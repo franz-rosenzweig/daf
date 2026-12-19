@@ -45,7 +45,8 @@ def _make_manga(pkg):
                             "status": "ONGOING" if k % 3 else "COMPLETED", "source": sid, "pkg": pkg, "inLibrary": False, "strip": strip,
                             "chapters": [{"id": mid * 100 + c, "name": f"Chapter {c}", "chapterNumber": float(c), "sourceOrder": c, "isRead": False,
                                           "isDownloaded": False, "lastPageRead": 0, "pageCount": 8, "uploadDate": str((1764000000 + c * 604800) * 1000),
-                                          "scanlator": "Sandbox Scans", "mangaId": mid} for c in range(1, 13)]}
+                                          "scanlator": "Sandbox Scans", "mangaId": mid, "isBookmarked": False,
+                                          "realUrl": f"https://example.com/sandbox/{mid}/{c}"} for c in range(1, 13)]}
 
 
 def _ext(e):
@@ -201,6 +202,12 @@ def mark(ids, read):
             c["lastPageRead"] = 0
 
 
+def bookmark(ids, on):
+    said("MSRC BOOKMARK", ids, on)
+    for i in ids:
+        _chapter_of(i)[1]["isBookmarked"] = bool(on)
+
+
 def book(bid):
     m, c = _chapter_of(S.chapter_id(bid))
     order = S._order(m["chapters"])
@@ -328,7 +335,7 @@ def set_link(conn, mid, value):
 def install():
     """Put the made-up engine in place of the real one."""
     for name in ("ready", "repos", "add_repo", "remove_repo", "extensions", "extension", "engine_settings", "set_prefs", "sources", "browse",
-                 "series", "follow", "following", "check_new", "mark", "book", "page_bytes", "set_progress", "beat_info", "thumb", "icon",
+                 "series", "follow", "following", "check_new", "mark", "bookmark", "book", "page_bytes", "set_progress", "beat_info", "thumb", "icon",
                  "download", "remove_downloads", "queue", "stop_downloads", "set_link"):
         setattr(S, name, globals()[name])
     S.gql = lambda *a, **k: (_ for _ in ()).throw(S.SourceError("The sandbox has no sources engine"))

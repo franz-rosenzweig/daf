@@ -57,6 +57,9 @@ final class Msrc {
     var confirm: String?
     var askAniList = false
 
+    /// Chapters chosen to act on together (Finder's way: click, ⌘-click, shift-click).
+    let picks = Picks()
+
     /// How many series a page of a source or a search showed, by its place (for the self-test).
     @ObservationIgnored var seen: [SrcNav: Int] = [:]
 
@@ -164,13 +167,14 @@ final class Msrc {
     // MARK: a series
 
     func loadSeries(_ mid: Int, refresh: Bool = false) async {
-        if series?.i("id") != mid { series = nil; chapters = []; dl = [:]; asked = [:] }
+        if series?.i("id") != mid { series = nil; chapters = []; dl = [:]; asked = [:]; picks.clear() }
         seriesError = nil
         do {
             let s = try await Self.get("/api/msrc/series/\(mid)" + (refresh ? "?refresh=1" : ""))
             guard case .series(mid) = AppModel.shared.srcNav else { return }
             series = s
             chapters = s.a("chapters")
+            picks.keep(only: chapters.compactMap { $0.i("id").map(String.init) })
         } catch { seriesError = error.localizedDescription }
     }
 
@@ -185,6 +189,44 @@ final class Msrc {
         if read { body["series"] = mid }
         do { try await Self.send("POST", "/api/msrc/chapters", body) } catch { fail(error); return }
         await reloadSeries()
+    }
+
+    /// Chapters bookmarked, or their bookmark taken off (the engine keeps it, as Suwayomi does).
+    func bookmark(_ ids: [Int], _ on: Bool) async {
+        guard !ids.isEmpty else { return }
+        let want = Set(ids)
+        chapters = chapters.map { c in
+            guard let id = c.i("id"), want.contains(id) else { return c }
+            var raw = c.raw
+            raw["bookmark"] = on
+            return J(raw)
+        }
+        do { try await Self.send("POST", "/api/msrc/chapters", ["ids": ids, "bookmark": on]) } catch { fail(error) }
+        await reloadSeries()
+    }
+
+    /// The chosen chapters, as the series has them.
+    func chosen(_ keys: Set<String>) -> [J] { chapters.filter { $0.i("id").map { keys.contains(String($0)) } ?? false } }
+
+    /// What the bar and a chosen chapter's menu can do to the chosen (the page's PICK.acts): only what
+    /// applies to one of them at least, and each to the ones it applies to.
+    func actions(_ keys: Set<String>) -> [(String, () -> Void)] {
+        let cs = chosen(keys)
+        func pick(_ f: (J) -> Bool) -> [Int] { cs.filter(f).compactMap { $0.i("id") } }
+        let unread = pick { !$0.b("read") }, started = pick { $0.b("read") || ($0.i("page") ?? 0) > 0 }
+        let unmarked = pick { !$0.b("bookmark") }, marked = pick { $0.b("bookmark") }
+        let notHere = pick { !$0.b("downloaded") && dl[$0.i("id") ?? 0] == nil }, here = pick { $0.b("downloaded") }
+        var out: [(String, () -> Void)] = []
+        func add(_ label: String, _ ids: [Int], _ run: @escaping ([Int]) async -> Void) {
+            if !ids.isEmpty { out.append((label, { self.picks.clear(); Task { await run(ids) } })) }
+        }
+        add("Mark Read", unread) { await self.mark($0, read: true) }
+        add("Mark Unread", started) { await self.mark($0, read: false) }
+        add("Bookmark", unmarked) { await self.bookmark($0, true) }
+        add("Remove Bookmark", marked) { await self.bookmark($0, false) }
+        add("Download", notHere) { await self.download($0) }
+        add("Delete Download", here) { await self.deleteDownloads($0) }
+        return out
     }
 
     func download(_ ids: [Int]) async {
@@ -384,6 +426,7 @@ struct MsrcMenu: View {
         case .series:
             if let s = m.series {
                 Button("Check for New Chapters") { if let mid = s.i("id") { Task { await m.loadSeries(mid, refresh: true) } } }
+                if !m.chapters.isEmpty { Button("Select All") { m.picks.all(m.ids().map(String.init)) } }
                 Button("Mark All Read") { Task { await m.mark(m.ids { !$0.b("read") }, read: true) } }
                 Button("Mark All Unread…") { m.confirm = "unread" }
                 Divider()
@@ -685,6 +728,9 @@ struct SrcSeries: View {
                 ProgressView().frame(maxWidth: .infinity).padding(60)
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !m.picks.isEmpty, m.series?.i("id") == mid { PickBar(picks: m.picks, order: order, actions: m.actions(m.picks.on)) }
+        }
         .task(id: mid) { await m.loadSeries(mid) }
         .task(id: m.dl.isEmpty) { await m.watchDownloads() }
         .onReceive(NotificationCenter.default.publisher(for: .dafMangaClosed)) { n in
@@ -749,11 +795,17 @@ struct SrcSeries: View {
         }
     }
 
-    @ViewBuilder
-    private func chapterList(_ s: J) -> some View {
+    /// The chapters as shown: newest or oldest first, and those the search finds.
+    private var shown: [J] {
         let words = q.lowercased()
         let all = m.newest ? Array(m.chapters.reversed()) : m.chapters
-        let shown = words.isEmpty ? all : all.filter { ($0.s("name") ?? "").lowercased().contains(words) }
+        return words.isEmpty ? all : all.filter { ($0.s("name") ?? "").lowercased().contains(words) }
+    }
+    private var order: [String] { shown.compactMap { $0.i("id").map(String.init) } }
+
+    @ViewBuilder
+    private func chapterList(_ s: J) -> some View {
+        let shown = shown, order = order
         let readCount = m.chapters.filter { $0.b("read") }.count, got = m.chapters.filter { $0.b("downloaded") }.count
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -773,7 +825,7 @@ struct SrcSeries: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(shown.enumerated()), id: \.element) { k, c in
                         if k > 0 { Divider() }
-                        ChapterRow(c: c, open: { if let id = c.i("id") { read(id) } })
+                        ChapterRow(c: c, order: order, open: { if let id = c.i("id") { read(id) } })
                     }
                 }
             }
@@ -781,39 +833,52 @@ struct SrcSeries: View {
     }
 }
 
-/// A chapter: its name, when, who and where I got to; download it; its menu.
+/// A chapter: its name (a bookmark before it when it has one), when, who and where I got to; download it;
+/// its menu. A click chooses it (⌘-click and shift-click several), a double-click reads it.
 struct ChapterRow: View {
     let c: J
+    let order: [String]
     let open: () -> Void
     private var m: Msrc { .shared }
 
     var body: some View {
-        let id = c.i("id") ?? 0, isRead = c.b("read")
+        let id = c.i("id") ?? 0, isRead = c.b("read"), key = String(id), on = m.picks.has(key)
         HStack(spacing: 10) {
-            Button(action: open) {
-                VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    if c.b("bookmark") {
+                        Image(systemName: "bookmark.fill").font(.caption).foregroundStyle(Color.accentColor)
+                            .accessibilityLabel("Bookmarked")
+                    }
                     Text(c.s("name") ?? "").fontWeight(isRead ? .regular : .medium).foregroundStyle(isRead ? .secondary : .primary).lineLimit(1)
-                    Text(sub).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 7)
-                .contentShape(Rectangle())
+                Text(sub).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            .buttonStyle(.plain)
-            .help("Read")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+            .onTapGesture { if m.picks.click(key, in: order) { open() } }
             downloadButton(id)
             Menu { actions(id) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .help("More")
         }
+        .padding(.horizontal, 8)
+        .picked(on)
+        .padding(.horizontal, -8)
         .contextMenu {
-            Button("Read", action: open)
-            Divider()
-            actions(id)
-            if !c.b("downloaded") && m.dl[id] == nil { Button("Download") { Task { await m.download([id]) } } }
+            if on && m.picks.count > 1 {
+                ForEach(Array(m.actions(m.picks.on).enumerated()), id: \.offset) { _, a in Button(a.0, action: a.1) }
+            } else {
+                Button("Read", action: open)
+                Divider()
+                actions(id)
+                if !c.b("downloaded") && m.dl[id] == nil { Button("Download") { Task { await m.download([id]) } } }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(c.s("name") ?? "")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var sub: String {
@@ -823,15 +888,20 @@ struct ChapterRow: View {
         return [date, c.s("group") ?? "", at].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
+    /// A chapter's own menu (the page's chmore): the marks, its bookmark, its download, its page on the web.
     @ViewBuilder
     private func actions(_ id: Int) -> some View {
-        if c.b("read") { Button("Mark Unread") { Task { await m.mark([id], read: false) } } }
-        else { Button("Mark Read") { Task { await m.mark([id], read: true) } } }
-        Button("Mark the Ones Before Read") {
-            let before = m.chapters.prefix { $0.i("id") != id }.filter { !$0.b("read") }.compactMap { $0.i("id") }
-            Task { await m.mark(Array(before), read: true) }
-        }
+        let before = m.chapters.prefix { $0.i("id") != id }.filter { !$0.b("read") }.compactMap { $0.i("id") }
+        if !c.b("read") { Button("Mark Read") { Task { await m.mark([id], read: true) } } }
+        if c.b("read") || (c.i("page") ?? 0) > 0 { Button("Mark Unread") { Task { await m.mark([id], read: false) } } }
+        if !before.isEmpty { Button("Mark the Ones Before Read") { Task { await m.mark(Array(before), read: true) } } }
+        if c.b("bookmark") { Button("Remove Bookmark") { Task { await m.bookmark([id], false) } } }
+        else { Button("Bookmark") { Task { await m.bookmark([id], true) } } }
         if c.b("downloaded") { Button("Delete Download") { Task { await m.deleteDownloads([id]) } } }
+        if let u = c.s("url"), !u.isEmpty, let url = URL(string: u) {
+            Divider()
+            Button("Open on the Web") { NSWorkspace.shared.open(url) }
+        }
     }
 
     @ViewBuilder

@@ -135,6 +135,12 @@ Areas that aren't courses are cards on **Areas**, each opening a simple page of 
 
 A source opens on **Popular**, with **Latest** beside it in the toolbar, and the search field searches that source. On the Sources page the search field searches every source at once. A series has **Read** or **Keep Reading**, **Follow** and **Download**, and its chapters newest or oldest first, each with its download arrow and a **…** menu (a right-click has the same). The window's **⋯** menu has **Check for New Chapters**, **Mark All Read**, **Open on the Web** and the AniList link. A chapter opens in the manga reader in a window of its own, and closing it shows on the series where I got to. Back and Forward step through Sources' pages like everywhere else in Daf.
 
+## Marking manga read
+
+Marking what I've read works the Mac's way, like choosing files in Finder, on a series' volumes and on a source's chapters alike. A click on one chooses it, ⌘-click adds one or drops it, and a shift-click takes every one between it and the last one I clicked. A double-click reads it. While anything is chosen, a bar along the bottom says how many and has **Mark Read** and **Mark Unread**, and for a source's chapters **Bookmark**, **Remove Bookmark**, **Download** and **Delete Download** too, each only when it fits at least one of them. Then come **Select All** and **Done**, and Esc is Done.
+
+A right-click on one of the chosen does the same to all of them. On any other volume it has **Read**, **Mark Read** or **Mark Unread**, and **Mark the Ones Before Read**, which is what I want when I start a series partway through. A chapter's **…** and right-click also have **Bookmark** and **Open on the Web**, and a bookmarked chapter has a small bookmark before its name. With a series open, the window's **⋯** menu has **Select All**, **Mark All Read** and **Mark All Unread**. Marking does what it does on the page (see [Marking what I've read](manga.md#marking-what-ive-read)).
+
 ## Searching
 
 Every list and page has a search in its toolbar. In the Library and the Feed it asks Daf, which reads the text too, and the Inbox, Later and Archive (or Unseen and Seen) say how many it found; inside a kind or a folder it can widen to **All of the Library** or **All Feeds**. Books looks through titles, authors, series and shelves, Home through the whole Library, and the rest filter as I type. ⌘K still searches everything at once.

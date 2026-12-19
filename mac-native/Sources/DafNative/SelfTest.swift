@@ -307,6 +307,8 @@ enum SelfTest {
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "look" { await look(m); return finish(nil, only: "the frame and the new look") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "notebook" { await notebook(m); return finish(nil, only: "the frame and the Notebook") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "msrc" {
+            await go(m, .manga)
+            if let first = m.items.first { m.selection = first.id; await pause(2); await mangaMarks(m, first.id) }
             await mangaSources(m)
             return finish(nil, only: "the frame and manga's sources")
         }
@@ -960,6 +962,7 @@ enum SelfTest {
             m.selection = s.id
             await pause(3)
             capture("12-series")
+            await mangaMarks(m, s.id)
             if let vol = (try? await API.shared.json("/api/manga/series/" + API.enc(s.id)))?.a("books").first, let vid = vol.s("id") {
                 m.openRoute = "#mread/" + API.enc(vid)
                 let shown = await until(25) { NSApp.windows.contains { $0.isVisible && $0.title == (vol.s("name") ?? "") } }
