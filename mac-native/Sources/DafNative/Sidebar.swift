@@ -129,6 +129,7 @@ struct Sidebar: View {
     /// The row chosen. Listen's pages are rows of their own, but being on one is the Podcasts page at that
     /// category: a show sits under Shows and one of Audiobookshelf's recordings under Recordings, as on the web.
     private var here: Place? {
+        if model.place == .msrc { return .manga }          // manga's Sources sit under Manga
         guard model.place == .podcasts else { return model.place }
         if Side.shared.mini { return .listen("") }
         switch model.podNav {

@@ -34,6 +34,7 @@ enum Place: Hashable {
     case books
     case catalog                      // All Books: the Calibre library as a spreadsheet (Catalog.swift)
     case manga
+    case msrc                         // manga Sources: Mihon extensions, through the engine beside Daf (MangaSources.swift; where in it: srcNav)
     case torah
     case podcasts
     case listen(String)               // a row of the sidebar only: one of Listen's pages. Being there is .podcasts at that category (podNav)
@@ -43,7 +44,7 @@ enum Place: Hashable {
     case search
 
     /// A page of its own across the window (sidebar and page), rather than a list and what's open.
-    var isPage: Bool { isLearn || self == .today || self == .edition || self == .recents || self == .music || self == .feeds || self == .catalog || self == .review || self == .stats || self == .podcasts || self == .sources || self == .home || self == .recovery }
+    var isPage: Bool { isLearn || self == .today || self == .edition || self == .recents || self == .music || self == .feeds || self == .catalog || self == .review || self == .stats || self == .podcasts || self == .sources || self == .home || self == .recovery || self == .msrc }
 
     /// Learn's own pages: Areas, Courses, and an area's or a course's page.
     var isLearn: Bool {
@@ -81,6 +82,7 @@ enum Place: Hashable {
         case .highlights: return "Highlights"
         case .stats: return "Stats"
         case .manga: return "Manga"
+        case .msrc: return "Manga Sources"
         case .torah: return "Torah"
         case .podcasts: return "Podcasts"
         case .sources: return "Sources"
@@ -331,11 +333,15 @@ final class AppModel {
     }
     /// The Podcasts page's last category, for Back from a show.
     var podCat = ""
+    /// Where the manga Sources page is: its home, Extensions, a source, a search, a series.
+    var srcNav: SrcNav = .home {
+        didSet { if srcNav != oldValue, place == .msrc { visited() } }
+    }
 
     // MARK: Back and Forward
 
     /// Somewhere I've been: a place, and on the Podcasts page which part of it (a page of Listen, a show).
-    struct Visit: Equatable { let place: Place; let pod: PodNav }
+    struct Visit: Equatable { let place: Place; let pod: PodNav; var src: SrcNav = .home }
     /// Where I've been, oldest first, and where in it I am now: Back and Forward step through it, as a
     /// browser's do through the page's.
     private(set) var visits: [Visit] = [Visit(place: .today, pod: .cat(""))]
@@ -347,7 +353,7 @@ final class AppModel {
     /// Somewhere new: it goes after where I am, and what was ahead (after going back) is forgotten.
     private func visited() {
         guard !stepping, let place else { return }
-        let v = Visit(place: place, pod: place == .podcasts ? podNav : .cat(""))
+        let v = Visit(place: place, pod: place == .podcasts ? podNav : .cat(""), src: place == .msrc ? srcNav : .home)
         guard visits[visitAt] != v else { return }
         visits = Array(visits.prefix(visitAt + 1).suffix(59)) + [v]
         visitAt = visits.count - 1
@@ -361,6 +367,7 @@ final class AppModel {
         defer { stepping = false }
         visitAt = to
         if visits[to].place == .podcasts { podNav = visits[to].pod }
+        if visits[to].place == .msrc { srcNav = visits[to].src }
         place = visits[to].place
     }
     /// The show open on the Podcasts page (its feed), or nil.
@@ -520,7 +527,7 @@ final class AppModel {
                 items = []
             case .recovery:
                 items = []
-            case .review, .highlights, .stats, .podcasts, .listen, .sources, .edition, .recents, .music, .feeds, .catalog, .areas, .courses, .area:
+            case .review, .highlights, .stats, .podcasts, .listen, .sources, .edition, .recents, .music, .feeds, .catalog, .areas, .courses, .area, .msrc:
                 items = []
             case .manga:
                 let j = try await API.shared.json("/api/manga")
@@ -931,6 +938,9 @@ final class AppModel {
             NSApp.activate()
         case "learn":
             place = parts.count < 2 ? .areas : parts[1] == "courses" ? .courses : .area(parts[1])
+        case "msrc":
+            srcNav = SrcNav(route: Array(parts.dropFirst()))
+            place = .msrc
             NSApp.activate()
         case "feeds":
             place = .feeds

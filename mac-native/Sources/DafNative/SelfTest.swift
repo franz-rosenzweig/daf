@@ -5,7 +5,8 @@ import PDFKit
 
 /// The app testing itself against a sandbox Daf, never the real one:
 ///   DafNative -SelfTestBase http://… -SelfTestCookie c:<cookie> -SelfTestOut <dir>
-/// With -SelfTestOnly frame it stops after the window's frame (Today, the Library, the sidebar): under a minute.
+/// With -SelfTestOnly frame it stops after the window's frame (Today, the Library, the sidebar): under a minute;
+/// with -SelfTestOnly msrc, the frame and then manga's Sources.
 /// Each check is a PASS or FAIL line in <dir>/log.txt, with a picture of the window at each step;
 /// it ends with "SELFTEST passed" or "SELFTEST n failed" and quits.
 @MainActor
@@ -305,6 +306,12 @@ enum SelfTest {
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "newer" { await newer(m); return finish(nil, only: "the frame, Bold Word Starts, Imports and Sefaria's library") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "look" { await look(m); return finish(nil, only: "the frame and the new look") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "notebook" { await notebook(m); return finish(nil, only: "the frame and the Notebook") }
+        if UserDefaults.standard.string(forKey: "SelfTestOnly") == "msrc" {
+            await go(m, .manga)
+            if let first = m.items.first { m.selection = first.id; await pause(2); await mangaMarks(m, first.id) }
+            await mangaSources(m)
+            return finish(nil, only: "the frame and manga's sources")
+        }
         // Library › Articles, with Inbox, Later and Archive
         await go(m, .kind("article"))
         let arts = m.items
@@ -955,6 +962,7 @@ enum SelfTest {
             m.selection = s.id
             await pause(3)
             capture("12-series")
+            await mangaMarks(m, s.id)
             if let vol = (try? await API.shared.json("/api/manga/series/" + API.enc(s.id)))?.a("books").first, let vid = vol.s("id") {
                 m.openRoute = "#mread/" + API.enc(vid)
                 let shown = await until(25) { NSApp.windows.contains { $0.isVisible && $0.title == (vol.s("name") ?? "") } }
@@ -1023,6 +1031,9 @@ enum SelfTest {
                 closeOthers()
             }
         }
+
+        // manga's sources (the sandbox's made-up engine)
+        await mangaSources(m)
 
         // Torah: the week's readings, opened in the native reader (a fresh sandbox fetches the week first, slowly)
         await go(m, .torah)

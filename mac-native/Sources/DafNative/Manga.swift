@@ -1,15 +1,76 @@
 import AppKit
 import SwiftUI
 
-/// A manga series: its volumes as covers; double-click one (or Read) to read it in a window.
+/// The series open on Manga's Library side, kept here so the window's ⋯ menu can act on it too.
+@MainActor
+@Observable
+final class MangaVols {
+    static let shared = MangaVols()
+    var series: J?
+    let picks = Picks()
+    /// Mark All Unread asks first.
+    var confirmUnread = false
+
+    var books: [J] { series?.a("books") ?? [] }
+    var order: [String] { books.compactMap { $0.s("id") } }
+    func books(_ ids: Set<String>) -> [J] { books.filter { ids.contains($0.s("id") ?? "") } }
+
+    static func started(_ b: J) -> Bool { b.b("completed") || (b.d("page") ?? 0) > 0 }
+
+    func load(_ id: String) async {
+        if series?.s("id") != id { series = nil; picks.clear() }
+        guard let s = try? await API.shared.json("/api/manga/series/" + API.enc(id)) else { return }
+        series = s
+        picks.keep(only: order)
+    }
+
+    /// Volumes marked read or unread (POST /api/manga/read): read is the Kindle's account finishing them in
+    /// Komga, unread takes every account's place away. Shown at once, then as Daf has it.
+    func mark(_ ids: [String], read: Bool) async {
+        guard !ids.isEmpty, let s = series, let sid = s.s("id") else { return }
+        let want = Set(ids)
+        var raw = s.raw
+        raw["books"] = books.map { b -> Any in
+            guard want.contains(b.s("id") ?? "") else { return b.raw }
+            var r = b.raw
+            r["completed"] = read
+            r["page"] = read ? (b.d("pages") ?? 0) : 0
+            return r
+        }
+        series = J(raw)
+        do { try await API.shared.send("POST", "/api/manga/read", ["ids": ids, "read": read]) }
+        catch { AppModel.shared.error = error.localizedDescription }
+        await load(sid)
+    }
+
+    /// The volumes before this one I haven't finished.
+    func before(_ id: String) -> [String] {
+        books.prefix { $0.s("id") != id }.filter { !$0.b("completed") }.compactMap { $0.s("id") }
+    }
+
+    /// What the bar and a chosen volume's menu can do to the chosen: only what applies to one of them at least.
+    func actions(_ ids: Set<String>) -> [(String, () -> Void)] {
+        let bs = books(ids)
+        var out: [(String, () -> Void)] = []
+        let unread = bs.filter { !$0.b("completed") }.compactMap { $0.s("id") }
+        let started = bs.filter(Self.started).compactMap { $0.s("id") }
+        if !unread.isEmpty { out.append(("Mark Read", { self.picks.clear(); Task { await self.mark(unread, read: true) } })) }
+        if !started.isEmpty { out.append(("Mark Unread", { self.picks.clear(); Task { await self.mark(started, read: false) } })) }
+        return out
+    }
+}
+
+/// A manga series: its volumes as covers. A click chooses one (⌘-click and shift-click several), a
+/// double-click reads it in a window; a right-click has Read and the marks.
 struct SeriesView: View {
     @Environment(\.openWindow) private var openWindow
     let id: String
-    @State private var series: J?
+    private var v: MangaVols { .shared }
 
     var body: some View {
+        @Bindable var v = v
         ScrollView {
-            if let s = series {
+            if let s = v.series, s.s("id") == id {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(s.s("name") ?? "").font(.system(.title, design: .serif).weight(.semibold))
@@ -18,36 +79,70 @@ struct SeriesView: View {
                         if let sum = s.s("summary") { Text(sum).font(.callout).foregroundStyle(.secondary).lineLimit(4).padding(.top, 4) }
                     }
                     if let next = s.o("next"), let nid = next.s("id") {
-                        Button { openWindow(id: "route", value: "#mread/" + API.enc(nid)) } label: {
+                        Button { read(nid) } label: {
                             Label((s.i("read") ?? 0) > 0 || (next.i("page") ?? 0) > 1 ? "Keep Reading \(next.s("name") ?? "")" : "Read \(next.s("name") ?? "")", systemImage: "book")
                         }
                         .buttonStyle(.borderedProminent)
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 16)], alignment: .leading, spacing: 18) {
-                        ForEach(s.a("books"), id: \.self) { b in
-                            VStack(alignment: .leading, spacing: 5) {
-                                AsyncImage(url: API.shared.url("/api/manga/thumb/b/" + API.enc(b.s("id") ?? ""))) { p in
-                                    if let i = p.image { i.resizable().aspectRatio(contentMode: .fill) } else { Color.secondary.opacity(0.08) }
-                                }
-                                .frame(width: 110, height: 160)
-                                .clipShape(RoundedRectangle(cornerRadius: 5))
-                                .overlay(alignment: .bottom) { progress(b) }
-                                Text(b.s("name") ?? "").font(.caption.weight(.medium)).lineLimit(2)
-                                if b.b("broken") { Text("Komga can't open this file").font(.caption2).foregroundStyle(.orange) }
-                            }
-                            .frame(width: 110)
-                            .contentShape(Rectangle())
-                            .onTapGesture(count: 2) { openWindow(id: "route", value: "#mread/" + API.enc(b.s("id") ?? "")) }
-                            .contextMenu { Button("Read") { openWindow(id: "route", value: "#mread/" + API.enc(b.s("id") ?? "")) } }
-                        }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 122), spacing: 6)], alignment: .leading, spacing: 8) {
+                        ForEach(v.books, id: \.self) { b in volume(b) }
                     }
+                    .padding(.horizontal, -6)
                 }
                 .padding(24)
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(60)
             }
         }
-        .task(id: id) { series = try? await API.shared.json("/api/manga/series/" + API.enc(id)) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !v.picks.isEmpty { PickBar(picks: v.picks, order: v.order, actions: v.actions(v.picks.on)) }
+        }
+        .task(id: id) { await v.load(id) }
+        .onReceive(NotificationCenter.default.publisher(for: .dafMangaClosed)) { _ in Task { await v.load(id) } }
+        .confirmationDialog("Mark every volume unread?", isPresented: $v.confirmUnread) {
+            Button("Mark All Unread", role: .destructive) { Task { await v.mark(v.books.filter(MangaVols.started).compactMap { $0.s("id") }, read: false) } }
+        }
+    }
+
+    private func read(_ bid: String) { openWindow(id: "route", value: "#mread/" + API.enc(bid)) }
+
+    @ViewBuilder
+    private func volume(_ b: J) -> some View {
+        let bid = b.s("id") ?? "", on = v.picks.has(bid)
+        VStack(alignment: .leading, spacing: 5) {
+            AsyncImage(url: API.shared.url("/api/manga/thumb/b/" + API.enc(bid))) { p in
+                if let i = p.image { i.resizable().aspectRatio(contentMode: .fill) } else { Color.secondary.opacity(0.08) }
+            }
+            .frame(width: 110, height: 160)
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .overlay(alignment: .bottom) { progress(b) }
+            .overlay { if on { RoundedRectangle(cornerRadius: 5).strokeBorder(Color.accentColor, lineWidth: 3) } }
+            Text(b.s("name") ?? "").font(.caption.weight(.medium)).lineLimit(2)
+            if b.raw["ok"] as? Bool == false { Text("Komga can't open this file").font(.caption2).foregroundStyle(.orange) }
+        }
+        .frame(width: 110, alignment: .leading)
+        .padding(6)
+        .picked(on, radius: 8)
+        .contentShape(Rectangle())
+        .onTapGesture { if v.picks.click(bid, in: v.order) { read(bid) } }
+        .contextMenu { menu(b) }
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// A volume's menu, or the chosen ones' when it's one of several chosen.
+    @ViewBuilder
+    private func menu(_ b: J) -> some View {
+        let bid = b.s("id") ?? ""
+        if v.picks.has(bid) && v.picks.count > 1 {
+            ForEach(Array(v.actions(v.picks.on).enumerated()), id: \.offset) { _, a in Button(a.0, action: a.1) }
+        } else {
+            Button("Read") { read(bid) }
+            Divider()
+            if !b.b("completed") { Button("Mark Read") { Task { await v.mark([bid], read: true) } } }
+            if MangaVols.started(b) { Button("Mark Unread") { Task { await v.mark([bid], read: false) } } }
+            let before = v.before(bid)
+            if !before.isEmpty { Button("Mark the Ones Before Read") { Task { await v.mark(before, read: true) } } }
+        }
     }
 
     @ViewBuilder
@@ -60,6 +155,22 @@ struct SeriesView: View {
                 Rectangle().fill(Color.daf).frame(width: g.size.width * page / pages, height: 4)
             }
             .frame(height: 4)
+        }
+    }
+}
+
+/// The ⋯ menu's part for a series open on Manga's Library side.
+struct MangaSeriesMenu: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let v = MangaVols.shared
+        if let s = v.series, model.selected?.kind == "series", model.selected?.id == s.s("id") {
+            let unread = v.books.filter { !$0.b("completed") }.compactMap { $0.s("id") }
+            Button("Select All") { v.picks.all(v.order) }
+            if !unread.isEmpty { Button("Mark All Read") { Task { await v.mark(unread, read: true) } } }
+            if v.books.contains(where: MangaVols.started) { Button("Mark All Unread…") { v.confirmUnread = true } }
+            Divider()
         }
     }
 }
@@ -232,6 +343,10 @@ final class MangaModel {
 
     var title: String { book?.s("name") ?? "Manga" }
     var seriesID: String { book?.o("series")?.s("id") ?? "" }
+    /// A source's chapter (src-<chapter>, msources.py) rather than one of Komga's volumes.
+    var fromSource: Bool { id.hasPrefix("src-") }
+    /// What a book is called here: a volume, or a source's chapter.
+    var unitWord: String { book?.s("unit") ?? "volume" }
     var count: Int { book?.list("pages").count ?? 0 }
     var unit: MangaUnit { units.indices.contains(k) ? units[k] : .end }
 
@@ -283,17 +398,24 @@ final class MangaModel {
     /// Two pages at once: the layout says so, or Auto and the window is wider than it is tall.
     var twoUp: Bool { p.side && (p.layout == "double" || (p.layout == "auto" && stage.width > stage.height * 1.05)) }
 
-    private func wide(_ n: Int) -> Bool {
+    /// A page's width and height: as Daf has them, or (a source's pages come without them) the picture's own once it's here.
+    private func dims(_ n: Int) -> (Double, Double)? {
         let dims = book?.list("pages") ?? []
-        guard n >= 0, n < dims.count, let d = dims[n] as? [String: Any], let w = (d["w"] as? NSNumber)?.doubleValue,
-              let h = (d["h"] as? NSNumber)?.doubleValue, w > 0, h > 0 else { return false }
+        if n >= 0, n < dims.count, let d = dims[n] as? [String: Any], let w = (d["w"] as? NSNumber)?.doubleValue,
+           let h = (d["h"] as? NSNumber)?.doubleValue, w > 0, h > 0 { return (w, h) }
+        if let img = images[key(n)] ?? images.first(where: { $0.key.hasPrefix("\(n)|") })?.value, img.size.width > 0, img.size.height > 0 {
+            return (Double(img.size.width), Double(img.size.height))
+        }
+        return nil
+    }
+
+    private func wide(_ n: Int) -> Bool {
+        guard let (w, h) = dims(n) else { return false }
         return w > h * 1.1
     }
 
     func aspect(_ n: Int) -> CGFloat {
-        let dims = book?.list("pages") ?? []
-        guard n >= 0, n < dims.count, let d = dims[n] as? [String: Any], let w = (d["w"] as? NSNumber)?.doubleValue,
-              let h = (d["h"] as? NSNumber)?.doubleValue, w > 0, h > 0 else { return 2.0 / 3.0 }
+        guard let (w, h) = dims(n) else { return 2.0 / 3.0 }
         return CGFloat(w / h)
     }
 
@@ -386,7 +508,7 @@ final class MangaModel {
     func go(_ d: Int) {
         lastActive = Date()
         let t = k + d
-        if t >= units.count { if let next = book?.s("next") { Task { await other(next) } } else { say("That's the end of what Komga has") }; return }
+        if t >= units.count { if let next = book?.s("next") { Task { await other(next) } } else { say(fromSource ? "The last chapter" : "That's the end of what Komga has") }; return }
         if t < 0 { if let prev = book?.s("prev") { Task { await other(prev, atEnd: true) } } else { say("The start of \(title)") }; return }
         forward = d > 0
         k = t
@@ -486,7 +608,11 @@ final class MangaModel {
         beatTimer?.invalidate()
         beatTimer = nil
         stopAuto()
-        Task { await save(false) }
+        let id = id
+        Task {
+            await save(false)
+            NotificationCenter.default.post(name: .dafMangaClosed, object: id)       // a source's series page shows where I got to
+        }
     }
 
     // MARK: settings

@@ -6,7 +6,7 @@ rounds go: **here** means the Mac app has it, **not yet** means it's still to co
 ## Manga
 
 - here: the shelf (keep reading, every series), a series' page (volumes, keep reading, a file Komga can't open)
-- not yet: marking what's read (manga.js M.pick, msources.js, POST /api/manga/read, POST /api/msrc/chapters {bookmark}, 2026-12-19): a volume's or a chapter's … (Select, Mark read, Mark unread, Mark the ones before read; a chapter's Bookmark, Delete download, Open on the web) and a right-click on it; the series' … (Select, Mark all read, Mark all unread); Select or a hold to choose several, a tap toggling, a hold or shift-click taking the rows between, the bar (N selected, Mark read, Mark unread, Bookmark / Remove bookmark, Download / Delete download, Select all, Clear), Done or Esc; a bookmarked chapter's mark by its name
+- here (2026-12-19, manga.js M.pick, msources.js, POST /api/manga/read, POST /api/msrc/chapters {bookmark}): marking what's read, the Mac's way (MangaPick.swift): a click chooses a volume or a chapter, ⌘-click adds or drops one, shift-click takes the ones between, a double-click reads; the bar while any are chosen (N selected, Mark Read, Mark Unread, Bookmark / Remove Bookmark, Download / Delete Download, each only when it fits one of them, Select All, Done or Esc); a right-click on a chosen one acts on all of them; a volume's right-click (Read, Mark Read, Mark Unread, Mark the Ones Before Read); a chapter's … and right-click (the same, Bookmark / Remove Bookmark, Delete Download, Open on the Web); a bookmarked chapter's mark before its name; the window's ⋯ with a series open (Select All, Mark All Read, Mark All Unread…). No Select button or hold: choosing is always on, as in Finder
 - here: right to left, left to right, vertical, long strip and strip with gaps
 - here: page layout (auto, one, two), shift pairs by one, split wide pages, the cover alone, wide pages alone
 - here: scale (fit screen, width, height, original), stretch small pages, crop borders
@@ -18,6 +18,11 @@ rounds go: **here** means the Mac app has it, **not yet** means it's still to co
 - here: every page as thumbnails; full screen; save this page; auto scroll; the keys ([ ] m t s r d c b a f, Home, End, Esc)
 - here: the place and the reading time as the page keeps them; the screen stays awake while reading
 - not yet: what's drawn on a page with a pen (mink.js, /api/manga/books/<id>/ink), shown over it
+- here (2026-12-03, msources.js): Sources beside the Library (Library | Sources at the top of Manga; Go › Manga Sources): what's downloading with Cancel All, the series followed with their unread counts and Check for New Chapters, the sources
+- here: Extensions: repos added by their address and removed, extensions installed, updated and removed, the languages, 18+, new chapters downloaded by themselves, the search among them
+- here: a source's Popular and Latest, More, a search in one source, a search through every source
+- here: a source's series: Read or Keep Reading, Follow, Download (Next 5, Unread, All, Delete Downloads), the chapters newest or oldest first and a search among them, a chapter's download with its progress, Mark Read or Unread, Mark the Ones Before Read, Delete Download; ⋯: Check for New Chapters, Mark All Read, Mark All Unread, Open on the Web, AniList by hand
+- here: a source's chapter in the manga reader (src-<chapter>): "chapter" for "volume", pages sized by their pictures (the engine sends no sizes), Back to the Series onto Sources, where I got to on the series once it closes
 
 ## Books
 
