@@ -6,6 +6,7 @@ rounds go: **here** means the Mac app has it, **not yet** means it's still to co
 ## Manga
 
 - here: the shelf (keep reading, every series), a series' page (volumes, keep reading, a file Komga can't open)
+- not yet: marking what's read (manga.js M.pick, msources.js, POST /api/manga/read, POST /api/msrc/chapters {bookmark}, 2026-12-19): a volume's or a chapter's … (Select, Mark read, Mark unread, Mark the ones before read; a chapter's Bookmark, Delete download, Open on the web) and a right-click on it; the series' … (Select, Mark all read, Mark all unread); Select or a hold to choose several, a tap toggling, a hold or shift-click taking the rows between, the bar (N selected, Mark read, Mark unread, Bookmark / Remove bookmark, Download / Delete download, Select all, Clear), Done or Esc; a bookmarked chapter's mark by its name
 - here: right to left, left to right, vertical, long strip and strip with gaps
 - here: page layout (auto, one, two), shift pairs by one, split wide pages, the cover alone, wide pages alone
 - here: scale (fit screen, width, height, original), stretch small pages, crop borders

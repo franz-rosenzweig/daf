@@ -63,6 +63,46 @@ class FromTheKindle(unittest.TestCase):
         al.assert_called_once_with(3)
 
 
+class MarkedByHand(unittest.TestCase):
+    """Chapters marked read or unread here: the downloaded ones' copies in Komga follow, so the Kindle agrees
+    and from_komga doesn't mark an unread one read again."""
+    LIB = {"series": {"k1": {"folder": "Re_Zero", "src": True}, "k2": {"folder": "Re_Zero", "src": False}},
+           "books": {"b1": {"id": "b1", "series": "k1", "number": 12.0, "completed": True, "page": 30},
+                     "b2": {"id": "b2", "series": "k1", "number": 13.0, "completed": False, "page": 4},
+                     "b3": {"id": "b3", "series": "k2", "number": 12.0, "completed": True, "page": 30}}}
+    DOWNLOADED = {"chapters": {"nodes": [{"chapterNumber": 12.0, "manga": {"title": "Re:Zero"}},
+                                         {"chapterNumber": 13.0, "manga": {"title": "Re:Zero"}}]}}
+
+    def run_mark(self, read):
+        calls = []
+        def gql(q, **v):
+            calls.append((q, v))
+            return self.DOWNLOADED if "chapters(filter" in q else {}
+        with mock.patch.object(S, "gql", side_effect=gql), mock.patch("daf.manga.library", return_value=self.LIB), \
+                mock.patch("daf.manga.mark") as km:
+            S.mark([7, 8], read)
+        return calls, km
+
+    def test_unread_clears_komga_too(self):
+        calls, km = self.run_mark(False)
+        self.assertEqual(calls[0][1]["p"], {"isRead": False, "lastPageRead": 0})
+        km.assert_called_once_with(["b1", "b2"], False)        # read and half-read; never the volume shelf's b3
+
+    def test_read_marks_komga_finished(self):
+        _, km = self.run_mark(True)
+        km.assert_called_once_with(["b2"], True)
+
+    def test_komga_down_doesnt_stop_the_engine(self):
+        from daf import manga
+        with mock.patch.object(S, "gql", return_value=self.DOWNLOADED), mock.patch("daf.manga.library", side_effect=manga.MangaError("no")):
+            S.mark([7], False)
+
+    def test_bookmarks(self):
+        with mock.patch.object(S, "gql") as g:
+            S.bookmark(["7", 8], True)
+        self.assertEqual(g.call_args.kwargs, {"ids": [7, 8], "on": True})
+
+
 class AniList(unittest.TestCase):
     def test_a_series_only_tried_out_stays_off_anilist(self):
         with mock.patch.object(S, "_token", return_value="t"), mock.patch.object(S, "_links", return_value={}), \

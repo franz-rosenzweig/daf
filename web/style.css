@@ -1366,6 +1366,18 @@ html.focus.ftoc .pdfv.pgrid .pdfside{width:auto;right:0}
 .msx-ch.read .mvt b{color:var(--fg-3);font-weight:500}
 .msx-ch .mvt b{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msx-ch .ib{flex:none;width:44px;height:44px}
+.msx-bm{color:var(--accent);vertical-align:-1px;margin-right:5px;flex:none}
+/* choosing several volumes or chapters (manga.js M.pick) */
+.mvrow .pick{display:none}
+.mvols.picking .mvrow .pick{display:block;flex:none;position:relative;width:20px;height:20px;margin:0 2px 0 8px;border-radius:50%;border:1.5px solid var(--line-2);background:var(--bg)}
+.mvols.picking .mvrow > .ib{display:none}
+.mvols.picking .mvrow{cursor:pointer;-webkit-user-select:none;user-select:none}
+.mvols .mvrow{-webkit-touch-callout:none}
+.mvrow.picked{background:var(--accent-weak)}
+.mvols.picking .mvrow.picked .pick{background:var(--accent);border-color:var(--accent)}
+.mvrow.picked .pick::after{content:"";position:absolute;left:5.5px;top:2px;width:4px;height:9px;border:solid var(--on-accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.mvrow.picked .mvol:hover{background:none}
+.mpkbar{margin:10px 0 0}
 .msx-ext img{width:36px;height:36px;border-radius:8px;flex:none;background:var(--active)}
 .msx-ext .btn{flex:none}
 .msx-url{font-size:12.5px;overflow-wrap:anywhere}

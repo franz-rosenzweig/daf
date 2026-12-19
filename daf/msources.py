@@ -254,7 +254,7 @@ def search_all(conn, q, per=12):
 # ---- a series and its chapters ------------------------------------------------------------------
 
 MANGA_FIELDS = "id title author artist description genre status realUrl inLibrary initialized sourceId unreadCount downloadCount source { id displayName lang }"
-CH_FIELDS = "id name chapterNumber sourceOrder isRead isDownloaded lastPageRead pageCount uploadDate scanlator mangaId"
+CH_FIELDS = "id name chapterNumber sourceOrder isRead isDownloaded isBookmarked lastPageRead pageCount uploadDate scanlator mangaId realUrl"
 
 
 def _mid(x):
@@ -270,7 +270,8 @@ def _mid(x):
 def _chapter(c):
     return {"id": c["id"], "name": c["name"], "number": c["chapterNumber"], "read": c["isRead"], "downloaded": c["isDownloaded"],
             "page": (c["lastPageRead"] + 1) if c["lastPageRead"] > 0 else 0, "pages": max(0, c["pageCount"]),
-            "date": int(int(c["uploadDate"] or 0) / 1000), "group": c.get("scanlator") or ""}
+            "date": int(int(c["uploadDate"] or 0) / 1000), "group": c.get("scanlator") or "",
+            "bookmark": bool(c.get("isBookmarked")), "url": c.get("realUrl") or ""}
 
 
 def _order(chs):
@@ -340,6 +341,39 @@ def mark(ids, read):
         return
     patch = {"isRead": bool(read)} if read else {"isRead": False, "lastPageRead": 0}
     gql("mutation($ids: [Int!]!, $p: UpdateChapterPatchInput!) { updateChapters(input: {ids: $ids, patch: $p}) { clientMutationId } }", ids=ids, p=patch)
+    _to_komga(ids, read)
+
+
+def _to_komga(ids, read):
+    """The same chapters in Komga's Sources library (the downloaded ones) marked the same way, so the
+    Kindle agrees, and a chapter marked unread here isn't marked read again from Komga on the next
+    sync (from_komga)."""
+    from . import manga
+    try:
+        d = gql("query($ids: [Int!]!) { chapters(filter: {id: {in: $ids}, isDownloaded: {equalTo: true}}) "
+                "{ nodes { chapterNumber manga { title } } } }", ids=ids)
+        want = {(_safe(c["manga"]["title"]), float(c["chapterNumber"])) for c in d["chapters"]["nodes"]}
+        if not want:
+            return
+        lib = manga.library()
+        bids = []
+        for b in lib["books"].values():
+            s = lib["series"].get(b["series"]) or {}
+            try:
+                hit = s.get("src") and (s["folder"], float(b["number"])) in want
+            except (TypeError, ValueError):
+                continue
+            if hit and (not b["completed"] if read else (b["completed"] or b["page"])):
+                bids.append(b["id"])
+        manga.mark(bids, read)
+    except (SourceError, manga.MangaError) as e:
+        print(f"daf: manga sources: Komga's copy of the chapters not marked: {e}", flush=True)
+
+
+def bookmark(ids, on):
+    ids = [int(i) for i in ids][:2000]
+    if ids:
+        gql("mutation($ids: [Int!]!, $on: Boolean!) { updateChapters(input: {ids: $ids, patch: {isBookmarked: $on}}) { clientMutationId } }", ids=ids, on=bool(on))
 
 
 # ---- one chapter, in the reader -------------------------------------------------------------------
@@ -708,7 +742,8 @@ def router():
 
     @r.post("/api/msrc/chapters", dependencies=[Depends(user)])
     def post_chapters(b=Depends(json_body)):
-        """{ids, read: bool} marks chapters read or unread; {ids, download: bool} downloads them or deletes the files."""
+        """{ids, read: bool} marks chapters read or unread; {ids, bookmark: bool} bookmarks them or takes it off;
+        {ids, download: bool} downloads them or deletes the files."""
         try:
             ids = [int(i) for i in b.get("ids") or []]
         except (TypeError, ValueError):
@@ -717,6 +752,8 @@ def router():
             run(mark, ids, bool(b["read"]))
             if b["read"] and b.get("series"):
                 push_later(run(_mid, b["series"]))
+        if "bookmark" in b:
+            run(bookmark, ids, bool(b["bookmark"]))
         if "download" in b:
             run(download if b["download"] else remove_downloads, ids)
         return {"ok": True}

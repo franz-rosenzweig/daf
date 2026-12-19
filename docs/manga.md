@@ -10,6 +10,14 @@ This page covers reading manga in Daf. My manga live in Komga, which already sca
 
 The magnifying glass at the top finds a series by its name as I type, and on a series' page it finds a volume.
 
+## Marking what I've read
+
+Every volume on a series' page has a **…** with **Mark read** and **Mark unread**, and **Mark the ones before read**, which is what I want when I start a series partway through. A right-click on a volume opens the same menu. The series' own **…** at the top has **Mark all read** and **Mark all unread**.
+
+For several at once I press **Select**, or hold a volume until it's ticked, the way Suwayomi and Mihon do it. Then a tap ticks a volume or unticks it, and holding another volume ticks every one between the two (on the Mac or a computer, a shift-click does the same, and ⌘- or Ctrl-click starts choosing). The bar at the bottom says how many I've picked and has **Mark read**, **Mark unread**, **Select all** and **Clear**. **Done** or Esc stops choosing.
+
+Read goes to Komga as the Kindle's account, so the Kindle and AniList follow it. Unread clears the progress from both my Komga accounts, because Daf shows whichever is further. AniList is never lowered, though, so marking a volume unread doesn't take AniList back.
+
 In the Mac and Android apps, every volume on a series page has a download button, which keeps it on the device so it reads with no connection. While it downloads, the button shows how far along it is. On Android, **Settings → Books and manga on this device** shows how much is kept, and on the Mac it's **With no connection** in the app's Settings.
 
 ## Sources
@@ -18,7 +26,7 @@ In the Mac and Android apps, every volume on a series page has a download button
 
 - **Extensions** has the repos. I paste a repo's address under **Repos** and press **Add**, the way I would in Mihon, and its extensions show under **Available**. **Install** one and its source shows up on the Sources page. Daf doesn't come with any repo, so what's in it is up to me. **Settings** there picks the languages to show, whether to show 18+ sources, and whether new chapters of the series I follow download by themselves.
 - **A source** opens on its **Popular** series, with **Latest** next to it, and the search box at the top searches that source. The search box on the Sources page searches every source at once.
-- **A series** has its chapters, newest or oldest first. **Read** or **Keep reading** opens the next one in the same reader as my own volumes, with my settings for that series, and the end of a chapter goes on to the next one. **Follow** puts the series on the Sources page, with how many chapters I haven't read, and Daf checks for new chapters twice a day (or now, with **Check for new chapters**). The **…** on a chapter marks it read or unread, or marks every chapter before it read.
+- **A series** has its chapters, newest or oldest first. **Read** or **Keep reading** opens the next one in the same reader as my own volumes, with my settings for that series, and the end of a chapter goes on to the next one. **Follow** puts the series on the Sources page, with how many chapters I haven't read, and Daf checks for new chapters twice a day (or now, with **Check for new chapters**). The **…** on a chapter (or a right-click on it) marks it read or unread, marks every chapter before it read, bookmarks it, deletes its download, or opens it on the source's website. **Select**, or holding a chapter, chooses several the same way as volumes in the Library, and the bar has **Mark read**, **Mark unread**, **Bookmark** or **Remove bookmark**, and **Download** or **Delete download**. A bookmarked chapter has a little bookmark by its name. Marking a downloaded chapter read or unread marks its copy in Komga the same way, so the Kindle agrees.
 - **Download** (Next 5, Unread or All), or the arrow on one chapter, saves chapters on the server as CBZ files. They go into Komga's **Sources** library, so the Kindle can download them over OPDS like my volumes. A chapter I finish on the Kindle is marked read in Daf too.
 - **AniList:** for a series I follow, finishing a chapter (or marking it read) sets the series' progress on AniList to that chapter's number, if that's further than AniList has it. A series I'm only trying out never goes to AniList. Daf links a series to AniList when its title is AniList's name for exactly one manga. When it isn't sure, the series' **…** menu has **Link to AniList**, where I paste the AniList address; a series linked by hand goes to AniList even if I don't follow it.
 

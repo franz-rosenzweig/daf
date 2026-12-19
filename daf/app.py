@@ -6151,6 +6151,16 @@ def put_manga_progress(bid: str, b=Depends(json_body)):
     return {"ok": True, "sent": sent}
 
 
+@app.post("/api/manga/read", dependencies=[Depends(user)])
+def post_manga_read(b=Depends(json_body)):
+    """Volumes marked read or unread by hand: {ids, read: bool}."""
+    from . import manga
+    ids = [_kid(str(i)) for i in (b or {}).get("ids") or []]
+    if not ids or any(i.startswith("src-") for i in ids):
+        raise HTTPException(400, "No volumes")
+    return {"ok": True, "n": _manga(manga.mark, ids, bool(b.get("read")))}
+
+
 @app.post("/api/manga/beat", dependencies=[Depends(user)])
 def post_manga_beat(b=Depends(json_body), c=Depends(conn)):
     from . import manga
