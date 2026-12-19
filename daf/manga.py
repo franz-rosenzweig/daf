@@ -233,6 +233,36 @@ def set_progress(bid, page, completed=False, at=None):
     return True
 
 
+def mark(bids, read):
+    """Volumes marked read or unread by hand (a series' … and Select). Read goes to Komga as the
+    Kindle's account, finished, as reading to the end would. Unread takes every account's progress
+    away, because Daf shows whichever account is furthest. Returns how many changed."""
+    bids = list(dict.fromkeys(str(b) for b in bids if str(b)))[:2000]
+    if not bids:
+        return 0
+    _, accts = _conf()
+    for bid in bids:
+        if read:
+            _req(f"/api/v1/books/{bid}/read-progress", method="PATCH", body={"completed": True})
+            continue
+        errs = []
+        for who in accts:
+            try:
+                _req(f"/api/v1/books/{bid}/read-progress", who, method="DELETE")
+            except MangaError as e:
+                errs.append(e)
+        if len(errs) == len(accts):
+            raise errs[0]
+    lib = _lib["data"]
+    if lib:
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        for bid in bids:
+            b = lib["books"].get(bid)
+            if b:
+                b.update(completed=True, page=b["pages"] or b["page"], at=now) if read else b.update(completed=False, page=0, at=None)
+    return len(bids)
+
+
 # ---- pages, shrunk to the screen and kept -------------------------------------------------
 
 def _bucket(want):

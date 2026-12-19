@@ -19,6 +19,7 @@ const SV = {
   get: '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v9M6 9l4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   done: '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   dots: '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.6" fill="currentColor"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><circle cx="15.5" cy="10" r="1.6" fill="currentColor"/></svg>',
+  bm: '<svg class="msx-bm" width="13" height="13" viewBox="0 0 20 20" aria-label="Bookmarked"><path d="M5 2.5h10v15l-5-3.6-5 3.6z" fill="currentColor"/></svg>',
 };
 
 /* ---------- the bar: Library | Sources ---------- */
@@ -128,14 +129,16 @@ const chState = c => X.dl && X.dl.get(c.id);
 function chRow(c){
   const q = chState(c), st = c.downloaded ? 'done' : q ? (q.state === 'error' ? 'failed' : 'busy') : '';
   const where = c.read ? 'Read' : c.page ? 'Page ' + c.page + (c.pages ? ' of ' + c.pages : '') : '';
-  return '<div class="mvrow msx-ch' + (c.read ? ' read' : '') + '" data-ch="' + c.id + '"><a class="mvol" href="#mread/src-' + c.id + '"><span class="mvt"><b>' + esc(c.name) + '</b>' +
+  return '<div class="mvrow msx-ch' + (c.read ? ' read' : '') + (M.pick.has(c.id) ? ' picked' : '') + '" data-ch="' + c.id + '" data-pk="' + c.id + '"><span class="pick" aria-hidden="true"></span>' +
+    '<a class="mvol" href="#mread/src-' + c.id + '"><span class="mvt"><b>' + (c.bookmark ? SV.bm : '') + esc(c.name) + '</b>' +
     '<span class="mute tiny">' + [when(c.date), esc(c.group), where].filter(Boolean).join(' · ') + '</span></span></a>' +
     '<button class="ib mdl" data-ms="dl" data-id="' + c.id + '" data-state="' + st + '" aria-label="' + (st === 'done' ? 'Downloaded' : 'Download') + '" title="' + (st === 'done' ? 'Downloaded' : st === 'failed' ? 'Failed' : st ? 'Downloading' : 'Download') + '">' +
       (st === 'done' ? SV.done : st === 'busy' ? '<span class="mdlp">' + Math.round(100 * (q.progress || 0)) + '%</span>' : SV.get) + '</button>' +
-    '<button class="ib" data-ms="chmore" data-id="' + c.id + '" aria-label="More" title="More">' + SV.dots + '</button></div>';
+    '<button class="ib mvmore" data-ms="chmore" data-id="' + c.id + '" aria-label="More" title="More">' + SV.dots + '</button></div>';
 }
 function drawSeries(){
   const s = X.series; if (!s) return;
+  M.pick.use('msrc:' + s.id, PICK);
   const newest = store.get('newest', true), chs = newest ? s.chapters.slice().reverse() : s.chapters;
   const meta = [s.author, s.source.displayName, s.status && s.status !== 'UNKNOWN' ? s.status.toLowerCase().replace(/_/g, ' ') : ''].filter(Boolean);
   const n = s.next, nxt = n ? '<a class="btn primary" href="#mread/src-' + n.id + '">' + (n.page ? 'Keep reading ' : 'Read ') + esc(n.name) + '</a>' : '';
@@ -146,9 +149,30 @@ function drawSeries(){
       '<button class="btn" data-ms="dlmenu">Download</button></div></div></section>' +
     '<section class="card"><div class="cardh"><h2>' + s.chapters.length + (s.chapters.length === 1 ? ' chapter' : ' chapters') + '</h2>' +
       '<span class="mute tiny">' + [s.read ? s.read + ' read' : '', s.downloaded ? s.downloaded + ' downloaded' : ''].filter(Boolean).join(' · ') + '</span><span class="spacer"></span>' +
-      '<div class="seg sm" role="radiogroup">' + [[true, 'Newest first'], [false, 'Oldest first']].map(o => '<button type="button" role="radio" data-ms="order" data-v="' + o[0] + '" class="' + (newest === o[0] ? 'on' : '') + '" aria-checked="' + (newest === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>' +
-    (chs.length ? '<div class="mvols msx-chs">' + chs.map(chRow).join('') + '</div>' : '<p class="mute">No chapters</p>') + '</section>');
+      '<div class="seg sm" role="radiogroup">' + [[true, 'Newest first'], [false, 'Oldest first']].map(o => '<button type="button" role="radio" data-ms="order" data-v="' + o[0] + '" class="' + (newest === o[0] ? 'on' : '') + '" aria-checked="' + (newest === o[0]) + '">' + o[1] + '</button>').join('') + '</div>' +
+      (chs.length ? M.pick.button() : '') + '</div>' +
+    (chs.length ? '<div class="mvols msx-chs">' + chs.map(chRow).join('') + '</div>' + M.pick.bar() : '<p class="mute">No chapters</p>') + '</section>');
+  M.pick.paint();
 }
+// Several chapters at once (manga.js M.pick, as Suwayomi's): each act takes the chosen ones it applies to.
+const PICK = {
+  acts(ids){
+    const cs = chosen(ids), has = f => cs.some(f);
+    return [has(c => !c.read) && ['read', 'Mark read', true], has(c => c.read || c.page) && ['unread', 'Mark unread'],
+      has(c => !c.bookmark) && ['bm', 'Bookmark'], has(c => c.bookmark) && ['unbm', 'Remove bookmark'],
+      has(c => !c.downloaded) && ['dl', 'Download'], has(c => c.downloaded) && ['deldl', 'Delete download']].filter(Boolean);
+  },
+  async run(act, ids){
+    const s = X.series, cs = chosen(ids), pick = f => cs.filter(f).map(c => c.id);
+    if (act === 'read') await post({ ids: pick(c => !c.read), read: true, series: s.id });
+    else if (act === 'unread') await post({ ids: pick(c => c.read || c.page), read: false });
+    else if (act === 'bm' || act === 'unbm') await post({ ids: pick(c => c.bookmark !== (act === 'bm')), bookmark: act === 'bm' });
+    else if (act === 'dl') { await post({ ids: pick(c => !c.downloaded), download: true }); toast('Downloading'); await new Promise(r => setTimeout(r, 600)); }
+    else if (act === 'deldl') await post({ ids: pick(c => c.downloaded), download: false });
+    await reloadSeries();
+  },
+};
+const chosen = ids => { const s = X.series, want = new Set(ids.map(String)); return s ? s.chapters.filter(c => want.has(String(c.id))) : []; };
 // The rows of chapters being downloaded follow the queue, and a finished one becomes Downloaded.
 async function watchDownloads(){
   clearTimeout(X.dlT);
@@ -252,10 +276,12 @@ document.addEventListener('click', async e => {
   if (t.dataset.msp) {
     const p = $('#pop'); p.hidden = true;
     const id = +t.dataset.id, c = s && s.chapters.find(c => c.id === id), all = s ? s.chapters : [];
+    if (t.dataset.msp === 'select') { M.pick.start(t.dataset.id ? id : undefined); return; }
     try {
       switch (t.dataset.msp) {
         case 'read': await post({ ids: [id], read: true, series: s.id }); break;
         case 'unread': await post({ ids: [id], read: false }); break;
+        case 'bm': case 'unbm': await post({ ids: [id], bookmark: t.dataset.msp === 'bm' }); break;
         case 'before': await post({ ids: all.slice(0, all.indexOf(c)).filter(x => !x.read).map(x => x.id), read: true, series: s.id }); break;
         case 'deldl': await post({ ids: [id], download: false }); break;
         case 'dlunread': await post({ ids: all.filter(x => !x.read && !x.downloaded).map(x => x.id), download: true }); toast('Downloading'); break;
@@ -299,13 +325,19 @@ document.addEventListener('click', async e => {
     }
     else if (a === 'chmore') {
       const id = +t.dataset.id, c = s.chapters.find(c => c.id === id); if (!c) return;
-      pop(t, [c.read ? { a: 'unread', id, label: 'Mark unread' } : { a: 'read', id, label: 'Mark read' }, { a: 'before', id, label: 'Mark the ones before read' }]
-        .concat(c.downloaded ? [{ a: 'deldl', id, label: 'Delete download' }] : []));
+      const i = s.chapters.indexOf(c);
+      pop(t, [{ a: 'select', id, label: 'Select' }, '-']
+        .concat(!c.read ? [{ a: 'read', id, label: 'Mark read' }] : [])
+        .concat(c.read || c.page ? [{ a: 'unread', id, label: 'Mark unread' }] : [])
+        .concat(s.chapters.slice(0, i).some(x => !x.read) ? [{ a: 'before', id, label: 'Mark the ones before read' }] : [])
+        .concat([c.bookmark ? { a: 'unbm', id, label: 'Remove bookmark' } : { a: 'bm', id, label: 'Bookmark' }])
+        .concat(c.downloaded ? [{ a: 'deldl', id, label: 'Delete download' }] : [])
+        .concat(c.url ? ['-', { href: c.url, out: true, label: 'Open on the web' }] : []));
     }
     else if (a === 'dlmenu') pop(t, [{ a: 'dlnext', label: 'Next 5' }, { a: 'dlunread', label: 'Unread' }, { a: 'dlall', label: 'All' }].concat(s.downloaded ? ['-', { a: 'delall', label: 'Delete downloads' }] : []));
     else if (a === 'smore') {
       if (!s) return;
-      pop(t, [{ a: 'refresh', label: 'Check for new chapters' }, { a: 'allread', label: 'Mark all read' }, { a: 'allunread', label: 'Mark all unread' }, '-']
+      pop(t, [{ a: 'refresh', label: 'Check for new chapters' }, { a: 'select', label: 'Select' }, { a: 'allread', label: 'Mark all read' }, { a: 'allunread', label: 'Mark all unread' }, '-']
         .concat(s.url ? [{ href: s.url, out: true, label: 'Open on the web' }] : [])
         .concat(s.anilist ? [{ href: s.anilist.url, out: true, label: 'AniList: ' + s.anilist.title }, { a: 'anilist', label: 'Change AniList link' }] : [{ a: 'anilist', label: 'Link to AniList' }]));
     }

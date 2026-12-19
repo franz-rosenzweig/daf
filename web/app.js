@@ -1108,6 +1108,10 @@ async function swr(path){
   fresh.then(d => { if (JSON.stringify(d) !== JSON.stringify(kept)) window.dispatchEvent(new CustomEvent('daf-fresh', { detail: { path, data: d } })); }).catch(() => {});
   return kept;
 }
+// What a change just made, kept as swr's copy, so the page doesn't come back as it was before it.
+function swrPut(path, d){
+  try { if (window.caches) caches.open(DATA_CACHE).then(c => c.put(new URL(path, location.href).href, new Response(JSON.stringify(d), { headers: { 'Content-Type': 'application/json' } }))); } catch(e){}
+}
 ['pointerdown', 'keydown', 'input'].forEach(ev => document.addEventListener(ev, () => { S.actedAt = Date.now(); }, true));
 window.addEventListener('daf-fresh', e => {
   const { path, data } = e.detail;
@@ -1381,7 +1385,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest && e.target.closest('a[data-swap]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault(); swap(a.getAttribute('href'));
 });
-window.DafCore = { api, swr, outbox, keepOffline, errs: ERRS, esc, toast, $, $$, epochDate, ago, shortTitle, shortDate, cover, bar, ring, bookRow, I, S, renderSide, load, yearCards: () => { if (S.data) renderToday(true); return S.yearsHTML || ''; }, pinsOn, PINS, lsGet, lsSet, atWord, closeModal, hlCard, colorDots, HL_COLORS, drawHighlights: () => drawHighlights(), views: {}, navExtra: null, Voices, swap, bookDetails };
+window.DafCore = { api, swr, swrPut, outbox, keepOffline, errs: ERRS, esc, toast, $, $$, epochDate, ago, shortTitle, shortDate, cover, bar, ring, bookRow, I, S, renderSide, load, yearCards: () => { if (S.data) renderToday(true); return S.yearsHTML || ''; }, pinsOn, PINS, lsGet, lsSet, atWord, closeModal, hlCard, colorDots, HL_COLORS, drawHighlights: () => drawHighlights(), views: {}, navExtra: null, Voices, swap, bookDetails };
 window.addEventListener('daf-hl-changed', () => { if (S.route[0] === 'review' && S.rev) drawReview(); });
 
 async function start(){
