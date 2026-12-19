@@ -80,6 +80,7 @@ struct PickBar: View {
             .padding(.vertical, 9)
         }
         .background(.bar)
+        .background(Theme.shared.bg)    // the bar alone lets the covers and titles under it show through
     }
 }
 
