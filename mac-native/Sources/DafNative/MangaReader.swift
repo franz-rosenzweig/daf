@@ -263,6 +263,7 @@ struct MangaReader: View {
             Button { settings.toggle() } label: { Label("Reading Settings", systemImage: "slider.horizontal.3") }
                 .help("Reading settings (S)")
                 .popover(isPresented: $settings, arrowEdge: .bottom) { MangaSettingsView(m: m, showZones: { settings = false; showZones() }) }
+            MusicButton()          // my own music under the pages, as in the article reader and the PDF viewer
             Menu {
                 Button(m.window?.styleMask.contains(.fullScreen) == true ? "Leave Full Screen" : "Full Screen") { m.window?.toggleFullScreen(nil) }
                 Button("Show the Tap Zones") { showZones() }
