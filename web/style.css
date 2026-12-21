@@ -2519,7 +2519,9 @@ select.edpast{appearance:auto;padding-right:6px}
 .musrow .ib{flex:none}
 @media (max-width:700px){ .musrow .musvol{order:5;flex:1 1 100%;max-width:none} }
 .musbtn.on{color:var(--accent)}
-@media (max-width:600px){ #rtop .musbtn{display:none} }
+.mreader .musbtn.on{color:var(--macc)}
+body:has(> .mreader) #pop{z-index:70}      /* Music's menu from the manga reader's bar, over the pages */
+@media (max-width:600px){ #rtop .musbtn, .mtop .musbtn{display:none} }      /* on a phone it's in the … menu */
 /* The Music page (musicpage.js): every album, and under an open one its moods, tags, energy and tracks */
 .muspage{max-width:860px}
 .muspage .musbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
