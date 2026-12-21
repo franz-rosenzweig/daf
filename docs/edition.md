@@ -111,6 +111,8 @@ It's set up in the Edition's settings under `"ride"`, and nothing in it is built
 
 `"after": "06:45"` holds it until a bulletin that comes out later in the morning is there. `daf ride` makes today's now.
 
+A clip from the podcasts I follow can also be kept to a few of them. With `"only": ["Garden Hour", "Seed Talk"]` it picks from just those shows, and since a show like that may run short episodes, `"shortest": 8` lets in any episode of eight minutes or more (the usual floor is fifteen). That's how a second clip with a purpose of its own gets its own place in the programme, apart from the one that follows the paper.
+
 ## Setting it up
 
 The Edition is off until **Every morning** is on. It needs nothing else for the Feed and the podcasts. For the YouTube channels it reads Invidious's own database, so two lines go in `daf.env`:

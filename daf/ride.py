@@ -75,6 +75,11 @@ def _source(k, v):
         if v.get("from") == "subscriptions":
             out["from"] = "subscriptions"
             out["skip"] = [str(x) for x in v.get("skip") or [] if x][:50]
+            out["only"] = [str(x) for x in v.get("only") or [] if x][:50]
+            try:
+                out["shortest"] = max(3, min(int(v.get("shortest") or 15), 120))
+            except (TypeError, ValueError):
+                out["shortest"] = 15
         elif re.match(r"https?://", feed):
             out["feed"] = feed
         else:
@@ -303,8 +308,8 @@ def used_episodes(but_day=None):
 
 
 def subscription_episodes(conn, src, now, used=None):
-    """New episodes of the podcasts you follow, long enough to hold a clip, but not the ones the source skips, not the
-    Edition's own, and not one a ride already played."""
+    """New episodes of the podcasts you follow (only the shows the source names, when it names some), long enough to hold
+    a clip, but not the ones the source skips, not the Edition's own, and not one a ride already played."""
     from . import edition_audio
     used = used_episodes() if used is None else used
     rows = conn.execute("SELECT e.url, e.title, e.podcast_title, e.duration, e.published, e.notes FROM gp_episodes e "
@@ -313,7 +318,9 @@ def subscription_episodes(conn, src, now, used=None):
     out = []
     for r in rows:
         show = r[2] or ""
-        if edition_audio.is_ours(r[0]) or r[0] in used or (r[3] or 0) < 15 * 60 or any(s.lower() in show.lower() for s in src.get("skip", [])):
+        if edition_audio.is_ours(r[0]) or r[0] in used or (r[3] or 0) < src.get("shortest", 15) * 60 \
+                or any(s.lower() in show.lower() for s in src.get("skip", [])) \
+                or (src.get("only") and not any(s.lower() in show.lower() for s in src["only"])):
             continue
         out.append({"url": r[0], "title": r[1] or "", "show": show, "at": r[4] or 0, "seconds": r[3] or 0,
                     "notes": " ".join(re.sub(r"<[^>]+>", " ", r[5] or "").split())})
