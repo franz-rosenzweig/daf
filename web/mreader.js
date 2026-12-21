@@ -173,6 +173,7 @@ function close(quiet){
   if (io) { io.disconnect(); io = null; }
   try { r.wake && r.wake.release(); } catch(e){}
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  const pop = document.getElementById('pop'); if (pop && pop.querySelector('.sndpop')) pop.hidden = true;     // Music's menu goes with it; the music plays on
   r.el.remove();
   if (!quiet && (C.S.route || [])[0] === 'mread') {
     if (history.length > 1 && M.cameIn) history.back(); else location.hash = 'manga/' + encodeURIComponent(r.book.series.id);
@@ -364,6 +365,7 @@ function drawBars(){
     '<span class="mcount"></span>' +
     (M.ink ? M.ink.button() : '') +
     (C.Sketch ? C.Sketch.button('manga') : '') +
+    (C.Music ? C.Music.button('mic') : '') +           // your own music under the pages (music.js)
     '<button class="mic" data-mr="thumbs" aria-label="All pages" title="All pages (T)">' + I.grid + '</button>' +
     '<button class="mic" data-mr="settings" aria-label="Reading settings" title="Reading settings (S)">' + I.gear + '</button>' +
     '<button class="mic" data-mr="more" aria-label="More" title="More">' + I.more + '</button>';
@@ -441,6 +443,7 @@ function drawMore(){
   const s = RD.el.querySelector('.msheet'), b = RD.book, n = curPages()[0];
   const fs = document.fullscreenEnabled || (window.dafShell && dafShell.can && dafShell.can('fullscreen'));
   s.innerHTML = '<div class="mmenu">' + (fs ? '<button data-mr="fullscreen">' + (document.fullscreenElement ? 'Leave full screen' : 'Full screen') + (C.Keys.label('manga', 'fullscreen') ? ' <kbd>' + esc(C.Keys.label('manga', 'fullscreen')) + '</kbd>' : '') + '</button>' : '') +
+    (C.Music && C.Music.has && matchMedia('(max-width:600px)').matches ? '<button data-mr="music">Music</button>' : '') +      // the bar has no room for it on a phone
     '<button data-mr="showzones">Show the tap zones</button>' +
     '<a href="' + esc(M.pageUrl(b.id, n + 1, 2400, false)) + '" download="' + esc(b.name + ' p' + (n + 1)) + '.webp" data-mr="savepage">Save this page</a>' +
     (touch() ? '' : '<button data-mr="keys">Keys <kbd>?</kbd></button>') + '</div>';
@@ -518,6 +521,8 @@ function wire(el){
   const scroller = () => { const s = el.querySelector('.mslot.cur'); return s && (s.scrollHeight > s.clientHeight + 2 || s.scrollWidth > s.clientWidth + 2) ? s : null; };
   el.addEventListener('pointerdown', e => {
     if (!RD || e.button > 0 || e.target.closest('.mtop, .mbot, .msheet, .mzones button, .mcard2 button, .mcard2 a')) return;
+    const pop = document.getElementById('pop');
+    if (pop && !pop.hidden) { pop.hidden = true; return; }      // Music's menu: the tap puts it away, as it does a sheet
     if (RD.sheet) { closeSheet(); return; }
     const zs = el.querySelector('.mzones'); if (!zs.hidden) zs.hidden = true;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -623,6 +628,7 @@ function wire(el){
     else if (a === 'sheetclose') closeSheet();
     else if (a === 'showzones') { closeSheet(); toggleBar(false); showZones(); }
     else if (a === 'fullscreen') { closeSheet(); fullscreen(); }
+    else if (a === 'music') { closeSheet(); const b = RD.el.querySelector('[data-mr="more"]'); if (b && C.Sound) C.Sound.menu(b, true); }
     else if (a === 'pens' && M.ink) M.ink.toggle();
     else if (a === 'forall') { layoutForAll(); drawSettings(); }
     else if (a === 'resetfilters') { ['brightness', 'contrast', 'saturate', 'sepia', 'grayscale', 'invertc'].forEach(k => setPref(k, DEF[k])); applyLook(); drawSettings(); }
@@ -676,7 +682,9 @@ document.addEventListener('keydown', e => {
   const k = e.key;
   if (k === 'Escape') {
     e.preventDefault();
-    if (RD.sheet) closeSheet();
+    const pop = document.getElementById('pop');
+    if (pop && !pop.hidden) pop.hidden = true;       // Music's menu, open over the pages
+    else if (RD.sheet) closeSheet();
     else if (!RD.el.querySelector('.mzones').hidden) RD.el.querySelector('.mzones').hidden = true;
     else if (RD.z.s > 1) { const [ex, ey] = corner(); zoomAt(ex + vw() / 2, ey + vh() / 2, 1); }
     else if (RD.bar) toggleBar(false);

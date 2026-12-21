@@ -62,7 +62,7 @@ In the reader, Music has its own volume, and it starts low because it's meant to
 
 Most of my reading isn't in Daf's reader, though. It's on the Kindle or in a paper book, with the tablet or the computer nearby. So Today has a **Music** row. **Play** starts the music from whatever I picked last, and **Moods** opens the same menu as in the reader, with the moods, the tags, Albums and Auto. It keeps playing while I move around Daf, and if I open a book in Daf it carries on there, until I press **Stop**.
 
-An article and a PDF have no scenes for Sound to follow, but they have the music: a note button in their bar opens the Music menu (on a phone it's **Music** in an article's **…** menu). It's the same music as Today's row, so it plays on when I leave the article.
+An article, a PDF and a manga volume have no scenes for Sound to follow, but they have the music: a note button in their bar opens the Music menu (on a phone it's **Music** in the **…** menu of an article or a manga volume). It's the same music as Today's row, so it plays on when I leave the article or close the volume.
 
 With Auto on, that music follows the Kindle. When the Kindle is sending its page (**Sound in Daf** in KOReader's menu, the same switch the Sound row uses), Daf knows the scene I'm in over there, and the music changes with it just as it does in the reader. Without the Kindle's page Auto has nothing to go by, and it plays from my moods.
 

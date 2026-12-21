@@ -249,8 +249,8 @@ M.redraw = () => {
 /* ---------- Today: music beside the Kindle or a paper book ---------- */
 const NOTE = '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 14.5V4.8l8-1.6v9.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6" cy="14.6" rx="2.1" ry="1.7" fill="currentColor"/><ellipse cx="14" cy="12.6" rx="2.1" ry="1.7" fill="currentColor"/></svg>';
 const NEXT = '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4.5v11l8-5.5zM15 4.5v11" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-// The readers that have no Sound of their own (an article, a PDF) put this in their bar: Music's menu alone.
-M.button = () => '<button class="ib musbtn' + (M.going() ? ' on' : '') + '" data-mus="menu" title="Music" aria-label="Music"' + (M.has ? '' : ' hidden') + '>' + NOTE + '</button>';
+// The readers that have no Sound of their own (an article, a PDF, a manga volume) put this in their bar: Music's menu alone.
+M.button = cls => '<button class="' + (cls || 'ib') + ' musbtn' + (M.going() ? ' on' : '') + '" data-mus="menu" title="Music" aria-label="Music"' + (M.has ? '' : ' hidden') + '>' + NOTE + '</button>';
 M.todayNotice = () => { setTimeout(() => M.load().then(drawToday), 0); return '<div id="mustoday"></div>'; };
 function drawToday(){
   const el = $('#mustoday'); if (!el) return;

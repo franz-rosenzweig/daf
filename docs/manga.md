@@ -14,7 +14,7 @@ The magnifying glass at the top finds a series by its name as I type, and on a s
 
 Every volume on a series' page has a **…** with **Mark read** and **Mark unread**, and **Mark the ones before read**, which is what I want when I start a series partway through. A right-click on a volume opens the same menu. The series' own **…** at the top has **Mark all read** and **Mark all unread**.
 
-For several at once I press **Select**, or hold a volume until it's ticked, the way Suwayomi and Mihon do it. Then a tap ticks a volume or unticks it, and holding another volume ticks every one between the two (on a computer, a shift-click does the same, and ⌘- or Ctrl-click starts choosing; the Mac app chooses the way Finder does, see [The Mac app](mac.md#marking-manga-read)). The bar at the bottom says how many I've picked and has **Mark read**, **Mark unread**, **Select all** and **Clear**. **Done** or Esc stops choosing.
+For several at once I press **Select**, or hold a volume until it's ticked. Then a tap ticks a volume or unticks it, and holding another volume ticks every one between the two (on a computer, a shift-click does the same, and ⌘- or Ctrl-click starts choosing; the Mac app chooses the way Finder does, see [The Mac app](mac.md#marking-manga-read)). The bar at the bottom says how many I've picked and has **Mark read**, **Mark unread**, **Select all** and **Clear**. **Done** or Esc stops choosing.
 
 Read goes to Komga as the Kindle's account, so the Kindle and AniList follow it. Unread clears the progress from both my Komga accounts, because Daf shows whichever is further. AniList is never lowered, though, so marking a volume unread doesn't take AniList back.
 
@@ -42,7 +42,7 @@ The reader takes the whole screen, and I rebuilt it after Mihon and the other go
 - **Controls:** tap zones on the sides, swipes, double tap to zoom, and pinch.
 - **Filters:** brightness, contrast, saturation, sepia, grayscale and invert, for scans that are too dark or too yellow.
 
-Tap the middle of the page for the bars. **Reading settings** (S) has four tabs: **Reading**, **Controls**, **Display** and **Filters**. Your choices are kept for each series, so a webtoon stays a long strip and a manga stays right to left.
+Tap the middle of the page for the bars. The note button on the top bar opens the Music menu, so my own music can play under the pages (see [Music](sound.md#music)); on a phone it's **Music** in the **…** menu. **Reading settings** (S) has four tabs: **Reading**, **Controls**, **Display** and **Filters**. Your choices are kept for each series, so a webtoon stays a long strip and a manga stays right to left.
 
 The **…** sheet has **Full screen**, **Show the tap zones**, **Save this page** and **Keys**. In the Android app, the volume keys turn pages too (**Volume keys** in Controls: Turn pages, Inverted or Off). On the Mac, **Full screen** uses the Mac's own full screen.
 
