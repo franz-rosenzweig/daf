@@ -134,7 +134,18 @@ extension SelfTest {
             check(drawn && mm.unitWord == "chapter" && mm.fromSource, "a chapter opens in the manga reader, its page drawn", mm.title)
             check(!mm.p.paged && abs(a - 1.0 / 3.0) < 0.05, "a long strip, its pages as tall as their pictures (Daf sent no sizes)", String(format: "mode %@, %.2f", mm.p.mode, a))
             check(mm.book?.s("next") == "src-\(first + 3)" && mm.book?.s("prev") == "src-\(first + 1)", "the chapters before and after are the series' own")
-            if let w = mm.window { capture("67-reader-strip", w) }
+            if let w = mm.window {
+                // my music's note button, as the article reader and the PDF viewer have it
+                let asked = await until(10) { Music.shared.has != nil }
+                log("INFO  Music: asked \(asked), has \(String(describing: Music.shared.has))")
+                let items = (w.toolbar?.items ?? []).flatMap { i -> [NSToolbarItem] in
+                    if let g = i as? NSToolbarItemGroup, !g.subitems.isEmpty { return g.subitems }
+                    return [i]
+                }
+                let names = items.map { $0.label.isEmpty ? ($0.toolTip ?? $0.itemIdentifier.rawValue) : $0.label }
+                check(names.contains("Music") || items.contains { $0.toolTip == "Music" }, "the reader's toolbar has Music, as the other readers do", names.joined(separator: " · "))
+                capture("67-reader-strip", w)
+            }
             mm.go(to: 4)
             await mm.save(false)
             closeOthers()

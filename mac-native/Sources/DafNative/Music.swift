@@ -632,7 +632,7 @@ struct MusicButton: View {
     @State private var showing = false
 
     var body: some View {
-        Group {
+        ZStack {          // not a Group: a Group with nothing in it has no .task, so Music would never be asked about
             if mu.has == true {
                 Button { showing.toggle() } label: { Label("Music", systemImage: "music.note") }
                     .symbolVariant(mu.going ? .circle.fill : .none)
@@ -650,7 +650,7 @@ struct MusicTodayRow: View {
     @State private var moods = false
 
     var body: some View {
-        Group {
+        ZStack(alignment: .leading) {          // not a Group: an empty Group runs no .task, and the row would never come
             if mu.has == true {
                 let on = mu.going, t = on ? mu.cur : nil
                 Notice(icon: "music.note") {

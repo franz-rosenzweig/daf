@@ -331,7 +331,7 @@ struct KindleSoundRow: View {
     @State private var bed = SoundBed.shared
 
     var body: some View {
-        Group {
+        ZStack(alignment: .leading) {          // not a Group: an empty Group runs no .task, so the Kindle was never looked at
             let on = bed.mode == .kindle, r = on ? bed.answer ?? bed.kindleSeen : bed.kindleSeen
             if on || fresh(r) {
                 Notice(icon: "waveform") {
