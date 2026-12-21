@@ -136,7 +136,8 @@ extension SelfTest {
             check(mm.book?.s("next") == "src-\(first + 3)" && mm.book?.s("prev") == "src-\(first + 1)", "the chapters before and after are the series' own")
             if let w = mm.window {
                 // my music's note button, as the article reader and the PDF viewer have it
-                _ = await until(10) { Music.shared.has != nil }
+                let asked = await until(10) { Music.shared.has != nil }
+                log("INFO  Music: asked \(asked), has \(String(describing: Music.shared.has))")
                 let items = (w.toolbar?.items ?? []).flatMap { i -> [NSToolbarItem] in
                     if let g = i as? NSToolbarItemGroup, !g.subitems.isEmpty { return g.subitems }
                     return [i]
