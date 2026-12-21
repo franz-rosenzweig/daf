@@ -55,7 +55,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(r["program"], PROGRAM + ["close"])
         self.assertTrue(r["on"])
         self.assertEqual(r["sources"]["home"]["language"], "pt")
-        self.assertEqual(r["sources"]["ideas"], {"kind": "clip", "label": "A podcast", "from": "subscriptions", "skip": ["Quiz Night"],
+        self.assertEqual(r["sources"]["ideas"], {"kind": "clip", "label": "A podcast", "from": "subscriptions", "skip": ["Quiz Night"], "only": [], "shortest": 15,
                                                  "minutes": [6, 8], "brief": ""})
 
     def test_off_without_a_program_and_the_host_checked(self):
@@ -220,6 +220,22 @@ class Clips(unittest.TestCase):
             EA.DIR = d0
             shutil.rmtree(tmp, ignore_errors=True)
         self.assertEqual([e["title"] for e in got], ["Long talk"])
+
+    def test_a_source_can_take_only_the_shows_it_names_and_shorter_ones(self):
+        src = ride._source("garden", {"kind": "clip", "from": "subscriptions", "only": ["Garden Hour", "Seed Talk"], "shortest": 8, "minutes": [5, 7]})
+        self.assertEqual((src["only"], src["shortest"]), (["Garden Hour", "Seed Talk"], 8))
+        self.assertEqual(ride._source("x", {"kind": "clip", "from": "subscriptions"})["shortest"], 15)
+        conn = fresh_db()
+        now = time.time()
+        conn.execute("INSERT INTO gp_subs (url, added) VALUES ('https://g.example.com/feed', 0), ('https://pod.example.com/feed', 0)")
+        for url, title, show, dur, feed in [("https://g.example.com/1.mp3", "Tomatoes", "The Garden Hour", 600, "https://g.example.com/feed"),
+                                            ("https://g.example.com/2.mp3", "Too short", "The Garden Hour", 300, "https://g.example.com/feed"),
+                                            ("https://pod.example.com/1.mp3", "Long talk", "Thinking Aloud", 3600, "https://pod.example.com/feed")]:
+            conn.execute("INSERT INTO gp_episodes (url, title, podcast_title, duration, published, podcast) VALUES (?, ?, ?, ?, ?, ?)",
+                         (url, title, show, dur, now - 86400, feed))
+        self.assertEqual([e["title"] for e in ride.subscription_episodes(conn, src, now, used=set())], ["Tomatoes"])
+        self.assertEqual([e["title"] for e in ride.subscription_episodes(conn, ride._source("x", {"kind": "clip", "from": "subscriptions"}), now, used=set())],
+                         ["Long talk"])
 
     def test_nothing_an_earlier_ride_played_comes_back(self):
         tmp = Path(tempfile.mkdtemp())
