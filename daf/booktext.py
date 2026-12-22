@@ -40,10 +40,13 @@ PART = 2400                  # about how many characters a passage holds
 LONG = 3600                  # a paragraph longer than this is cut at a sentence
 BLOCKS = {"p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "br", "blockquote", "tr", "td", "th", "dd", "dt", "pre",
           "section", "article", "aside", "header", "footer", "figcaption", "hr", "table", "ul", "ol", "dl", "body"}
-# Pages that are only about the edition: nothing in them is worth finding.
-SKIP = re.compile(r"^(cover|title( page)?|half[- ]?title( page)?|copyright( page)?|(table of )?contents|also by\b.*|praise for\b.*|"
-                  r"about the publisher|imprint|colophon|(general |subject )?index( of [\w ]+)?|the table|"
-                  r"(select(ed)? |a note on )?(bibliography|further reading)|suggestions? for further reading|works cited)$", re.I)
+# Pages that are only about the edition: nothing in them is worth finding. FRONT ones come before the text,
+# so where one runs on to the end of its file the text itself may follow it there with no entry of its own.
+FRONT = r"cover|title( page)?|half[- ]?title( page)?|copyright( page)?|(table of )?contents|also by\b.*|praise for\b.*|imprint"
+BACK = (r"about the publisher|colophon|(general |subject )?index( of [\w ]+)?|(select(ed)? |a note on )?(bibliography|further reading)|"
+        r"suggestions? for further reading|works cited")
+SKIP = re.compile(rf"^({FRONT}|{BACK})$", re.I)
+SKIP_BACK = re.compile(rf"^({BACK})$", re.I)
 COPYRIGHT = re.compile(r"all rights reserved|\bisbn\b|library of congress cataloging", re.I)
 WORD = re.compile(r"\w+")
 TIMEOUT = {"EPUB": 180, "PDF": 900}          # seconds a book may take before it's given up on
@@ -142,25 +145,62 @@ def _lines(data):
             st["n"] += 1
             st["last"] = "\n"
 
-    def walk(el):
+    end = object()                                        # where a block ends
+    todo = [body]                                         # a list, not recursion: some books nest thousands deep
+    while todo:
+        el = todo.pop()
+        if el is end:
+            brk()
+            continue
+        if isinstance(el, str):
+            put(el)                                       # what follows an element, up to the next
+            continue
         if not isinstance(el.tag, str):
-            return                                        # a comment: its tail is the parent's to put
+            continue                                      # a comment: its tail is the parent's to put
         tag = etree.QName(el).localname.lower()
         if el.get("id"):
             ids.setdefault(el.get("id"), st["n"])
         if tag in ("script", "style", "head", "title"):
-            return
+            continue
         if tag in BLOCKS:
             brk()
         put(el.text)
+        then = []
         for ch in el:
-            walk(ch)
-            put(ch.tail)
+            then.append(ch)
+            if ch.tail:
+                then.append(ch.tail)
         if tag in BLOCKS:
-            brk()
-
-    walk(body)
+            then.append(end)
+        todo.extend(reversed(then))
     return "".join(out).strip("\n"), ids
+
+
+def _unskipped(marks, text):
+    """A section's marks and text without what its contents call only about the edition (SKIP). When those
+    are all its entries and one starts it, the whole section goes; otherwise each such stretch goes up to the
+    next entry, and the last one, which runs to the end of the file, only if it's an index or the like
+    (SKIP_BACK), since a contents list is often followed by the text with no entry of its own. A stretch that
+    another entry also starts stays. One file can hold a whole book, its title page and index too."""
+    if not any(SKIP.match(label) for _at, label in marks):
+        return marks, text
+    if marks[0][0] == 0 and all(SKIP.match(label) for _at, label in marks):
+        return [], ""
+    starts = sorted({at for at, _label in marks} | {0})
+    kept, pieces, size = [], [], 0
+    for i, at in enumerate(starts):
+        labels = [label for a, label in marks if a == at]
+        last = i + 1 == len(starts)
+        if labels and all((SKIP_BACK if last else SKIP).match(label) for label in labels):
+            continue
+        piece = text[at:starts[i + 1] if i + 1 < len(starts) else len(text)]
+        if pieces and not pieces[-1].endswith("\n") and not piece.startswith("\n"):
+            pieces.append("\n")
+            size += 1
+        kept.extend((size, label) for label in labels if not SKIP.match(label))
+        pieces.append(piece)
+        size += len(piece)
+    return kept, "".join(pieces).rstrip("\n")
 
 
 def epub(file):
@@ -190,9 +230,9 @@ def epub(file):
             continue
         text, ids = _lines(z.read(m["href"]))
         entries = toc.get(m["href"], [])
-        marks = sorted((0 if not frag else ids.get(frag, 0), label) for frag, label in entries)
-        first = marks[0][1] if marks and marks[0][0] == 0 else ""
-        if not text.strip() or SKIP.match(first) or (len(text) < 2500 and COPYRIGHT.search(text)):
+        marks = sorted(((0 if not frag else ids.get(frag, 0), label) for frag, label in entries), key=lambda m: m[0])
+        marks, text = _unskipped(marks, text)
+        if not text.strip() or (len(text) < 2500 and COPYRIGHT.search(text)):
             continue
         out.append((marks, text))
     return out
