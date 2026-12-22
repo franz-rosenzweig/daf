@@ -368,11 +368,12 @@ const PIN_ICONS = {
   recovery: '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 14.5h14M5.5 14.5a4.5 4.5 0 0 1 9 0M10 4.5v2M4.6 7.1l1.4 1.4M15.4 7.1 14 8.5"/></svg>',
   podcasts: '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="3" width="5" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 10a5 5 0 0 0 10 0M10 15v2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   shortlist: '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 3.3 2 4.3 4.6.6-3.4 3.2.9 4.6L10 13.7 5.9 16l.9-4.6-3.4-3.2 4.6-.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+  onpaper: '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M10 5.5C8.4 4.3 6.2 3.8 3.5 4v11c2.7-.2 4.9.3 6.5 1.5 1.6-1.2 3.8-1.7 6.5-1.5V4c-2.7-.2-4.9.3-6.5 1.5z"/><path d="M10 5.5v11"/></svg>',
 };
 // The places that can be pinned, in the order they show: [key, label, hash, icon].
 const PINS = () => [['podcasts', 'Podcasts', 'podcasts', PIN_ICONS.podcasts], ['manga', 'Manga', 'manga', PIN_ICONS.manga], ['torah', 'Torah', 'torah', I.torah],
-  ['recovery', 'Recovery', 'recovery', PIN_ICONS.recovery], ['shortlist', 'Shortlist', 'library/starred', PIN_ICONS.shortlist], ['paper', 'Paper pages', 'paper', I.camera], ['sources', 'Sources', 'sources', I.sources], ['learn', 'Learn', 'learn', PIN_ICONS.learn]];
-const pinsOn = () => { const p = (S.settings || (S.data && S.data.settings) || {}).nav_pins; return Array.isArray(p) ? p : ['podcasts', 'manga', 'torah', 'recovery', 'shortlist']; };
+  ['recovery', 'Recovery', 'recovery', PIN_ICONS.recovery], ['shortlist', 'Shortlist', 'library/starred', PIN_ICONS.shortlist], ['onpaper', 'On paper', 'onpaper', PIN_ICONS.onpaper], ['paper', 'Paper pages', 'paper', I.camera], ['sources', 'Sources', 'sources', I.sources], ['learn', 'Learn', 'learn', PIN_ICONS.learn]];
+const pinsOn = () => { const p = (S.settings || (S.data && S.data.settings) || {}).nav_pins; return Array.isArray(p) ? p : ['podcasts', 'manga', 'torah', 'recovery', 'shortlist', 'onpaper']; };
 // Preferences → Sidebar: how it is on this device, and what's pinned (settings nav_pins, every device).
 function drawSideCard(){
   const card = $('#sidecard'); if (!card) return;
@@ -689,7 +690,7 @@ async function renderBooks(){
   const readBtn = b => b.readable ? '<a class="btn sm primary" href="#ebook/' + encodeURIComponent(b.id) + '">Read</a> ' : '';
   if (stand.length) h += '<div class="brows">' + stand.map(b => bookRow(b, '<span class="tiny rowacts">' + readBtn(b) + '<button class="linkbtn" data-act="standoff" data-id="' + esc(b.id) + '">Take off the nightstand</button></span>')).join('') + '</div>';
   else h += '<p class="mute" style="margin:0">Suggested</p><div class="brows">' + r.suggested.map(b => bookRow(b)).join('') + '</div><button class="btn primary" data-act="standuse" style="align-self:flex-start">Use these three</button>';
-  h += '</section><section class="card" id="shelfsec"><h2>Shelves</h2><span class="mute">Loading…</span></section><section class="card" id="hcwant"><div class="cardh"><h2>Want to read</h2><span class="mute tiny">Loading…</span></div></section>';
+  h += '</section>' + (window.DafCore.OnPaper ? window.DafCore.OnPaper.section(r) : '') + '<section class="card" id="shelfsec"><h2>Shelves</h2><span class="mute">Loading…</span></section><section class="card" id="hcwant"><div class="cardh"><h2>Want to read</h2><span class="mute tiny">Loading…</span></div></section>';
   const others = S.booksAll ? r.others : r.others.slice(0, 24);
   h += '<section class="card"><div class="cardh"><h2>Opened lately</h2>' + (r.manga ? '<a class="tiny" href="#manga">Manga</a>' : '') + '</div><div class="bgrid">' + others.map(b => '<div class="bcell">' + bookRow(b, b.highlights ? '<span class="tiny mute">' + b.highlights + ' highlights</span>' : '') +
     '<button class="btn sm" data-act="standon" data-id="' + esc(b.id) + '"' + (stand.length >= 3 ? ' data-full="1"' : '') + '>Put on the nightstand</button></div>').join('') + '</div>' +
@@ -739,7 +740,7 @@ function askSwap(newId){
 // A book's reading, BookOrbit-style: time across sources, sittings, pace, the last 30 days, and when it'll be done.
 function bookStats(st){
   const h = m => m >= 60 ? (Math.round(m / 6) / 10) + ' h' : m + ' min';
-  const src = { kindle: 'Kindle', ebook: 'Daf', audio: 'audiobook' };
+  const src = { kindle: 'Kindle', ebook: 'Daf', audio: 'audiobook', paper: 'on paper' };
   const parts = Object.entries(st.by_source).filter(([, m]) => m >= 1).map(([k, m]) => h(m) + ' ' + (src[k] || k));
   const max = Math.max(10, ...st.last30);
   const bars = st.last30.map((m, i) => '<i style="height:' + (m >= 0.5 ? Math.max(3, Math.round(m / max * 40)) : 1) + 'px" class="' + (m >= 0.5 ? 'on' : '') + '" title="' + (m >= 0.5 ? Math.round(m) + ' min' : 'nothing') + (i === 29 ? ' today' : '') + '"></i>').join('');
@@ -797,9 +798,11 @@ async function renderBook(id, hl){
     (b.progress != null ? '<span>' + bar(b.progress) + ' ' + Math.round(b.progress) + '% on the Kindle · ' + esc(b.progress_note || '') + '</span>' : '') +
     (b.audio_note ? '<span class="mute">Audiobook: ' + esc(b.audio_note) + '</span>' : '') +
     '<span class="mute tiny">' + [b.minutes_kindle && !b.stats ? Math.round(b.minutes_kindle / 60 * 10) / 10 + ' h read on the Kindle' : '', b.last_read ? 'last opened ' + epochDate(b.last_read) : ''].filter(Boolean).join(' · ') + '</span>' +
+    (window.DafCore.OnPaper ? window.DafCore.OnPaper.bookLine(b) : '') +
     '<div id="bacts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">' + (b.readable ? '<a class="btn primary" href="#ebook/' + encodeURIComponent(b.id) + '">' + (b.daf_position ? 'Continue in Daf · ' + Math.round((b.daf_position.fraction || 0) * 100) + '%' : 'Read in Daf') + '</a>' : '') +
       (b.kind === 'book' ? '<a class="btn" href="#ebook/' + encodeURIComponent(b.id) + '/notes">Notebook</a>' : '') +
       (b.kind === 'book' && window.DafCore.Shortlist ? window.DafCore.Shortlist.btn('book', b.id, b.starred) : '') + (b.kind === 'book' ? (b.on_nightstand ? '<button class="btn" data-act="standoff" data-id="' + esc(b.id) + '">Take off the nightstand</button>' : '<button class="btn primary" data-act="standon" data-id="' + esc(b.id) + '">Put on the nightstand</button>') : '') +
+      (window.DafCore.OnPaper ? window.DafCore.OnPaper.bookButtons(b) : '') +
     (b.url ? '<a class="btn" href="' + esc(b.url) + '" target="_blank" rel="noopener">Open original</a>' : '') +
     (/^cal:\d+$/.test(b.id) && window.DafCore.BookEdit ? '<button class="btn" data-act="bookedit" data-id="' + esc(b.id) + '">Edit details</button>' : '') +
     (/^cal:\d+$/.test(b.id) && window.DafCore.EbookEdit && b.details && b.details.formats.some(f => /^(EPUB|AZW3|KEPUB)$/i.test(f)) ? '<button class="btn" data-act="ebookedit" data-id="' + esc(b.id) + '">Edit book</button>' : '') + '</div>' +
@@ -1073,21 +1076,8 @@ function renderLogin(){
   $('#lu').focus();
 }
 
-/* ---------- paper ---------- */
-function openPaper(){
-  const d = S.data;
-  const sat = (() => { const t = d ? parseDay(d.today) : new Date(); const back = (t.getDay() + 1) % 7; const s = new Date(t); s.setDate(t.getDate() - back); return s; })();
-  const def = d && d.shabbat && new Date().getDay() === 6 ? 'shabbat' : 'today';
-  $('#scrim').hidden = false; const m = $('#modal'); m.hidden = false;
-  m.innerHTML = '<h2>Log paper minutes</h2><label for="pmin" class="mute tiny">Minutes</label><input class="field" id="pmin" type="number" inputmode="numeric" min="1" max="720" value="30">' +
-    '<div class="quick">' + [15,30,45,60,90].map(n => '<button class="btn sm" type="button" data-min="' + n + '">' + n + '</button>').join('') + '</div>' +
-    '<span class="mute tiny">Which day</span><div class="seg" role="radiogroup">' + [['today','Today'],['yesterday','Yesterday'],['shabbat','Shabbat, ' + MONTHS[sat.getMonth()] + ' ' + sat.getDate()]].map(x => '<button type="button" role="radio" data-day="' + x[0] + '" class="' + (x[0] === def ? 'on' : '') + '" aria-checked="' + (x[0] === def) + '">' + esc(x[1]) + '</button>').join('') + '</div>' +
-    '<label for="ppages" class="mute tiny">Pages</label><input class="field" id="ppages" type="number" inputmode="numeric" min="0" max="2000" placeholder="0">' +
-    '<label for="pnote" class="mute tiny">Note</label><input class="field" id="pnote">' +
-    '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="savepaper">Log it</button></div>' ;
-  const i = $('#pmin'); i.focus(); i.select();
-}
-function closeModal(){ const m = $('#modal'); m.hidden = true; $('#scrim').hidden = true; m.classList.remove('wide', 'sheet'); m.onclick = m.onkeydown = null; }
+/* ---------- paper: Log paper is onpaper.js (C.OnPaper.log) ---------- */
+function closeModal(){ const m = $('#modal'); m.hidden = true; $('#scrim').hidden = true; m.classList.remove('wide', 'sheet', 'plog', 'padd'); m.onclick = m.onkeydown = null; }
 
 /* ---------- what's kept here first ---------- */
 // A page's data, the copy kept on this device at once (the service worker's cache, which this also
@@ -1211,21 +1201,10 @@ document.addEventListener('click', async e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
   try {
-    if (act === 'paper') openPaper();
+    if (act === 'paper') window.DafCore.OnPaper.log();
     else if (act === 'close') closeModal();
     else if (act === 'bookfreq'){ await api('/api/books/' + encodeURIComponent(a.dataset.id) + '/review', { method:'PUT', body:JSON.stringify({ freq: a.dataset.f }) }); toast({ more:'More often in the daily review', normal:'As usual in the daily review', less:'Less often in the daily review', never:'Out of the daily review' }[a.dataset.f]); renderBook(a.dataset.id); }
     else if (act === 'refresh'){ a.disabled = true; await api('/api/sync', { method:'POST' }); await load(); if (S.route[0] === 'sources') await renderSources(); toast('Synced'); a.disabled = false; }
-    else if (act === 'savepaper'){
-      const minutes = parseInt($('#pmin').value, 10); const day = ($('#modal .seg .on') || {}).dataset; const note = $('#pnote').value.trim();
-      if (!(minutes >= 1 && minutes <= 720)) { toast('Minutes should be between 1 and 720'); return; }
-      const pages = parseInt($('#ppages').value, 10) || 0;
-      if (pages < 0 || pages > 2000) { toast('Pages should be between 0 and 2000'); return; }
-      const body = { minutes, note, pages };
-      if (day && day.day === 'shabbat') { body.shabbat = true; if (!note) body.note = 'Shabbat'; }
-      if (day && day.day === 'yesterday') { const t = parseDay(S.data.today); t.setDate(t.getDate() - 1); body.date = isoOf(t); }
-      a.disabled = true;
-      const r = await api('/api/paper', { method:'POST', body:JSON.stringify(body) }); closeModal(); toast('Logged ' + minutes + ' min for ' + shortDate(r.date)); await load();
-    }
     else if (act === 'logout'){ await api('/api/logout', { method:'POST' }); renderLogin(); }
     else if (act === 'signoutothers'){ if (!confirm('Sign out every other browser?')) return; await api('/api/account/signout-others', { method:'POST' }); toast('Other browsers signed out'); }
     else if (act === 'rkeep') reviewAct('keep');
@@ -1309,7 +1288,7 @@ document.addEventListener('keydown', e => {
   const tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select';
   // A sheet in front takes the keys: Esc closes it and nothing else (not the article behind it too),
   // and no shortcut reaches the list or article under it. keys.js's own capture comes first.
-  if (!$('#modal').hidden){ if (e.key === 'Escape') { closeModal(); e.stopImmediatePropagation(); } else if (!typing) e.stopImmediatePropagation(); if (e.key === 'Enter' && tag === 'input' && $('[data-act="savepaper"]')) { e.preventDefault(); $('[data-act="savepaper"]').click(); } return; }
+  if (!$('#modal').hidden){ if (e.key === 'Escape') { closeModal(); e.stopImmediatePropagation(); } else if (!typing) e.stopImmediatePropagation(); if (e.key === 'Enter' && tag === 'input' && e.target.type !== 'search' && $('[data-act="savepaper"]')) { e.preventDefault(); $('[data-act="savepaper"]').click(); } return; }
   const look = $('#lookpop'); if (look && !look.hidden && e.key === 'Escape') { look.hidden = true; e.stopImmediatePropagation(); return; }
   if (S.route[0] === 'review' && S.rev && S.rev.items[S.revIdx] && S.rev.items[S.revIdx].card && !typing){
     if (e.metaKey || e.ctrlKey || e.altKey) return;

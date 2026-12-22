@@ -24,6 +24,7 @@ const IC = {
   det: svg('<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12 4v12"/>'),
   hl: svg('<path d="M4 16h5M6.5 13.5l-1.5 1.5M14.5 3.5l2 2-8 8-3 .5.5-3z"/>'),
   want: svg('<path d="M5.5 17V3.5M5.5 4h9l-2 3.5 2 3.5h-9"/>'),
+  paper: svg('<path d="M10 5.5C8.4 4.3 6.2 3.8 3.5 4v11c2.7-.2 4.9.3 6.5 1.5 1.6-1.2 3.8-1.7 6.5-1.5V4c-2.7-.2-4.9.3-6.5 1.5zM10 5.5v11"/>'),
   grid: svg('<rect x="3.5" y="3.5" width="5" height="5" rx="1"/><rect x="11.5" y="3.5" width="5" height="5" rx="1"/><rect x="3.5" y="11.5" width="5" height="5" rx="1"/><rect x="11.5" y="11.5" width="5" height="5" rx="1"/>'),
   qv: svg('<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 11.5h14M6 14h3"/>'),
   pin: '<svg class="catpin" width="13" height="13" viewBox="0 0 20 20" aria-label="Marked" role="img" fill="currentColor"><path d="M12.6 2.4l5 5-2.3.7-3.4 3.4.4 4.1-1.4 1.4-3.5-3.5L3.2 17.7l-.9-.9 4.2-4.2L3 9.1l1.4-1.4 4.1.4 3.4-3.4z"/></svg>',
@@ -109,6 +110,7 @@ C.views.catalog = async () => {
     '<div class="calsearch"><button class="btn sm catb" data-act="cat:views" id="catviewb">' + IC.views + '<span>' + esc(P.view || 'Views') + '</span></button>' +
     '<input class="field catq" id="catq" type="search" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search" value="' + esc(P.q) + '">' +
     '<button class="btn sm catb" data-act="cat:want" aria-pressed="' + has(WANT) + '" title="Want to read">' + IC.want + '<span>Want to read</span></button>' +
+    '<button class="btn sm catb" data-act="cat:paper" aria-pressed="' + has(PAPER) + '" title="Paper copy">' + IC.paper + '<span>Paper</span></button>' +
     '<button class="btn sm catb" data-act="cat:hl" aria-pressed="' + P.hl + '">' + IC.hl + '<span>Highlight</span></button>' +
     '<button class="btn sm catb" data-act="cat:sort">' + IC.sort + '<span>Sort</span></button>' +
     '<button class="btn sm catb" data-act="cat:cols">' + IC.cols + '<span>Columns</span></button></div>' +
@@ -180,7 +182,7 @@ function bulkBar(){
     b.disabled = need === 1 ? n !== 1 : need === 2 ? n < 2 : need === 'n' ? !n : false;
   });
   const cn = $('#catn'); if (cn && P.data) cn.textContent = P.data.matches ? P.data.matches.length + ' of ' + P.data.total + ' books match' : P.data.count === P.data.total ? P.data.total + ' books' : P.data.count + ' of ' + P.data.total + ' books';
-  wantLine();
+  wantLine(); paperLine();
   const s = $('#calsel');
   if (s) s.innerHTML = n ? '<b>' + n + ' chosen</b>' + (n < all ? '<button class="linkbtn" data-catb="all">Choose all ' + all + '</button>' : '') + '<button class="linkbtn" data-catb="none">Clear</button>' : '';
   drawDet(); drawQv();
@@ -261,7 +263,23 @@ async function wantLine(){
   const cn = $('#catn'); if (!cn || P.hcWant <= 0 || !has(WANT) || $('#catwantx')) return;
   cn.insertAdjacentHTML('afterend', '<a class="linkbtn tiny" id="catwantx" href="#books" data-catwant>' + P.hcWant + ' not in Calibre</a>');
 }
+/* ---------- Paper ----------
+   The books I have a paper copy of (paperbooks.py, the Paper copy column), one button beside Want to
+   read. A paper book that isn't in Calibre is on On paper; the count line says how many. */
+const PAPER = 'paper:true';
+function togglePaper(){
+  setQ(has(PAPER) ? P.q.replace(new RegExp('(^|[\\s(])(not )?' + esc_re(PAPER) + '(?=$|[\\s)])', 'gi'), '$1') : (P.q ? P.q + ' ' : '') + PAPER);
+}
+async function paperLine(){
+  const b = $('[data-act="cat:paper"]'), on = has(PAPER); if (b) b.setAttribute('aria-pressed', on);
+  const old = $('#catpaperx'); if (old) old.remove();
+  if (!on) return;
+  if (P.paperOff == null) { P.paperOff = -1; try { const r = await api('/api/onpaper'); P.paperOff = r.reading.concat(r.shelf).filter(x => !/^cal:/.test(x.id)).length; } catch(e){ P.paperOff = 0; } }
+  const cn = $('#catn'); if (!cn || P.paperOff <= 0 || !has(PAPER) || $('#catpaperx')) return;
+  cn.insertAdjacentHTML('afterend', '<a class="linkbtn tiny" id="catpaperx" href="#onpaper">' + P.paperOff + ' not in Calibre</a>');
+}
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-act="cat:paper"]')) { togglePaper(); return; }
   if (e.target.closest('[data-act="cat:want"]')) { toggleWant(); return; }
   if (e.target.closest('[data-catwant]')) { C.S.booksTo = 'want'; if (C.HC) C.HC.wantAll = true; }
 });

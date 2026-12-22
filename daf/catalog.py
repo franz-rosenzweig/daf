@@ -49,6 +49,7 @@ BUILTIN = [
     ("duplicate", "Duplicate", "bool", ("duplicates", "dupe", "dupes")),
     ("marked", "Marked", "bool", ("mark",)),
     ("ondevice", "On device", "text", ("on_device",)),       # the Kindle (kindlequeue.on_device): "Kindle", "Waiting" or nothing
+    ("paper", "Paper copy", "bool", ("physical", "onpaper")),   # a paper copy on my shelves (paperbooks.py)
 ]
 DEFAULT_COLS = ["title", "authors", "series", "tags", "rating", "added", "formats", "#pages", "status", "progress"]
 STATUS = {"to-read": "Want to read", "reading": "Reading", "read": "Read", "paused": "Paused", "dropped": "Dropped"}
@@ -225,8 +226,9 @@ def rows(conn, settings=None, private=False):
         shelves.setdefault(bid, []).append(name)
         shelf_ids.setdefault(bid, []).append(sid)
     marks = set(marked(settings))
-    from . import kindlequeue
+    from . import kindlequeue, paperbooks
     dev = kindlequeue.on_device(conn)
+    onpaper = paperbooks.paper_set(conn)
     out = []
     for cid, b in cal.items():
         d = daf.get(cid) or {}
@@ -240,7 +242,7 @@ def rows(conn, settings=None, private=False):
             "progress": d.get("progress"), "progress_note": d.get("progress_note"),
             "last_read": datetime.fromtimestamp(lr, tz).date().isoformat() if lr else None,
             "audio": d.get("audio_pct"), "highlights": hl.get(bid, 0), "shelves": shelves.get(bid, []), "shelf_ids": shelf_ids.get(bid, []),
-            "marked": cid in marks, "ondevice": (dev.get(bid) or {}).get("state"),
+            "marked": cid in marks, "ondevice": (dev.get(bid) or {}).get("state"), "paper": bid in onpaper,
             **{col["key"]: composite.cell(cvals.get(col["key"], {}).get(cid), col["multi"]) for col in comp},
         })
     builtin = {lab.lower() for _k, lab, _t, _a in BUILTIN}

@@ -1,5 +1,5 @@
-"""A book's reading stats, the way BookOrbit shows them: time across the Kindle, Daf's reader and
-the audiobook, sittings, the last 30 days, pace, and when it'll be done at that pace."""
+"""A book's reading stats, the way BookOrbit shows them: time across the Kindle, Daf's reader, the
+paper copy and the audiobook, sittings, the last 30 days, pace, and when it'll be done at that pace."""
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -7,12 +7,12 @@ from . import today as T
 
 
 def _sessions(conn, book_id):
-    """Every session of this book: Kindle copies (md5), Audiobookshelf items, and Daf's reader."""
+    """Every session of this book: Kindle copies (md5), Audiobookshelf items, Daf's reader and the paper copy."""
     keys = [k for (k,) in conn.execute("SELECT key FROM book_keys WHERE book_id = ?", (book_id,))]
     md5s = [k[4:] for k in keys if k.startswith("md5:")]
     abs_ids = [k[4:] for k in keys if k.startswith("abs:")]
     out = []
-    for src, items in (("kindle", md5s), ("audio", abs_ids), ("ebook", [book_id])):
+    for src, items in (("kindle", md5s), ("audio", abs_ids), ("ebook", [book_id]), ("paper", [book_id])):
         if not items:
             continue
         out += [dict(r) for r in conn.execute(

@@ -189,7 +189,7 @@ def is_private(title, settings):
 BOOK_REFS = [("highlights", "book_id", False), ("shelf_books", "book_id", True), ("book_review", "book_id", True),
              ("ebook_pages", "book_id", True), ("reading_notes", "book_id", False), ("audio_bookmarks", "book_id", False),
              ("hc_links", "book_id", True), ("book_marks", "book_id", False), ("book_positions", "book_id", True),
-             ("paper_pages", "book_id", False), ("book_files", "book_id", False)]
+             ("paper_pages", "book_id", False), ("book_files", "book_id", False), ("paper_copies", "book_id", True)]
 
 
 def rekey(conn, settings, old, new):

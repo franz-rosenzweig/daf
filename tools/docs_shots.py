@@ -166,6 +166,7 @@ SHOTS = [
     ("library-home.png", DESK, {}, ["#library"]),
     ("library.png", DESK, {}, ["#library/article"]),
     ("paper.png", DESK, {}, ["#today", "js:document.querySelector('[data-act=\"paper\"]').click()"]),
+    ("onpaper.png", DESK, {}, ["#onpaper"]),
     ("reader.png", DESK, {"notebook": True}, ["#ebook/cal%3A2/hl:WOODS", "wait:4", "js:window.DafCore.Sketch.reveal({ view: 'pages' })", "wait:3"]),
     ("review.png", dict(DESK, size=(1398, 708), canvas=(1486, 796)), {}, ["#review"]),
     ("search.png", DESK, {}, ["#today", "js:document.querySelector('[data-act=\"palette\"]').click()",

@@ -547,23 +547,42 @@ def get_year(which: int, c=Depends(conn)):
     return T.grid(c, config.YEAR30_START if which == 30 else config.YEAR29_START, s)
 
 
+def _int(v, default=None):
+    try:
+        return int(v) if v not in (None, "") else default
+    except (TypeError, ValueError):
+        return default
+
+
 @app.post("/api/paper", dependencies=[Depends(user)])
 def post_paper(body=Depends(json_body), c=Depends(conn)):
     """Paper minutes: a line in the vault's reading log, read back at once. Only the paper log is
     read again here (not a whole sync, which waits for the sync thread and reaches every service),
-    so the answer comes quickly and a retry from the offline queue can't add the line twice."""
-    try:
-        minutes = int(body.get("minutes", 0))
-    except (TypeError, ValueError):
-        minutes = 0
-    if not 1 <= minutes <= 720:
-        raise HTTPException(400, "Minutes should be between 1 and 720")
-    try:
-        pages = int(body.get("pages") or 0)
-    except (TypeError, ValueError):
-        pages = 0
+    so the answer comes quickly and a retry from the offline queue can't add the line twice.
+    {minutes, pages, from, to, book, note, date | shabbat}: with a book (its Daf id) the line names it
+    and the book gets a paper copy on the Reading list; from and to are where I started and stopped,
+    and give the pages; minutes left out are the pages at my pace on paper (paperbooks.pace)."""
+    from . import paperbooks
+    a, z = _int(body.get("from")), _int(body.get("to"))
+    if (a is None) != (z is None):
+        raise HTTPException(400, "Both pages, from and to")
+    if a is not None and not (0 <= a <= z <= 9999):
+        raise HTTPException(400, "The last page should come after the first")
+    pages = _int(body.get("pages"), 0)
+    if a is not None and not pages:
+        pages = z - a
     if not 0 <= pages <= 2000:
         raise HTTPException(400, "Pages should be between 0 and 2000")
+    minutes = _int(body.get("minutes"), 0)
+    if not minutes and pages:
+        minutes = max(1, round(pages * paperbooks.pace(c)))
+    if not 1 <= minutes <= 720:
+        raise HTTPException(400, "Minutes should be between 1 and 720")
+    book = None
+    if body.get("book"):
+        book = c.execute("SELECT * FROM books WHERE id = ?", (str(body["book"]),)).fetchone()
+        if not book:
+            raise HTTPException(404, "No such book")
     s = config.load_settings()
     if body.get("shabbat"):
         day = T.last_shabbat(s)
@@ -574,12 +593,46 @@ def post_paper(body=Depends(json_body), c=Depends(conn)):
             raise HTTPException(400, "date: YYYY-MM-DD")
     else:
         day = T.today(s)
-    path = paper.append(day, minutes, str(body.get("note") or ""), pages=pages)
+    path = paper.append(day, minutes, str(body.get("note") or ""), pages=pages,
+                        book=paper.book_text(book) if book else None, page_from=a, page_to=z)
+    if book:
+        paperbooks.set_copy(c, book["id"], True, reading=True)
+        if z is not None:
+            c.execute("UPDATE paper_copies SET total = ? WHERE book_id = ? AND total IS NOT NULL AND total < ?", (z, book["id"], z))
     try:
         paper.import_entries(c, T.tz_of(s))
     except Exception as e:  # noqa: BLE001 - the line is in the vault; the next sync reads it
         log.warning("paper log after append: %s", e)
-    return {"ok": True, "date": day.isoformat(), "note": str(path.relative_to(config.VAULT))}
+    return {"ok": True, "date": day.isoformat(), "note": str(path.relative_to(config.VAULT)), "minutes": minutes, "pages": pages,
+            "paper": paperbooks.info(c, book["id"]) if book else None}
+
+
+@app.get("/api/onpaper", dependencies=[Depends(user)])
+def get_onpaper(private: int = 0, c=Depends(conn)):
+    """On paper: the paper copies I'm reading now, with where I stopped, and the rest of them; my pace on paper."""
+    from . import paperbooks
+    paperbooks.seed(c)
+    out = paperbooks.listing(c, _book_card)
+    if not private:
+        out["reading"] = [b for b in out["reading"] if not b["private"]]
+        out["shelf"] = [b for b in out["shelf"] if not b["private"]]
+    return out
+
+
+@app.put("/api/books/{book_id}/paper", dependencies=[Depends(user)])
+def put_book_paper(book_id: str, body=Depends(json_body), c=Depends(conn)):
+    """A book's paper copy: {on, reading?, total?, finished?} → {paper: … | null}."""
+    from . import paperbooks
+    total = body.get("total")
+    if total is not None:
+        total = _int(total, -1)
+        if not 0 <= total <= 9999:
+            raise HTTPException(400, "Pages should be a number")
+    try:
+        return {"paper": paperbooks.set_copy(c, book_id, bool(body.get("on", True)),
+                                             reading=body.get("reading"), total=total, finished=body.get("finished"))}
+    except KeyError:
+        raise HTTPException(404, "No such book")
 
 
 @app.get("/api/recovery", dependencies=[Depends(user)])
@@ -1252,7 +1305,11 @@ def get_books(private: int = 0, c=Depends(conn)):
         stand_cards.append(card)
     for card in out:
         card["readable"] = card["id"] in readable
-    return {"nightstand": stand_cards, "suggested": [] if stand else [_book_card(b) | {"readable": b["id"] in readable} for b in library.suggest_nightstand(c)],
+    from . import paperbooks
+    paperbooks.seed(c)
+    onp = paperbooks.listing(c, _book_card)
+    return {"paper": [b for b in onp["reading"] if private or not b["private"]],
+            "paper_count": len(onp["reading"]) + len(onp["shelf"]), "nightstand": stand_cards, "suggested": [] if stand else [_book_card(b) | {"readable": b["id"] in readable} for b in library.suggest_nightstand(c)],
             "others": out, "marked_reading": sum(1 for b in reading if b["status"] == "reading"),
             "manga": c.execute("SELECT COUNT(DISTINCT series) FROM manga_books").fetchone()[0]}
 
@@ -3049,6 +3106,8 @@ def get_book(book_id: str, c=Depends(conn)):
         card["has_cover"] = True
     from . import shortlist
     card["starred"] = shortlist.is_on(c, "book", book_id)
+    from . import paperbooks
+    card["paper"] = paperbooks.info(c, book_id)
     return card
 
 

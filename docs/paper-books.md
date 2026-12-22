@@ -2,23 +2,41 @@
 
 # Paper books
 
-Paper books are the one kind of reading Daf can't see by itself, so this page covers the two ways you tell it about them: logging the minutes, and photographing the pages you marked so the lines become highlights. Paper is often what gets read when there are no screens, on Shabbat for one, so both of these are built to be done afterwards, in a minute.
+Paper books are the one kind of reading Daf can't see by itself, so this page covers how you tell it about them: which books you have on paper, logging a sitting with its pages, and photographing the pages you marked so the lines become highlights. Paper is often what gets read when there are no screens, on Shabbat for one, so all of this is built to be done afterwards, in a minute.
 
-## Logging minutes
+## Your paper books
 
-Press **Log paper** at the top of Today, or find it with ⌘K. The dialog asks for:
+Daf keeps a list of the books I have on paper. Any book can be one, whether Daf has its file or not. On a book's page, **Paper copy** puts it on the list, and **Reading on paper** says I'm in the middle of it. **Add a paper book** on the **On paper** page searches the books Daf already knows and, when the book isn't there, adds it from Hardcover. **Add a book** asks about a paper copy too, so a book I just bought goes on the list as I add it.
 
-- **Minutes**, with quick buttons for 15, 30, 45, 60 and 90;
+**On paper** is in the sidebar under Books. At the top are the paper books I'm reading now, each with the page I got to and the day I last read it, and below them is the rest of the shelf. **Finished** takes a book off the Reading list and leaves it on the shelf. The Books page has the same Reading list in a card under the nightstand, so the paper books I'm in the middle of sit right next to the ones on screen.
+
+![The On paper page](images/onpaper.png)
+*On paper: what I'm reading on paper now, then the rest of the shelf.*
+
+In **All Books**, the **Paper** button shows only the books I have on paper. The search `paper:true` does the same, so it can be a saved view.
+
+A book note in the vault that says `format: paper` (or `physical`, `hardcover`, `paperback`) goes on the list by itself, the first time Daf looks.
+
+## Logging a sitting
+
+Press **Log paper** at the top of Today, on a paper book's page, or next to the book on On paper. You can also find it with ⌘K. The dialog asks for:
+
+- the **book**: the paper books I'm reading are buttons at the top, **Another book** searches the rest of the library, and **No book** is for a magazine or anything else;
+- **From page** and **To page**. From page starts where I stopped last time, so usually I only type where I stopped now, and Daf counts the pages;
+- **Minutes**, which Daf fills in from the pages at my own pace until I type my own, with quick buttons for 15, 30, 45, 60 and 90;
 - **Which day**: **Today**, **Yesterday**, or **Shabbat** with its date;
-- **Pages**, if you have a page goal (optional);
-- a **Note**, usually the book's name (optional).
+- a **Note** (optional).
 
-Press **Log it**, and the minutes show up on Today under "Paper".
+Press **Log it**, and the minutes show up on Today under "Paper", and on the book's page with the page I got to.
 
-![The Log paper minutes dialog](images/paper.png)
-*Log paper minutes. The line at the bottom says which vault note it goes into.*
+![The Log paper dialog](images/paper.png)
+*Log paper, with the book I'm reading already picked and From page where I stopped last time.*
 
-Each entry becomes one line in a reading log note in the vault (`Reference/reading/Reading Log 2026.md` for this year). That note is the real record, because these minutes exist nowhere else, and Daf reads them back from it. If you fix a line there in Obsidian, Daf follows your fix.
+Each sitting becomes one line in a reading log note in the vault (`Reference/reading/Reading Log 2026.md` for this year), with the pages and the book:
+
+    - 2026-12-21 · paper · 35 min · 24 pages · p. 88–112 · *The Odyssey*
+
+A book with a note in the vault gets a link to that note instead of the plain title. That note is the real record, because these minutes exist nowhere else, and Daf reads them back from it. If you fix a line there in Obsidian, Daf follows your fix.
 
 ## From a text message
 

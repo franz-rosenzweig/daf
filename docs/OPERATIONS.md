@@ -137,6 +137,14 @@ Ezer (`.claude/scripts/signal-bot.py`, rules ahead of the router, no model call)
 
 ## Paper and Torah (Phase 7)
 
+- **Books on paper** (`paperbooks.py`, web `#onpaper`, `onpaper.js`): table `paper_copies` (book id,
+  reading, page total, finished), filled by Paper copy on a book's page, Add a paper book, Add a book's
+  Paper copy row, and once (kv `paper_copies_seeded`) from vault book notes with `format: paper`
+  (physical, print, hardcover, paperback). `/api/onpaper` lists Reading and the shelf with the last
+  page, day and minutes from the paper sittings; `PUT /api/books/{id}/paper` sets a copy;
+  `POST /api/paper` takes `from`/`to`/`book`, counts the pages, fills the minutes from your paper pace
+  (`paperbooks.pace`, minutes per page from the last 40 sittings with pages) and puts the book on
+  Reading. All Books: column `paper`, search `paper:true`. The sittings stay lines in the reading log.
 - **Paper pages** (`paper_pages.py`, web `#paper`): a photo of a marked page, from Ezer, the share
   target (Android: Share → Daf) or the Paper pages view. Claude (CLI, only the Read tool, `--add-dir`
   `/srv/docker/daf/pages`) transcribes it line by line in English or Hebrew, flags marked lines, and
@@ -341,7 +349,9 @@ Ezer (`.claude/scripts/signal-bot.py`, rules ahead of the router, no model call)
   - **Pages:**
     - Kindle page turns of 5 s or more, each page once a day;
     - `ebook_pages` from Daf's reader (pages shown for 5 s);
-    - paper pages logged as `· 32 pages ·` in the reading-log line (`sessions.pages`).
+    - paper pages logged as `· 32 pages ·` in the reading-log line (`sessions.pages`); a line with
+      `· p. 112–136 ·` also gives `sessions.page_from`/`page_to`, and `· [[note|title]] ·` or
+      `· *Title* ·` names the book (`sessions.item`), see `daf/sources/paper.py`.
   - **Books:** Hardcover read dates plus Daf's ≥97%. Manga volumes don't count unless the books
     goal's switch says so.
   - **Previews and milestones:** previews use your own pace (`goals.pace`). Year 30 milestones

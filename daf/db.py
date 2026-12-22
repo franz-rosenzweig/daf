@@ -284,6 +284,11 @@ CREATE TABLE IF NOT EXISTS paper_pages (     -- photos of marked paper pages (Ph
   book_id TEXT, page INTEGER, lang TEXT, header TEXT,
   lines TEXT, margin TEXT, chosen TEXT,       -- JSON: [{text, marked}], [{line, text}], [indices]
   status TEXT NOT NULL, error TEXT);          -- new | read | saved | error
+CREATE TABLE IF NOT EXISTS paper_copies (   -- books you have on paper (paperbooks.py); their sittings are lines in the vault's reading log
+  book_id TEXT PRIMARY KEY, added INTEGER NOT NULL,
+  reading INTEGER NOT NULL DEFAULT 0,         -- 1: on the Reading list of On paper
+  total INTEGER,                              -- how many pages the paper copy has, when given
+  finished INTEGER);                          -- when it came off the Reading list as done
 CREATE TABLE IF NOT EXISTS docs (           -- the Feed (FreshRSS) and the Library (Karakeep)
   id TEXT PRIMARY KEY,                      -- fr:<freshrss item> | kk:<karakeep bookmark>
   kind TEXT NOT NULL,                       -- article | video | tweet | pdf | podcast
@@ -403,6 +408,7 @@ MIGRATIONS = [("areas", "course", "TEXT"),      # courses.py: what course an are
               ("feeds", "show", "TEXT"), ("books", "hc_id", "INTEGER"), ("docs", "duration", "INTEGER"), ("audio_bookmarks", "transcribed", "INTEGER"), ("highlights", "color", "TEXT"), ("review_state", "tags", "TEXT"), ("review_state", "fav", "INTEGER"),
               ("docs", "tags", "TEXT"), ("docs", "ai_summary", "TEXT"),
               ("docs", "starred", "INTEGER"), ("sessions", "pages", "INTEGER"),
+              ("sessions", "page_from", "INTEGER"), ("sessions", "page_to", "INTEGER"),     # a paper sitting's pages, from the reading log
               ("docs", "feed", "TEXT"), ("shelves", "hc_list", "INTEGER"), ("shelves", "kindle", "TEXT"), ("docs", "full", "INTEGER"),
               ("docs", "deleted", "INTEGER"), ("book_marks", "calibre", "TEXT"),
               ("highlights", "changed", "INTEGER"), ("calibre_pushed", "seen", "TEXT"),   # when a reader highlight last changed (TRIGGERS); Calibre's side as last known   # a bookmark made in Calibre's viewer: its key there (calibrehl.import_bookmarks)

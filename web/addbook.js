@@ -24,9 +24,9 @@ async function otherLibrary(){
   if (A.lib && seg && !seg.querySelector('[data-absrc="lib"]')) seg.insertAdjacentHTML('beforeend', srcButton(['lib', A.lib]));
 }
 
-function open(q, src){
+function open(q, src, paper){
   if (src) A.src = src;
-  A.pick = null; A.file = null;
+  A.pick = null; A.file = null; A.paper = !!paper;        // paper: from On paper's Add a paper book
   $('#scrim').hidden = false; const m = $('#modal'); m.hidden = false; m.classList.add('wide');
   m.innerHTML = '<h2>Add a book</h2>' +
     '<div class="seg absrc" role="radiogroup" aria-label="Where">' + [['hc', 'Hardcover'], ['free', 'Public domain'], ['sm', 'Shelfmark']].concat(A.lib ? [['lib', A.lib]] : []).map(srcButton).join('') + '</div>' +
@@ -163,9 +163,19 @@ async function downloadShelf(btn, x){
   } catch(e){ btn.disabled = false; btn.textContent = 'Download'; toast(e.message); }
 }
 
+// A paper copy on my shelves (paperbooks.py), for the book that's being added.
+const paperRow = () => '<div class="prow"><div class="d"><b>Paper copy</b></div><div class="seg" role="radiogroup" aria-label="Paper copy">' +
+  [[true, 'Yes'], [false, 'No']].map(x => '<button type="button" role="radio" aria-checked="' + (x[0] === A.paper) + '" class="' + (x[0] === A.paper ? 'on' : '') + '" data-abpaper="' + x[0] + '">' + x[1] + '</button>').join('') + '</div></div>';
+async function paperOn(bid){
+  if (A.paper) await api('/api/books/' + encodeURIComponent(bid) + '/paper', { method: 'PUT', body: JSON.stringify({ on: true }) });
+}
+
 function choose(i){
   const h = A.hits[i]; if (!h) return;
-  if (h.book_id && h.has_file) { closeModal(); location.hash = 'book/' + encodeURIComponent(h.book_id); return; }
+  if (h.book_id && h.has_file) {
+    if (A.paper) { paperOn(h.book_id).then(() => { closeModal(); toast('On paper'); location.hash = 'book/' + encodeURIComponent(h.book_id); }, e => toast(e.message)); return; }
+    closeModal(); location.hash = 'book/' + encodeURIComponent(h.book_id); return;
+  }
   A.pick = h;
   const m = $('#modal');
   const st = h.status_id ? 0 : 1;                          // already on a Hardcover shelf: leave it there
@@ -177,7 +187,7 @@ function choose(i){
     '<div class="prow"><div class="d"><b>The book’s file</b></div>' +
       '<label class="btn sm">' + '<span id="abfname">Choose a file</span><input type="file" id="abfile" accept=".epub,.kepub,.mobi,.azw3,.fb2,.cbz,.pdf" hidden></label></div>' +
     '<div class="prow" id="abkindle" hidden><div class="d"><b>Put it on the Kindle</b></div>' +
-      '<select class="field" id="abshelf" style="width:auto"><option value="">Not now</option></select></div>' +
+      '<select class="field" id="abshelf" style="width:auto"><option value="">Not now</option></select></div>' + paperRow() +
     '<div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-ab="back">Back</button><button class="btn primary" data-ab="add">' + (h.book_id ? 'Add the file' : 'Add to Daf') + '</button></div>';
   A.status = h.status ? 0 : st;
 }
@@ -189,6 +199,7 @@ async function add(btn){
     const shelf = A.file ? (($('#abshelf') || {}).value || '') : '';
     const bid = h.book_id || (await api('/api/books/add', { method: 'POST', body: JSON.stringify({ hc_book_id: h.id, status: A.status, kindle_shelf: shelf || null }) })).book_id;
     if (A.file) await upload(bid, A.file, false, shelf);
+    await paperOn(bid);
     closeModal();
     toast(A.file ? 'Added' : 'Added to Daf' + (A.status === 1 ? ' and Want to read' : A.status === 2 ? ' and Reading' : ''));
     location.hash = 'book/' + encodeURIComponent(bid);
@@ -293,13 +304,15 @@ document.addEventListener('click', async e => {
   if (smq) { downloadShelf(smq, A.sm[+smq.dataset.smquick]); return; }
   const fb = e.target.closest && e.target.closest('[data-fbadd]');
   if (fb) { addFree(fb); return; }
+  const ap = e.target.closest && e.target.closest('[data-abpaper]');
+  if (ap) { A.paper = ap.dataset.abpaper === 'true'; ap.parentNode.querySelectorAll('[data-abpaper]').forEach(x => { const on = x === ap; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); return; }
   const t = e.target.closest && e.target.closest('[data-ab],[data-abi],[data-abst],[data-act="addbook"]'); if (!t) return;
   if (t.dataset.act === 'addbook') { open(''); return; }
   if (t.dataset.abi != null) { choose(+t.dataset.abi); return; }
   if (t.dataset.abst != null) { A.status = +t.dataset.abst; t.parentNode.querySelectorAll('[data-abst]').forEach(x => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); return; }
   const a = t.dataset.ab;
   if (a === 'close') closeModal();
-  else if (a === 'back') open(($('#abq') || {}).value || (A.pick && A.pick.title) || '');
+  else if (a === 'back') open(($('#abq') || {}).value || (A.pick && A.pick.title) || '', null, A.paper);
   else if (a === 'add') add(t);
 });
 
