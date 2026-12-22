@@ -19,7 +19,8 @@ Settings "edition.ride" (see DEFAULTS; no place, station or show is built in):
                   of one show: the model picks the episode and the stretch
               {"kind": "clip", "from": "subscriptions", "label": "...", "minutes": [6, 8], "skip": [show names]}  a new
                   episode of a podcast you follow (Daf's gpodder list) that sits beside the day's paper, then the stretch
-  program   the order: "song", "open", a source's key, "paper" (the host's few headlines), "close"
+  program   the order: "song", "open", a source's key, "paper" (the host's few headlines), "hopeful" (the paper's something
+            hopeful, told by the host: hopeful.py), "close"
   songs     {"energy": [3], "seconds": [150, 280]}: from the music catalogue (music.py), none again within a week
 
 Each step that fails (a feed down, nothing in its language, the model not answering) is left out and the rest still
@@ -49,7 +50,7 @@ SONGS_PLAYED = config.STATE / "edition-audio" / "ride-songs.json"
 SPAN = Path(__file__).resolve().parent.parent / "tools" / "language_span.py"
 DEFAULTS = {"on": False, "after": "", "host": {"name": "", "voice": "am_michael", "speed": 1.2}, "weather": {}, "quiet": [],
             "sources": {}, "program": [], "songs": {"energy": [3], "seconds": [150, 280]}}
-STEPS = ("song", "open", "paper", "close")
+STEPS = ("song", "open", "paper", "hopeful", "close")
 CLIP_MAX = 40 * 60          # seconds of an episode transcribed to find a clip in
 NEWEST_DAY = 30 * 3600      # a show's "newest day": its episodes within this of its newest
 SONG_REST = 7               # days before a song comes back
@@ -368,7 +369,7 @@ def gather(key, src, items, folder, now, use_ai=True, used=frozenset()):
 
 # ---- the host -------------------------------------------------------------------------------------
 
-def facts_for(day, paper_day, items, got, wx, hebrew, parasha):
+def facts_for(day, paper_day, items, got, wx, hebrew, parasha, hopeful=None):
     def when(at):            # the day a part is from, only when it isn't today's
         if not at:
             return ""
@@ -376,9 +377,10 @@ def facts_for(day, paper_day, items, got, wx, hebrew, parasha):
         return "today" if d.date() >= day else d.strftime("%A")
     return {"date": f"{day.strftime('%A')}, {day.day} {day.strftime('%B')}", "hebrew_date": hebrew, "parasha": parasha,
             "weather": wx, "paper_day": paper_day,
-            "paper": [{"section": it.get("section"), "title": it.get("title"), "summary": (it.get("summary") or "")[:300]} for it in items],
+            "paper": [{"section": it.get("section"), "title": it.get("title"), "summary": (it.get("summary") or "")[:300]} for it in items
+                      if it.get("section") != "Something hopeful"],
             "parts": [{"key": g["key"], "what": g["label"], "episode": g["title"], "from_day": when(g["at"]),
-                       "about": g.get("about") or ""} for g in got]}
+                       "about": g.get("about") or ""} for g in got]} | ({"hopeful": hopeful} if hopeful else {})
 
 
 def host_lines(facts, order, use_ai=True):
@@ -386,6 +388,8 @@ def host_lines(facts, order, use_ai=True):
     lines = fallback_lines(facts, order)
     if not use_ai:
         return lines
+    hope_rule = ("\n- hopeful (70 to 120 words): the paper's something hopeful (facts.hopeful), told plainly from its own words only, "
+                 "as a short story for the ear; begin by calling it something hopeful.") if "hopeful" in order and facts.get("hopeful") else ""
     try:
         got = ask_json(f"""You are the one voice that links a listener's morning audio mix: real news bulletins and clips, with music between. He
 hears it getting ready and then on a thirty-minute bike ride. You are plain, warm, direct, a little dry. Keep to these facts and add
@@ -396,13 +400,13 @@ they're said, hyphens between syllables (Kis-lev, Va-yish-lakh). Never mention a
 The order of the mix: {json.dumps(order)}
 Facts: {json.dumps(facts, ensure_ascii=False)}
 
-JSON only: {{"open": "...", "before": {{"<a part's key>": "...", ...}}, "paper": "...", "close": "..."}}
+JSON only: {{"open": "...", "before": {{"<a part's key>": "...", ...}}, "paper": "...",{' "hopeful": "...",' if hope_rule else ''} "close": "..."}}
 - open (40 to 70 words): good morning, the date and the Hebrew date, the weather for the ride and the day (what to wear is fine), and what's first.
 - before: for each part after the first, a line under 30 words that hands to it; when a part is from an earlier day, say so; for a
   clip, why it's there and roughly how long.
 - paper (70 to 110 words): three or four pieces from the paper ({facts.get('paper_day')}), a sentence each, from their titles and summaries only.
-- close (under 20 words): that's the ride, and one plain line to send him off.""", timeout=300)
-        for k in ("open", "paper", "close"):
+- close (under 20 words): that's the ride, and one plain line to send him off.{hope_rule}""", timeout=300)
+        for k in ("open", "paper", "hopeful", "close"):
             if isinstance(got.get(k), str) and got[k].strip():
                 lines[k] = got[k].strip()
         for k, v in (got.get("before") or {}).items():
@@ -422,7 +426,10 @@ def fallback_lines(facts, order):
                 if wx.get("at_6am_f") is not None else "")
     first = parts[keys[0]]["what"] if keys else "the news"
     heads = [p["title"] for p in facts.get("paper", [])[:4] if p.get("title")]
-    return {"open": f"Good morning. It's {facts['date']}{', the ' + facts['hebrew_date'] if facts.get('hebrew_date') else ''}.{weather_} First, {first}.",
+    hope = facts.get("hopeful") or {}
+    told = " ".join(re.split(r"(?<=[.!?])\s+", hope.get("text") or "")[:3]).strip()
+    return {"hopeful": f"Something hopeful. {hope.get('title', '').rstrip('.!?')}. {told}".strip() if hope else "",
+            "open": f"Good morning. It's {facts['date']}{', the ' + facts['hebrew_date'] if facts.get('hebrew_date') else ''}.{weather_} First, {first}.",
             "before": {k: f"Next, {parts[k]['what']}." for k in keys[1:]},
             "paper": ("From the paper: " + ". ".join(heads) + ".") if heads else "",
             "close": "That's the ride.", "how": "facts"}
@@ -563,6 +570,9 @@ def plan_of(order, got, lines, songs):
         elif step == "paper":
             if lines.get("paper"):
                 plan.append(("host", lines["paper"], "From the paper"))
+        elif step == "hopeful":
+            if lines.get("hopeful"):
+                plan.append(("host", lines["hopeful"], "Something hopeful"))
         elif step == "close":
             plan.append(("host", lines["close"], None))
         elif step in got:
@@ -592,7 +602,7 @@ def made(day):
 
 def make(day=None, use_ai=True):
     """Gather, cut, link and join the day's ride, and put it in the feed. Returns its facts."""
-    from . import edition_audio, torah
+    from . import edition_audio, hopeful, torah
     s = config.load_settings()
     r = settings(s)
     if not r["program"]:
@@ -602,6 +612,8 @@ def make(day=None, use_ai=True):
     folder = WORK / day.isoformat()
     with db.session() as conn:
         paper_day, items = paper(conn, day, set(r["quiet"]))
+        hope = next(({"title": it.get("title") or "", "why": it.get("why") or "", "text": hopeful.text_of(conn, it)}
+                     for it in items if it.get("section") == hopeful.SECTION), None)
         try:
             h = torah.hebrew_date(conn, day) or {}
             parasha = ((torah.calendar(conn, day) or {}).get("Parashat Hashavua") or {}).get("name")
@@ -617,7 +629,7 @@ def make(day=None, use_ai=True):
     if not got:
         raise RuntimeError("Nothing came through: no source gave anything today")
     order = [k for k in r["program"] if k in STEPS or k in got]
-    facts = facts_for(day, paper_day, items, [got[k] for k in order if k in got], weather(r["weather"]), h.get("text"), parasha)
+    facts = facts_for(day, paper_day, items, [got[k] for k in order if k in got], weather(r["weather"]), h.get("text"), parasha, hope)
     lines = host_lines(facts, order, use_ai=use_ai)
     songs = choose_songs(order.count("song"), r["songs"], day)
     pcm, chapters = assemble(plan_of(order, got, lines, songs), r["host"])
