@@ -260,14 +260,15 @@ extension SelfTest {
         cat.resetAll()
         await go(m, .catalog)
         _ = await until(15) { cat.loaded }
-        let all = cat.total
+        // `total` is the whole library; `books` is what the search matches (the window's "2 of 269")
         cat.flip(Catalog.paper)
-        _ = await until(10) { cat.loaded && cat.total != all }
+        _ = await until(10) { cat.loaded && !cat.books.isEmpty && cat.books.count < cat.total }
         await pause(1)
         capture("p6-allbooks-paper")
-        check(cat.has(Catalog.paper) && cat.total > 0 && cat.total < all, "All Books' Paper shows only the paper copies", "\(cat.total) of \(all)")
+        check(cat.has(Catalog.paper) && !cat.books.isEmpty && cat.books.count < cat.total, "All Books' Paper shows only the paper copies", "\(cat.books.count) of \(cat.total)")
         cat.flip(Catalog.paper)
-        check(!cat.has(Catalog.paper), "and Paper again shows them all")
+        _ = await until(10) { cat.loaded && cat.books.count == cat.total }
+        check(!cat.has(Catalog.paper) && cat.books.count == cat.total, "and Paper again shows them all", "\(cat.books.count) of \(cat.total)")
         // as it was
         _ = try? await Paper.set(id, ["on": true, "reading": was?.b("reading") ?? false])
     }
