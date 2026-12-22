@@ -22,6 +22,8 @@ final class PDFModel {
     var error: String?
     @ObservationIgnored weak var view: DafPDFView?
     @ObservationIgnored var pendingHighlight: String?
+    /// A page to open at ("pg:" in the route: a passage the other library's search found), instead of the kept place.
+    @ObservationIgnored var pendingPage: Int?
     @ObservationIgnored var lastActive = Date()
     @ObservationIgnored private var sentPct = 0.0
     @ObservationIgnored private var timer: Timer?
@@ -42,6 +44,10 @@ final class PDFModel {
 
     /// Where it opens: a book's kept place, or a document's furthest page.
     func startPage(of document: PDFDocument) -> PDFPage? {
+        if let n = pendingPage {
+            pendingPage = nil
+            return document.page(at: max(0, min(document.pageCount, n) - 1))
+        }
         guard document.pageCount > 1 else { return nil }
         if book {
             guard let cfi = doc?.o("position")?.s("cfi"), cfi.hasPrefix("pdf:"), let n = Int(cfi.dropFirst(4).prefix { $0.isNumber }), n > 1 else { return nil }
@@ -374,6 +380,7 @@ struct PDFPane: View {
         }
         .task(id: id) {
             model.pendingHighlight = at.flatMap { $0.hasPrefix("hl:") ? String($0.dropFirst(3)) : nil }
+            model.pendingPage = at.flatMap { $0.hasPrefix("pg:") ? Int($0.dropFirst(3)) : nil }
             await model.load()
         }
         .onDisappear { model.stop() }

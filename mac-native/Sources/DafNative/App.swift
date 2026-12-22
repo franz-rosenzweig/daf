@@ -52,6 +52,7 @@ struct DafNativeApp: App {
                 Divider()
                 Button("Books") { model.place = .books }.keyboardShortcut("6")
                 Button("All Books") { model.place = .catalog }.keyboardShortcut("6", modifiers: [.command, .shift])
+                if let n = model.today?.s("other_library") { Button(n) { model.place = .otherLibrary } }
                 Button("Manga") { model.place = .manga }.keyboardShortcut("7")
                 Button("Manga Sources") { model.srcNav = .home; model.place = .msrc }
                 Button("Torah") { model.place = .torah }

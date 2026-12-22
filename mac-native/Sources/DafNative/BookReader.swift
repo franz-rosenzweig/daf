@@ -464,6 +464,7 @@ final class BookModel {
     /// "q:" and words (found in the book), "hl:" and a highlight, a CFI, or a path in the book with its anchor.
     func go(target t: String) async {
         if t.hasPrefix("q:") { await find(words: String(t.dropFirst(2))); return }
+        if t.hasPrefix("pg:") { return }            // a PDF's page (the other library's search), and my copy is an EPUB: its own place
         if t.hasPrefix("hl:") {
             let hid = String(t.dropFirst(3))
             if let c = highlights.first(where: { $0.s("id") == hid })?.o("pos")?.s("cfi") { go(cfi: c, flash: true) }

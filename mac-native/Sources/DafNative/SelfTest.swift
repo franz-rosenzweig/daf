@@ -307,6 +307,7 @@ enum SelfTest {
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "look" { await look(m); return finish(nil, only: "the frame and the new look") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "notebook" { await notebook(m); return finish(nil, only: "the frame and the Notebook") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "paper" { await paperBooks(m); return finish(nil, only: "the frame and books on paper") }
+        if UserDefaults.standard.string(forKey: "SelfTestOnly") == "otherlib" { await otherLibrary(m); return finish(nil, only: "the frame and the other library") }
         if UserDefaults.standard.string(forKey: "SelfTestOnly") == "msrc" {
             await go(m, .manga)
             if let first = m.items.first { m.selection = first.id; await pause(2); await mangaMarks(m, first.id) }
@@ -1483,6 +1484,7 @@ enum SelfTest {
         await pause(0.5)
 
         await paperBooks(m)
+        await otherLibrary(m)
         await pdfBook(m)
         await music(m)
         await desks(m)
