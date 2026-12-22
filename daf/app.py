@@ -4126,6 +4126,41 @@ def post_free_add(b=Depends(json_body), c=Depends(conn)):
     return {"name": name}
 
 
+@app.get("/api/otherlibrary", dependencies=[Depends(user)])
+def get_otherlibrary(q: str = ""):
+    """The other Calibre library (otherlibrary.py): its name, and what `q` finds there."""
+    from . import otherlibrary
+    nm = otherlibrary.name()
+    return {"name": nm, "results": otherlibrary.search(q)["results"] if nm and q.strip() else []}
+
+
+@app.get("/api/otherlibrary/cover/{book_id}", dependencies=[Depends(user)])
+def get_otherlibrary_cover(book_id: int):
+    from . import otherlibrary
+    try:
+        p = otherlibrary.cover(book_id)
+    except ValueError:
+        p = None
+    if not p:
+        raise HTTPException(404, "No cover")
+    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.post("/api/otherlibrary/add", dependencies=[Depends(user)])
+def post_otherlibrary_add(b=Depends(json_body), c=Depends(conn)):
+    """One of its books into Daf's own library: {id, force}."""
+    from . import freebooks, otherlibrary
+    b = b if isinstance(b, dict) else {}
+    try:
+        return {"name": otherlibrary.add(c, int(b.get("id") or 0), force=bool(b.get("force")))}
+    except freebooks.Exists as e:
+        return JSONResponse({"detail": str(e), "book": e.book_id}, status_code=409)
+    except (TypeError, ValueError) as e:
+        raise HTTPException(400, str(e))
+    except OSError:
+        raise HTTPException(502, "That book's file couldn't be read")
+
+
 @app.get("/api/shelfmark/search", dependencies=[Depends(user)])
 def get_shelfmark_search(q: str = ""):
     """Shelfmark's book metadata search, for Add a book → Shelfmark."""

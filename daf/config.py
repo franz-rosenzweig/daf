@@ -54,6 +54,9 @@ KARAKEEP_DB = Path("/srv/docker/karakeep-app/db.db")
 # Daf's Books). Daf's Calibre container sees it as DAF_INBOX_IN. DAF_IMPORT=0 leaves it alone.
 INBOX = Path(setting("DAF_INBOX", "/srv/docker/daf-inbox"))
 INBOX_IN = setting("DAF_INBOX_IN", "/inbox").rstrip("/")
+# Another Calibre library to add books from (otherlibrary.py), read only; its folder's name is its name in Daf. Unset = none.
+_OTHER = setting("DAF_OTHER_LIBRARY", "")
+OTHER_LIBRARY = Path(_OTHER) if _OTHER else None
 INBOX_ON = setting("DAF_IMPORT", "1") != "0"
 LECTURES = os.environ.get("DAF_LECTURES", "")   # a folder of lecture courses on this server (lectures.py); unset = none
 COURSE_EXTRA = Path(os.environ.get("DAF_COURSE_EXTRA", str(STATE / "courses")))   # what Daf keeps about a course beside its folder (lectures.extra)

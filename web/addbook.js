@@ -5,7 +5,7 @@
    has "Find with Shelfmark" and "Add the file" on its page, and says how the file it was sent is getting on. */
 (function(){
 const C = window.DafCore, { $, esc, api, toast, closeModal } = C;
-const A = { hits: [], pick: null, timer: 0, file: null, shelves: null, src: 'hc', free: [], freeN: 0,
+const A = { hits: [], pick: null, timer: 0, file: null, shelves: null, src: 'hc', free: [], freeN: 0, lib: null,
   sm: [], smN: 0, smBook: null, smReleases: [] };
 
 // The Kindle's shelves (its home folder's folders, as its plugin reported them), Books first.
@@ -15,17 +15,26 @@ async function kindleShelves(){
 }
 const shelfOptions = (list, pick) => list.map(s => '<option' + (s === pick ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
 
+const srcButton = x => '<button type="button" role="radio" aria-checked="' + (A.src === x[0]) + '" class="' + (A.src === x[0] ? 'on' : '') + '" data-absrc="' + x[0] + '">' + esc(x[1]) + '</button>';
+// Another Calibre library on the server (otherlibrary.py) is one more place to look, under its own name.
+async function otherLibrary(){
+  if (A.lib !== null) return;
+  try { A.lib = (await api('/api/otherlibrary')).name || ''; } catch(e){ return; }
+  const seg = $('#modal .absrc');
+  if (A.lib && seg && !seg.querySelector('[data-absrc="lib"]')) seg.insertAdjacentHTML('beforeend', srcButton(['lib', A.lib]));
+}
+
 function open(q, src){
   if (src) A.src = src;
   A.pick = null; A.file = null;
   $('#scrim').hidden = false; const m = $('#modal'); m.hidden = false; m.classList.add('wide');
   m.innerHTML = '<h2>Add a book</h2>' +
-    '<div class="seg absrc" role="radiogroup" aria-label="Where">' + [['hc', 'Hardcover'], ['free', 'Public domain'], ['sm', 'Shelfmark']].map(x =>
-      '<button type="button" role="radio" aria-checked="' + (A.src === x[0]) + '" class="' + (A.src === x[0] ? 'on' : '') + '" data-absrc="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
-    '<input class="field" id="abq" placeholder="' + (A.src === 'free' ? 'Title or author' : 'Title, author or ISBN') + '" autocomplete="off" value="' + esc(q || '') + '">' +
+    '<div class="seg absrc" role="radiogroup" aria-label="Where">' + [['hc', 'Hardcover'], ['free', 'Public domain'], ['sm', 'Shelfmark']].concat(A.lib ? [['lib', A.lib]] : []).map(srcButton).join('') + '</div>' +
+    '<input class="field" id="abq" placeholder="' + (A.src === 'free' || A.src === 'lib' ? 'Title or author' : 'Title, author or ISBN') + '" autocomplete="off" value="' + esc(q || '') + '">' +
     '<div id="abres" class="abres"></div>' +
     '<div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-ab="close">Cancel</button></div>';
   const inp = $('#abq'); inp.focus();
+  otherLibrary();
   if (q) find(q);
 }
 
@@ -34,6 +43,7 @@ async function find(q){
   if (!q.trim()) { box.innerHTML = ''; return; }
   if (A.src === 'free') return findFree(q);
   if (A.src === 'sm') return findShelf(q);
+  if (A.src === 'lib') return findLib(q);
   box.innerHTML = '<p class="mute tiny" style="margin:0">Searching…</p>';
   try {
     const r = await api('/api/books/find?q=' + encodeURIComponent(q.trim()));
@@ -52,6 +62,11 @@ async function find(q){
 
 // Public domain (freebooks.py): Standard Ebooks and Project Gutenberg, each book straight into Calibre.
 const SRC = { se: 'Standard Ebooks', pg: 'Project Gutenberg' };
+const freeRow = (x, i) => '<div class="abhit fbhit">' +
+  (x.cover ? '<img src="' + esc(x.cover) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'abnoimg\'}))">' : '<span class="abnoimg"></span>') +
+  '<span class="abt"><b>' + esc(x.title) + '</b><span class="mute tiny">' + esc([x.author, SRC[x.source] || x.format].filter(Boolean).join(' · ')) + '</span></span>' +
+  (x.have ? '<a class="btn sm" href="#book/' + encodeURIComponent(x.have) + '" data-ab="close">Open</a>' : '<button type="button" class="btn sm" data-fbadd="' + i + '">Add</button>') +
+  '</div>';
 async function findFree(q){
   const box = $('#abres'), n = ++A.freeN, by = { se: null, pg: null }, failed = [];
   box.innerHTML = '<p class="mute tiny" style="margin:0">Searching…</p>';
@@ -62,11 +77,7 @@ async function findFree(q){
     const waiting = !by.se || !by.pg;
     A.free = list;
     box.innerHTML = (failed.length ? '<p class="mute tiny" style="margin:0">' + esc(failed.join(' and ')) + ' didn’t answer</p>' : '') +
-      list.map((x, i) => '<div class="abhit fbhit">' +
-        (x.cover ? '<img src="' + esc(x.cover) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'abnoimg\'}))">' : '<span class="abnoimg"></span>') +
-        '<span class="abt"><b>' + esc(x.title) + '</b><span class="mute tiny">' + esc([x.author, SRC[x.source]].filter(Boolean).join(' · ')) + '</span></span>' +
-        (x.have ? '<a class="btn sm" href="#book/' + encodeURIComponent(x.have) + '" data-ab="close">Open</a>' : '<button type="button" class="btn sm" data-fbadd="' + i + '">Add</button>') +
-        '</div>').join('') +
+      list.map(freeRow).join('') +
       (waiting ? '<p class="mute tiny" style="margin:0">Searching…</p>' : list.length ? '' : '<p class="mute" style="margin:0">Nothing found</p>');
   };
   for (const site of ['pg', 'se']) {
@@ -75,11 +86,21 @@ async function findFree(q){
       .then(draw);
   }
 }
+async function findLib(q){
+  const box = $('#abres'), n = ++A.freeN, mine = () => n === A.freeN && ($('#abq') || {}).value === q && A.src === 'lib';
+  box.innerHTML = '<p class="mute tiny" style="margin:0">Searching…</p>';
+  try {
+    const r = await api('/api/otherlibrary?q=' + encodeURIComponent(q.trim()));
+    if (!mine()) return;
+    A.free = r.results.map(x => Object.assign(x, { source: 'lib' }));
+    box.innerHTML = A.free.map(freeRow).join('') || '<p class="mute" style="margin:0">Nothing found</p>';
+  } catch(e){ if (mine()) box.innerHTML = '<p class="mute" style="margin:0">' + esc(e.message) + '</p>'; }
+}
 async function addFree(btn, force){
   const x = A.free[+btn.dataset.fbadd]; if (!x) return;
   btn.disabled = true; btn.textContent = 'Adding…';
   try {
-    const r = await fetch('/api/free/add', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+    const r = await fetch(x.source === 'lib' ? '/api/otherlibrary/add' : '/api/free/add', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source: x.source, id: x.id, title: x.title, author: x.author, force: !!force }) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 409) {
@@ -257,7 +278,7 @@ document.addEventListener('click', async e => {
   if (sw) {
     A.src = sw.dataset.absrc;
     sw.parentNode.querySelectorAll('button').forEach(b => { const on = b === sw; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-    const inp = $('#abq'); inp.placeholder = A.src === 'free' ? 'Title or author' : 'Title, author or ISBN'; inp.focus();
+    const inp = $('#abq'); inp.placeholder = A.src === 'free' || A.src === 'lib' ? 'Title or author' : 'Title, author or ISBN'; inp.focus();
     find(inp.value); return;
   }
   const smf = e.target.closest && e.target.closest('[data-smfind]');
