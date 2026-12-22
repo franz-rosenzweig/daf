@@ -540,7 +540,8 @@ def cmd_index_other(a):
     """The other Calibre library's books into search inside (booktext.py): the new and changed ones."""
     from . import booktext
     say = None if a.quiet else (lambda line: print(line, flush=True))
-    r = booktext.build(limit=a.limit or None, again=a.again, say=say, workers=max(1, a.workers))
+    only = {int(x) for x in a.only.split(",") if x.strip()} if a.only else None
+    r = booktext.build(limit=a.limit or None, only=only, again=a.again or bool(only), say=say, workers=max(1, a.workers))
     if not a.quiet:
         print(f"{r['read']} read ({r['failed']} without words), {r['gone']} gone, {r['kept']} unchanged")
 
@@ -552,6 +553,7 @@ def main(argv=None):
     x = sub.add_parser("index-other", help="search inside the other Calibre library's books: read the new and changed ones")
     x.add_argument("--limit", type=int, default=0, help="at most this many books"); x.add_argument("--again", action="store_true", help="every book, changed or not")
     x.add_argument("--workers", type=int, default=3, help="books read at once"); x.add_argument("--quiet", action="store_true", help="say nothing unless it fails")
+    x.add_argument("--only", default="", help="just these books (ids, with commas), read again")
     x.set_defaults(f=cmd_index_other)
     x = sub.add_parser("doctor", help="check every source"); x.add_argument("--json", action="store_true"); x.set_defaults(f=cmd_doctor)
     x = sub.add_parser("backup", help="a consistent copy of daf.db into STATE/backups (cron, 03:00)"); x.set_defaults(f=cmd_backup)

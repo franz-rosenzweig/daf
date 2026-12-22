@@ -146,6 +146,40 @@ class Shelf(unittest.TestCase):
         lines = booktext.epub(self.lib / "Vallejo/Poemas (2)/poemas.epub")[0][1].split("\n")
         self.assertEqual(lines[1:], ["Hay golpes en la vida, tan fuertes", "Golpes como del odio de Dios;", "el corazón lleno de pena"])
 
+    def test_one_file_book(self):
+        """A whole book in one file, its title page and index too: only those stretches go."""
+        f = self.tmp / "one.epub"
+        make_epub(f, [("all.xhtml", "<h1>Poems</h1><p>Translated by Someone. All rights reserved.</p>"
+                                    '<h2 id="p1">First Poem</h2><p>The sea is calm tonight.</p>'
+                                    '<h2 id="p2">Second Poem</h2><p>The tide is full, the moon lies fair.</p>'
+                                    '<h2 id="ix">Index</h2><p>Sea, calm, 1</p>')],
+                  [("all.xhtml", "Also by the Translator"), ("all.xhtml#p1", "First Poem"), ("all.xhtml#p2", "Second Poem"),
+                   ("all.xhtml#ix", "Index")])
+        [(marks, text)] = booktext.epub(f)
+        self.assertEqual([m[1] for m in marks], ["First Poem", "Second Poem"])
+        self.assertEqual(text.split("\n"), ["First Poem", "The sea is calm tonight.", "Second Poem", "The tide is full, the moon lies fair."])
+        self.assertEqual(text[marks[1][0]:].split("\n")[0], "Second Poem")
+        self.assertEqual(booktext.read("EPUB", f)[0][0], "First Poem")
+
+    def test_contents_then_text(self):
+        """A contents list that runs on into the text with no entry where the text starts keeps the text, and a
+        poem called The Table is a poem."""
+        f = self.tmp / "essays.epub"
+        make_epub(f, [("e.xhtml", '<h1 id="e">Early Essays</h1><p>A word first.</p><h2 id="c">Contents</h2><p>On Money</p>'
+                                  "<h2>On Money</h2><p>Money is the alienated ability of mankind.</p>"),
+                      ("p.xhtml", '<h2 id="t">The Table</h2><p>And you didn’t like parties</p><h2 id="w">The Window</h2><p>Light on the sill.</p>')],
+                  [("e.xhtml#e", "Early Essays"), ("e.xhtml#c", "Contents"), ("p.xhtml#t", "The Table"), ("p.xhtml#w", "The Window")])
+        (m1, t1), (m2, t2) = booktext.epub(f)
+        self.assertEqual(([m[1] for m in m1], t1.split("\n")[-1]), (["Early Essays"], "Money is the alienated ability of mankind."))
+        self.assertEqual(([m[1] for m in m2], t2.split("\n")[1]), (["The Table", "The Window"], "And you didn’t like parties"))
+
+    def test_deep_book(self):
+        """A section nested deeper than Python likes to recurse (some old conversions are) is still read."""
+        f = self.tmp / "deep.epub"
+        make_epub(f, [("d.xhtml", "<div>" * 1200 + "<p>Down at the bottom <i>of</i> the well.</p>" + "</div>" * 1200)], [("d.xhtml", "The Well")])
+        [(marks, text)] = booktext.epub(f)
+        self.assertEqual((marks, text), ([(0, "The Well")], "Down at the bottom of the well."))
+
     def test_passages(self):
         parts = booktext.read("EPUB", self.lib / "Dante/Inferno (1)/inferno.epub")
         self.assertTrue(all(len(t) <= booktext.LONG for _c, _p, t, _i in parts))
