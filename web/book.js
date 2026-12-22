@@ -308,7 +308,7 @@ function markKindle(index){
 }
 async function goToWords(words){
   const cfi = await findText(words);
-  if (cfi) { await B.view.goTo(cfi).catch(() => {}); centerIt(); } else toast('That passage isn’t in this copy');
+  if (cfi) { await B.view.goTo(cfi).catch(() => {}); centerIt(); flashCfi(cfi, true); } else toast('That passage isn’t in this copy');
 }
 async function findText(text){
   const words = (text || '').replace(/\s+/g, ' ').trim().split(' '), mid = Math.floor(words.length / 2);

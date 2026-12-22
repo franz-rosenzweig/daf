@@ -62,6 +62,7 @@ DEFAULTS = {
     "audio_minutes": 20,    # about how long that episode is
     "audio_hosts": [],      # two or three [{name, voice, speed}] make it a conversation; fewer, one voice (Listen's)
     "ride": {},             # the morning ride: real bulletins, clips and songs, linked by one voice (ride.py)
+    "hopeful": 1,           # something hopeful at the back: good news from the candidates, else a moment from this day in history (hopeful.py)
 }
 # A news desk, kept in settings "edition.desks"; none are built in, since they're the reader's own places:
 #   {"key": "home", "name": "the section's name", "at_least": 1,
@@ -106,13 +107,14 @@ def settings(s=None):
     s = s if s is not None else config.load_settings()
     e = dict(DEFAULTS)
     e.update({k: v for k, v in (s.get("edition") or {}).items() if k in DEFAULTS})
-    for k in ("pieces", "videos", "podcasts", "torah", "wildcard", "callback", "longest", "halflife", "hour", "audio_minutes"):
+    for k in ("pieces", "videos", "podcasts", "torah", "wildcard", "callback", "longest", "halflife", "hour", "audio_minutes", "hopeful"):
         try:
             e[k] = int(e[k])
         except (TypeError, ValueError):
             e[k] = DEFAULTS[k]
     e["pieces"] = max(3, min(20, e["pieces"]))
     e["callback"] = max(0, min(3, e["callback"]))
+    e["hopeful"] = max(0, min(1, e["hopeful"]))
     e["hour"] = max(3, min(11, e["hour"]))
     e["audio_minutes"] = max(5, min(45, e["audio_minutes"]))
     e["audio"] = e["audio"] is True
@@ -769,7 +771,7 @@ def callbacks(conn, e, prof, now, day, parasha=None):
         left = [it for it in items if not touched(conn, it.get("id"))]
         missed = len(left) == len(items)
         for it in left:
-            if it.get("id") in once or it.get("section") in desks or it.get("section") in ("Torah", CALLBACK):
+            if it.get("id") in once or it.get("section") in desks or it.get("section") in ("Torah", CALLBACK) or str(it.get("id")).startswith("hope:"):
                 continue
             if (it.get("kind") == "video" and not e["videos"]) or (it.get("kind") == "podcast" and not e["podcasts"]):
                 continue
@@ -986,6 +988,7 @@ Rules:
 - At least {torah} piece on Torah or Jewish learning, if a candidate fits (TORAH or PARASHA in its facts).
 {desks}
 - {wildcard} wildcard: a good piece from a candidate marked STRANGER, with section "Wildcard".
+{hopeful}
 - At most {per} pieces from the same source. Prefer substance and things they would be glad to have read over
   churn, ads, listicles, release notes, comment threads and near-duplicates of each other.
 - The first piece is the lead: the best read of the day, an article of about 4 to 25 minutes when there is one.
@@ -1003,7 +1006,7 @@ The reader's taste (what they actually read, watch and listen to; weights 0..1):
 Candidates, one per line: id | kind | source | minutes | title | summary | facts
 {lines}
 
-Answer with JSON only, no prose: {{"pieces": [{{"id": "...", "section": "...", "why": "..."}}]}}"""
+Answer with JSON only, no prose: {answer}"""
 
 
 def _taste_text(prof):
@@ -1059,16 +1062,21 @@ def _desks_rule(e):
             "over opinion pieces or old news, and a piece about the closer place (\"about ...\" in its facts) over the wider region.")
 
 
-def pick_ai(short, prof, e, parasha):
-    from . import ai
+def pick_ai(short, prof, e, parasha, hope=None):
+    """The model's edition from the shortlist. With `hope` (a dict), it also names a candidate that is hopeful news,
+    which goes into hope["c"] with its "why" (hopeful.py)."""
+    from . import ai, hopeful
     clean = lambda s: re.sub(r"[|\n]+", " ", s or "").strip()      # noqa: E731
     lines = "\n".join(f'{c["id"]} | {c["kind"]} | {clean(c["source"])} | {c["minutes"] or "?"} | {clean(c["title"])} | '
                       f'{clean(c["summary"])[:160]} | {_facts_text(c, parasha)}' for c in short)
     text = PROMPT.format(n=e["pieces"], videos=e["videos"], podcasts=e["podcasts"], torah=e["torah"], wildcard=e["wildcard"],
-                         per=PER_SOURCE, taste=_taste_text(prof), lines=lines, desks=_desks_rule(e))
+                         per=PER_SOURCE, taste=_taste_text(prof), lines=lines, desks=_desks_rule(e),
+                         hopeful=hopeful.NEWS_RULE if hope is not None else "",
+                         answer=(hopeful.NEWS_ANSWER if hope is not None else '{{"pieces": [{{"id": "...", "section": "...", "why": "..."}}]}}').format())
     out = ai.run(text, timeout=300)
     m = re.search(r"\{.*\}", out, re.S)
-    got = json.loads(m.group(0) if m else out).get("pieces") or []
+    answer = json.loads(m.group(0) if m else out)
+    got = answer.get("pieces") or []
     by_id = {c["id"]: c for c in short}
     chosen, per, kinds = [], Counter(), Counter()
     cap = {"video": e["videos"], "podcast": e["podcasts"]}
@@ -1114,6 +1122,10 @@ def pick_ai(short, prof, e, parasha):
                 break
     if chosen:
         chosen[0]["section"] = "Lead"
+    h = answer.get("hopeful") if hope is not None else None
+    hc = by_id.get(str(h.get("id"))) if isinstance(h, dict) else None
+    if hc and hc not in chosen and per[source_key(hc["source"])] < PER_SOURCE and kinds[hc["kind"]] < cap.get(hc["kind"], 99):
+        hope["c"], hope["why"] = hc, str(h.get("why") or "")
     return chosen
 
 
@@ -1293,12 +1305,13 @@ def build(day=None, use_ai=None, dry=False, conn=None):
         short = with_text(conn, shortlist(cands, e, day), keep=not dry)
         cb = callbacks(conn, e, prof, now, day, parasha) if e["callback"] else []
         n_cb = min(e["callback"], len(cb), e["pieces"] // 3)        # a second look is never more than a third of the paper
-        fresh = dict(e, pieces=e["pieces"] - n_cb)
+        fresh = dict(e, pieces=e["pieces"] - n_cb - e["hopeful"])   # and something hopeful has the last place
         how = "rules"
         chosen = None
+        hope = {} if e["hopeful"] else None
         if (e["ai"] if use_ai is None else use_ai) and short:
             try:
-                chosen = pick_ai(short, prof, fresh, parasha)
+                chosen = pick_ai(short, prof, fresh, parasha, hope=hope)
                 how = "model"
             except Exception as ex:  # noqa: BLE001 - the rules still make an edition
                 log.warning("edition: the model didn't pick (%s); the rules do", ex)
@@ -1309,6 +1322,12 @@ def build(day=None, use_ai=None, dry=False, conn=None):
                 c["why"] = fact_line(c, parasha)
         chosen = paper_order(chosen, e)
         chosen += take_callbacks(cb, chosen, n_cb, day)             # at the back of the paper
+        if hope is not None:                                        # and last, something hopeful
+            from . import hopeful
+            model_ok = (e["ai"] if use_ai is None else use_ai) and not how.startswith("rules (")   # a model that just failed isn't asked twice more
+            h = hopeful.from_news(hope["c"], hope.get("why")) if hope.get("c") else hopeful.note(day, model_ok)
+            if h:
+                chosen.append(h)
         items = [{"id": c["id"], "kind": c["kind"], "section": c["section"], "why": c.get("why") or "", "title": c["title"],
                   "source": c["source"], "publication": source_key(c["source"]), "minutes": c["minutes"], "thumb": c["thumb"], "url": c["url"], "summary": dek(c["summary"]),
                   "score": c["score"]} | ({"callback": c["from"]} if c.get("section") == CALLBACK and c.get("from") else {}) for c in chosen]
@@ -1319,7 +1338,11 @@ def build(day=None, use_ai=None, dry=False, conn=None):
             ed["second_look"] = [{k: c.get(k) for k in ("id", "source", "title", "from", "missed", "score", "gold")} for c in cb[:12]]
             return ed
         for c in chosen:
-            _materialize(conn, c)
+            if c.get("origin") == "hope":
+                from . import hopeful
+                hopeful.materialize(conn, c)
+            else:
+                _materialize(conn, c)
         conn.execute("INSERT OR REPLACE INTO editions (day, made, items, how, kindle) VALUES (?, ?, ?, ?, NULL)",
                      (ed["day"], ed["made"], json.dumps(items), how))
         conn.commit()

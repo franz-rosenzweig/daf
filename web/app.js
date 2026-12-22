@@ -413,7 +413,7 @@ function renderSide(){
     n('today', 'Today', I.today, '<span class="ct">' + mins + '</span>') +
     (ed ? n('edition', 'Edition', I.edition || I.sources, ed.total ? '<span class="ct">' + ed.done + '/' + ed.total + '</span>' : '') : '') +
     n('review', 'Review', I.review, '<span class="ct">' + (rv || (rv === 0 ? '✓' : '')) + '</span>') +
-    (D.navLibrary ? D.navLibrary() : n('library', 'Library', I.books)) + n('books', 'Books', I.books) + (D.navFeed ? D.navFeed() : n('feed', 'Feed', I.sources)) + n('highlights', 'Highlights', I.hl) + '</div>' +
+    (D.navLibrary ? D.navLibrary() : n('library', 'Library', I.books)) + n('books', 'Books', I.books) + (d && d.other_library && D.OtherLib ? n('otherlibrary', esc(d.other_library), D.OtherLib.icon) : '') + (D.navFeed ? D.navFeed() : n('feed', 'Feed', I.sources)) + n('highlights', 'Highlights', I.hl) + '</div>' +
     '<div class="navh"><span>Pinned</span><button class="linkbtn tiny" data-act="pins" aria-label="Edit what’s pinned">Edit</button></div>' + (pins ? '<div class="nav pins">' + pins + '</div>' : '') +
     '<div class="nav navbot">' + (D.navSearch ? D.navSearch() : '') +
     n('stats', 'Stats', '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V9M8.7 16V4M13.3 16v-5M18 16H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>', d && d.streak && d.streak.goal ? '<span class="ct" title="Days in a row ' + atWord(d.goal) + '">' + d.streak.goal + '</span>' : '') +
@@ -1077,7 +1077,7 @@ function renderLogin(){
 }
 
 /* ---------- paper: Log paper is onpaper.js (C.OnPaper.log) ---------- */
-function closeModal(){ const m = $('#modal'); m.hidden = true; $('#scrim').hidden = true; m.classList.remove('wide', 'sheet', 'plog', 'padd'); m.onclick = m.onkeydown = null; }
+function closeModal(){ const m = $('#modal'); m.hidden = true; $('#scrim').hidden = true; m.classList.remove('wide', 'sheet', 'plog', 'padd', 'olsh'); m.onclick = m.onkeydown = null; }
 
 /* ---------- what's kept here first ---------- */
 // A page's data, the copy kept on this device at once (the service worker's cache, which this also
