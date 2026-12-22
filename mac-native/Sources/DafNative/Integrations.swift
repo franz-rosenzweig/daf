@@ -46,7 +46,7 @@ enum Links {
         let places: [String: Place] = ["today": .today, "edition": .edition, "recents": .recents, "music": .music, "areas": .areas, "learn": .areas, "courses": .courses, "feeds": .feeds, "catalog": .catalog, "review": .review, "inbox": .library("inbox"), "library": .home,
                                        "later": .library("later"), "archive": .library("archive"), "shortlist": .shortlist, "feed": .feed(nil),
                                        "books": .books, "manga": .manga, "torah": .torah, "podcasts": .podcasts, "highlights": .highlights,
-                                       "stats": .stats, "sources": .sources, "paper": .paper, "onpaper": .onPaper, "recovery": .recovery]
+                                       "stats": .stats, "sources": .sources, "paper": .paper, "onpaper": .onPaper, "recovery": .recovery, "otherlibrary": .otherLibrary]
         if let p = places[route] { m.place = p } else { m.openRoute = "#" + route }
         NSApp.activate()
     }

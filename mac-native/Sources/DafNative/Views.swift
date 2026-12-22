@@ -22,6 +22,7 @@ struct MainView: View {
         case .music: MusicPage()
         case .feeds: FeedsPage()
         case .catalog: CatalogPage()
+        case .otherLibrary: OtherLibraryPage()
         case .review: ReviewView()
         case .home: HomeView()
         case .recovery: RecoveryView()

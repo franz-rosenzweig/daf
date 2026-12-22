@@ -39,6 +39,7 @@ struct PaletteSheet: View {
             out.append(Row(id: out.count, label: label, sub: sub, snip: snip, serif: serif, go: go))
         }
         for (label, p) in Self.places where has(label) { add(label, "Go to") { model.place = p } }
+        if let n = model.today?.s("other_library"), has(n) { add(n, "Go to") { model.place = .otherLibrary } }
         for (cat, label, _) in Sidebar.listen where has(label) { add(label, "Go to") { model.podNav = .cat(cat); model.place = .podcasts } }
         for (label, page) in Self.settings where has(label) {
             add(label, "Preferences") { model.openSettings(page) }

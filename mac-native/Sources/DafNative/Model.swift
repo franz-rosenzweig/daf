@@ -34,6 +34,7 @@ enum Place: Hashable {
     case recovery
     case books
     case catalog                      // All Books: the Calibre library as a spreadsheet (Catalog.swift)
+    case otherLibrary                 // the other Calibre library's own page, and search inside its books (OtherLibrary.swift)
     case manga
     case msrc                         // manga Sources: Mihon extensions, through the engine beside Daf (MangaSources.swift; where in it: srcNav)
     case torah
@@ -45,7 +46,7 @@ enum Place: Hashable {
     case search
 
     /// A page of its own across the window (sidebar and page), rather than a list and what's open.
-    var isPage: Bool { isLearn || self == .today || self == .edition || self == .recents || self == .music || self == .feeds || self == .catalog || self == .review || self == .stats || self == .podcasts || self == .sources || self == .home || self == .recovery || self == .msrc }
+    var isPage: Bool { isLearn || self == .today || self == .edition || self == .recents || self == .music || self == .feeds || self == .catalog || self == .review || self == .stats || self == .podcasts || self == .sources || self == .home || self == .recovery || self == .msrc || self == .otherLibrary }
 
     /// Learn's own pages: Areas, Courses, and an area's or a course's page.
     var isLearn: Bool {
@@ -99,6 +100,7 @@ enum Place: Hashable {
         case .recovery: return "Recovery"
         case .books: return "Books"
         case .catalog: return "All Books"
+        case .otherLibrary: return "Other Library"
         case .search: return "Search"
         }
     }
@@ -545,7 +547,7 @@ final class AppModel {
                 items = []
             case .recovery:
                 items = []
-            case .review, .highlights, .stats, .podcasts, .listen, .sources, .edition, .recents, .music, .feeds, .catalog, .areas, .courses, .area, .msrc:
+            case .review, .highlights, .stats, .podcasts, .listen, .sources, .edition, .recents, .music, .feeds, .catalog, .otherLibrary, .areas, .courses, .area, .msrc:
                 items = []
             case .manga:
                 let j = try await API.shared.json("/api/manga")
@@ -966,6 +968,11 @@ final class AppModel {
             NSApp.activate()
         case "catalog":
             place = .catalog
+            NSApp.activate()
+        case "otherlibrary":
+            place = .otherLibrary
+            if parts.count > 2, parts[1] == "t" { OtherLib.shared.open(parts.dropFirst(2).joined(separator: "/")) }
+            else if parts.count > 1, parts[1] == "all" { OtherLib.shared.open("") }
             NSApp.activate()
         case "book" where parts.count > 1:
             place = .books

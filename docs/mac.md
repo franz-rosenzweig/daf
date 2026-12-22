@@ -15,7 +15,7 @@ Only Daf loads in the window. Any other link opens in your browser, `obsidian://
 The sidebar is the page's map turned on its side (see [Getting around](new-look.md#getting-around)). The page's six tabs are its headings, in the same order, and each tab's pages are the rows under it:
 
 - **Today:** Today, the **Edition** (once it's on, with how many of its pieces I've read), **Recents**, and **Recovery** while it's pinned.
-- **Books:** Books with my shelves under it, **All Books**, and **On Paper**, **Manga** and **Torah** while they're pinned.
+- **Books:** Books with my shelves under it, **All Books**, the other library by its folder's name when Daf has one, and **On Paper**, **Manga** and **Torah** while they're pinned.
 - **Library:** the Library with its kinds and my saved views under it, and the **Shortlist** while it's pinned.
 - **Feed:** the Feed with the folders and feeds I've pinned under it, and **Feeds**.
 - **Learn:** **Highlights** and **Review**, and **Paper Pages** while it's pinned.
@@ -60,6 +60,10 @@ As on the page (see [What shows where](feed-and-library.md#what-shows-where)), o
 On a book's page, the **Paper** menu has **Paper Copy** and **Reading on Paper**, ticked when they're so, **Page Count…** and **Finished**, and when the book has a paper copy, **Log Paper…** sits beside it. Under the book's title, a line says where I am on paper: "On paper · p. 136 · 48 min on paper · last Dec 21".
 
 **Log Paper…** (⇧⌘P, also on Today and in the menu bar) asks for the book, with the paper books I'm reading in the menu and **Another Book** to search the rest, then **From Page** and **To Page**, the minutes, which day and a note. From Page starts where I stopped last time, and the minutes fill in from the pages at my own pace until I change them. It all goes into the reading log in the vault, the same as on the page (see [Paper books](paper-books.md)).
+
+## The other library
+
+When Daf reads another Calibre library, it's in the sidebar under **Books**, by its folder's name, and in the Go menu. The page is the same as the web's. Without a search it shows the library's tags as groups, and **All** or a tag opens its books by author, title or date added. The search in the toolbar looks **Inside the Books**, with passages from the books where the words come up most and the words marked, or at their **Titles**. Clicking a passage opens it with the text around it, **Earlier** and **Later**, and **Open at This Passage** when I have the book, which opens my copy at the words, or a PDF at its page. Otherwise it says **Add to My Books**, and that turns into Open once Calibre has filed the book. Clicking a book shows its details, its tags and a search inside it.
 
 ## All Books
 

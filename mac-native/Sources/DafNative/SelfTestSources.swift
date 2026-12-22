@@ -272,4 +272,63 @@ extension SelfTest {
         // as it was
         _ = try? await Paper.set(id, ["on": true, "reading": was?.b("reading") ?? false])
     }
+
+    /// The other library's page (OtherLibrary.swift): its groups, search inside, a passage, a book, a tag,
+    /// and Titles. Only reads: nothing is added to my books.
+    static func otherLibrary(_ m: AppModel) async {
+        let lib = OtherLib.shared
+        guard let name = m.today?.s("other_library") else { log("SKIP  no other library on this Daf"); return }
+        let q0 = lib.q, mode0 = lib.mode
+        lib.q = ""; lib.tag = nil; lib.mode = "inside"
+        await go(m, .otherLibrary)
+        _ = await until(10) { lib.shelf != nil }
+        let groups = lib.shelf?.a("groups") ?? []
+        check(!groups.isEmpty, "\(name) shows its tags as groups", groups.compactMap { $0.s("name") }.prefix(4).joined(separator: ", "))
+        capture("o1-shelf")
+        // search inside
+        lib.q = "whale"
+        lib.find(now: true)
+        _ = await until(15) { lib.res != nil && lib.resMode == "inside" }
+        let first = lib.books.first, hit = first?.a("hits").first
+        check(hit != nil && !(hit?.list("marks").isEmpty ?? true), "Inside the Books finds passages with the words marked",
+              "\(lib.res?.i("count") ?? -1) passages, \(lib.books.count) books, first: \(first?.s("title") ?? "none")")
+        await pause(1)
+        capture("o2-inside")
+        guard let first, let hit, let part = hit.i("id"), let bid = first.i("id") else { return }
+        let marked = OtherLib.lines(hit.s("text") ?? "", hit.list("marks")).contains { line in line.runs.contains { $0.backgroundColor != nil } }
+        check(marked, "and a passage's words are drawn marked")
+        // a passage, then its book
+        lib.sheet = .passage(part, "whale")
+        await pause(2.5)
+        capture("o3-passage")
+        let pj = try? await API.shared.json("/api/otherlibrary/passage/\(part)?q=whale")
+        check(lib.sheet != nil && (pj?.a("parts").count ?? 0) >= 1, "a passage opens with the text around it", "\(pj?.a("parts").count ?? 0) parts")
+        lib.sheet = .book(bid, "whale")
+        await pause(3)
+        capture("o4-book")
+        check(lib.sheet != nil, "its book opens with a search inside it")
+        lib.sheet = nil
+        await pause(0.8)
+        // a tag's books
+        if let kid = groups.first?.a("kids").first?.s("path") {
+            lib.open(kid)
+            _ = await until(10) { !lib.tagBooks.isEmpty }
+            check(!lib.tagBooks.isEmpty && lib.tagTotal >= lib.tagBooks.count, "a tag opens its books", "\(kid): \(lib.tagBooks.count) of \(lib.tagTotal)")
+            await pause(1.5)
+            capture("o5-tag")
+            lib.tag = nil
+        }
+        // Titles
+        lib.mode = "titles"
+        lib.q = "odyssey"
+        lib.find(now: true)
+        _ = await until(10) { lib.res != nil && lib.resMode == "titles" }
+        check(!(lib.res?.a("books").isEmpty ?? true), "Titles finds books by their titles", "\(lib.res?.i("total") ?? -1)")
+        await pause(1)
+        capture("o6-titles")
+        // a passage of a PDF opens my copy at its page; of an EPUB, at its words
+        check(OtherLib.route("cal:7", page: 12, find: "the whale") == "#ebook/cal%3A7/pg:12" && OtherLib.route("cal:7", page: nil, find: "the whale") == "#ebook/cal%3A7/q:the%20whale",
+              "Open at This Passage goes to the page or the words")
+        lib.q = q0; lib.mode = mode0
+    }
 }
