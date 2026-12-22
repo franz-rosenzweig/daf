@@ -1324,7 +1324,8 @@ def build(day=None, use_ai=None, dry=False, conn=None):
         chosen += take_callbacks(cb, chosen, n_cb, day)             # at the back of the paper
         if hope is not None:                                        # and last, something hopeful
             from . import hopeful
-            h = hopeful.from_news(hope["c"], hope.get("why")) if hope.get("c") else hopeful.note(day, (e["ai"] if use_ai is None else use_ai))
+            model_ok = (e["ai"] if use_ai is None else use_ai) and not how.startswith("rules (")   # a model that just failed isn't asked twice more
+            h = hopeful.from_news(hope["c"], hope.get("why")) if hope.get("c") else hopeful.note(day, model_ok)
             if h:
                 chosen.append(h)
         items = [{"id": c["id"], "kind": c["kind"], "section": c["section"], "why": c.get("why") or "", "title": c["title"],
