@@ -144,6 +144,8 @@ struct MainView: View {
             case .palette: PaletteSheet().environment(model)
             case .shortcuts: ShortcutsSheet()
             case .paper: PaperSheet().environment(model)
+            case .paperBook(let id): PaperSheet(book: id).environment(model)
+            case .addPaper: AddPaperSheet().environment(model)
             case .feedback: FeedbackSheet().environment(model)
             case .follow: FollowSheet().environment(model)
             case .renameFeed(let id): RenameFeedSheet(id: id).environment(model)
@@ -191,6 +193,10 @@ struct ItemList: View {
                         .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 14, trailing: 10))
                         .selectionDisabled()
                 }
+                ForEach(model.bookSections, id: \.0) { title, list in
+                    Section(title) { ForEach(list) { item in ItemRow(item: item).tag(item.id) } }
+                }
+            } else if model.place == .onPaper {
                 ForEach(model.bookSections, id: \.0) { title, list in
                     Section(title) { ForEach(list) { item in ItemRow(item: item).tag(item.id) } }
                 }
@@ -266,6 +272,16 @@ struct ItemList: View {
             }
             if model.place == .manga {
                 ToolbarItem { MangaTabs() }
+            }
+            if model.place == .onPaper {
+                ToolbarItem {
+                    Button { model.sheet = .paper } label: { Label("Log Paper", systemImage: "square.and.pencil") }
+                        .help("Log Paper")
+                }
+                ToolbarItem {
+                    Button { model.sheet = .addPaper } label: { Label("Add a Paper Book", systemImage: "plus") }
+                        .help("Add a Paper Book")
+                }
             }
             if model.place == .paper {
                 ToolbarItem {

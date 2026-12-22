@@ -42,6 +42,7 @@ struct BookPage: View {
                             let k = [b.i("minutes_kindle").flatMap { $0 > 0 ? "\($0 / 60) h \($0 % 60)′ on the Kindle" : nil },
                                      b.d("last_read").map { "last opened " + Date(timeIntervalSince1970: $0).formatted(date: .abbreviated, time: .omitted) }].compactMap { $0 }
                             if !k.isEmpty { Text(k.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+                            if let p = b.o("paper") { Text(Paper.bookLine(p)).font(.caption).foregroundStyle(.secondary) }
                             HStack {
                                 if b.b("readable") {
                                     if tinted {
@@ -57,6 +58,7 @@ struct BookPage: View {
                                     Button("Notebook") { openWindow(id: "route", value: "#page/ebook/" + API.enc(id) + "/notes") }
                                 }
                                 Button(b.b("on_nightstand") ? "Off the Nightstand" : "On the Nightstand") { Task { await nightstand(!b.b("on_nightstand")) } }
+                                if (b.s("kind") ?? "book") == "book" { PaperCopyControls(id: id, paper: b.o("paper")) }
                                 ShelvesMenu(book: id)
                                 if let cid = Self.calibreID(id) { Button("Edit Details…") { model.sheet = .editBooks([cid]) } }
                             }
@@ -119,6 +121,10 @@ struct BookPage: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(60)
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Paper.changed)) { n in
+            guard n.object as? String == id else { return }
+            Task { if let j = try? await API.shared.json("/api/books/" + API.enc(id)) { b = j } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .dafBookEdited)) { n in
             guard n.object as? String == id else { return }

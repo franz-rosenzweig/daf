@@ -76,9 +76,9 @@ final class Side {
     static let pinnable: [(String, String, Place, String)] = [
         ("podcasts", "Podcasts", .podcasts, "headphones"), ("manga", "Manga", .manga, "book.pages"), ("torah", "Torah", .torah, "scroll"),
         ("recovery", "Recovery", .recovery, "sunrise"), ("shortlist", "Shortlist", .shortlist, "star"),
-        ("paper", "Paper Pages", .paper, "camera.viewfinder"),
+        ("paper", "Paper Pages", .paper, "camera.viewfinder"), ("onpaper", "On Paper", .onPaper, "book.closed"),
     ]
-    static let pinnedByDefault = ["podcasts", "manga", "torah", "recovery", "shortlist"]
+    static let pinnedByDefault = ["podcasts", "manga", "torah", "recovery", "shortlist", "onpaper"]
 
     /// What's pinned, as Daf keeps it for every device.
     func pins(_ settings: J?) -> [String] {
@@ -227,6 +227,7 @@ struct Sidebar: View {
             Section("Books") {
                 BooksRow()
                 row(.catalog, "All Books", "tablecells")
+                if pins.contains("onpaper") { pinned("onpaper") }
                 if pins.contains("manga") { pinned("manga") }
                 if pins.contains("torah") { pinned("torah") }
             }
@@ -282,7 +283,7 @@ struct Sidebar: View {
         let ed = model.today?.o("edition"), hasEd = ed.map { $0.b("on") || ($0.i("total") ?? 0) > 0 } ?? false
         var groups: [[(Place, String, String, String?)]] = [
             [(.today, "Today", "sun.max", nil)] + (hasEd ? [(.edition, "Edition", "newspaper", nil)] : []) + [(.recents, "Recents", "clock", nil)] + pin("recovery"),
-            [(.books, "Books", "books.vertical", nil), (.catalog, "All Books", "tablecells", nil)] + pin("manga") + pin("torah"),
+            [(.books, "Books", "books.vertical", nil), (.catalog, "All Books", "tablecells", nil)] + pin("onpaper") + pin("manga") + pin("torah"),
             [(.home, "Library", "tray.full", nil)] + pin("shortlist"),
             [(.feed(nil), "Feed", "dot.radiowaves.up.forward", nil)],
             [(.areas, "Areas", "square.grid.2x2", nil)] + (model.hasCourses ? [(.courses, "Courses", "graduationcap", nil)] : [])

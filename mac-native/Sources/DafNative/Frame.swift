@@ -81,7 +81,7 @@ struct MoreMenu: View {
         case .today?:
             Button("Goals…") { prefs("goals") }          // Log Paper and Refresh are buttons of its own
         case .stats?:
-            Button("Log Paper Minutes…") { model.sheet = .paper }
+            Button("Log Paper…") { model.sheet = .paper }
             Button("Goals…") { prefs("goals") }
         case .books?, .shelf?:
             Button("New Shelf…") { model.sheet = .newShelf(nil) }
