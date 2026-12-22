@@ -206,3 +206,69 @@ extension SelfTest {
         await go(m, .manga)
     }
 }
+
+extension SelfTest {
+    /// Books on paper (Paper.swift): On Paper's Reading and shelf, a book's paper copy and its page's line,
+    /// Log Paper for that book (a sitting with its pages, POST /api/paper), Add a Paper Book, Books' On Paper
+    /// section and All Books' Paper. Everything written goes to the sandbox and its scratch vault.
+    static func paperBooks(_ m: AppModel) async {
+        await go(m, .onPaper)
+        _ = await until(8) { !m.items.isEmpty }
+        check(!m.items.isEmpty, "On Paper lists the paper books", m.bookSections.map { "\($0.0) \($0.1.count)" }.joined(separator: ", "))
+        capture("p1-onpaper")
+        guard let first = m.items.first else { return }
+        let id = first.id
+        // Reading on Paper: the book moves up to Reading
+        let was = (try? await API.shared.json("/api/books/" + API.enc(id)))?.o("paper")
+        let r = try? await Paper.set(id, ["on": true, "reading": true])
+        check(r?.b("reading") == true, "Reading on Paper is kept (PUT /api/books/…/paper)", id)
+        await go(m, .onPaper)
+        check(m.bookSections.first?.0 == "Reading" && m.bookSections.first?.1.contains { $0.id == id } == true, "and the book is under Reading",
+              m.bookSections.map(\.0).joined(separator: ", "))
+        m.selection = id
+        _ = await until(6) { m.selected?.id == id }
+        await pause(2.5)
+        capture("p2-book")
+        // Log Paper for this book: the sheet, then a sitting with its pages
+        m.sheet = .paperBook(id)
+        await pause(2)
+        capture("p3-sheet")
+        check(m.sheet == .paperBook(id), "Log Paper… opens for the book")
+        m.sheet = nil
+        await pause(0.5)
+        let at = (r?.i("page") ?? 10)
+        let logged = J(try? await API.shared.send("POST", "/api/paper", ["minutes": 0, "from": at, "to": at + 12, "book": id, "note": "self-test"]))
+        check(logged?.o("paper")?.i("page") == at + 12 && (logged?.i("minutes") ?? 0) > 0, "a sitting with its pages moves the place, and the minutes come from the pace",
+              "\(logged?.o("paper")?.i("page") ?? -1), \(logged?.i("minutes") ?? -1) min")
+        NotificationCenter.default.post(name: Paper.changed, object: id)
+        await pause(2)
+        capture("p4-book-after")
+        // Books: the On Paper section, after the nightstand
+        await go(m, .books)
+        _ = await until(8) { !m.items.isEmpty }
+        check(m.bookSections.contains { $0.0 == "On Paper" } || m.items.first { $0.id == id }?.j.s("section") == "Nightstand",
+              "Books has the paper book under On Paper", m.bookSections.map(\.0).joined(separator: ", "))
+        // Add a Paper Book
+        m.sheet = .addPaper
+        await pause(1.5)
+        capture("p5-add")
+        check(m.sheet == .addPaper, "Add a Paper Book opens")
+        m.sheet = nil
+        await pause(0.5)
+        // All Books: Paper
+        let cat = Catalog.shared
+        cat.resetAll()
+        await go(m, .catalog)
+        _ = await until(15) { cat.loaded }
+        let all = cat.total
+        cat.flip(Catalog.paper)
+        _ = await until(10) { cat.loaded && cat.total != all }
+        await pause(1)
+        capture("p6-allbooks-paper")
+        check(cat.has(Catalog.paper) && cat.total > 0 && cat.total < all, "All Books' Paper shows only the paper copies", "\(cat.total) of \(all)")
+        cat.flip(Catalog.paper)
+        check(!cat.has(Catalog.paper), "and Paper again shows them all")
+        // as it was
+        _ = try? await Paper.set(id, ["on": true, "reading": was?.b("reading") ?? false])
+    }
+}

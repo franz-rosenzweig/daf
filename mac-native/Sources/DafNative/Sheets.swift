@@ -1,53 +1,6 @@
 import SwiftUI
 
-/// File › Add a Link…: a link into the Library, read by Daf (/api/add/link).
-/// File › Log Paper Minutes…: minutes read on paper, for today, yesterday or Shabbat (/api/paper).
-struct PaperSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var minutes = 30
-    @State private var pages = 0
-    @State private var note = ""
-    @State private var day = "today"
-
-    var body: some View {
-        Form {
-            Section("Log paper minutes") {
-                Stepper(value: $minutes, in: 1...720, step: 5) { LabeledContent("Minutes", value: "\(minutes)") }
-                Stepper(value: $pages, in: 0...2000, step: 1) { LabeledContent("Pages", value: pages == 0 ? "—" : "\(pages)") }
-                TextField("What I read (optional)", text: $note)
-                Picker("When", selection: $day) {
-                    Text("Today").tag("today")
-                    Text("Yesterday").tag("yesterday")
-                    Text("Shabbat").tag("shabbat")
-                }
-                .pickerStyle(.segmented)
-            }
-        }
-        .formStyle(.grouped)
-        .frame(width: 420)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) { Button("Log") { Task { await log() } } }
-        }
-    }
-
-    private func log() async {
-        var body: [String: Any] = ["minutes": minutes, "pages": pages, "note": note]
-        if day == "shabbat" { body["shabbat"] = true; if note.isEmpty { body["note"] = "Shabbat" } }
-        if day == "yesterday", let t = Calendar.current.date(byAdding: .day, value: -1, to: Date()) {
-            let f = DateFormatter()
-            f.dateFormat = "yyyy-MM-dd"
-            body["date"] = f.string(from: t)
-        }
-        do {
-            try await API.shared.send("POST", "/api/paper", body)
-            model.say("Logged " + plural(minutes, "minute"))
-            dismiss()
-            model.reload()
-        } catch { model.error = error.localizedDescription }
-    }
-}
+// File › Log Paper… is in Paper.swift, with the rest of books on paper.
 
 /// A window for one thing at one spot: "#read/<doc>/hl:<id>" natively, a book or manga as the page.
 struct RouteView: View {
