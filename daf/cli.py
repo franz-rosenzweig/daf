@@ -536,10 +536,23 @@ def cmd_lectures_scan(a):
     print(f"{r['course']}: {len(r['lectures'])} lectures ({r['added']} new, {r['updated']} read again)")
 
 
+def cmd_index_other(a):
+    """The other Calibre library's books into search inside (booktext.py): the new and changed ones."""
+    from . import booktext
+    say = None if a.quiet else (lambda line: print(line, flush=True))
+    r = booktext.build(limit=a.limit or None, again=a.again, say=say, workers=max(1, a.workers))
+    if not a.quiet:
+        print(f"{r['read']} read ({r['failed']} without words), {r['gone']} gone, {r['kept']} unchanged")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="daf", description="Daf: reading time, highlights and review.")
     sub = p.add_subparsers(dest="cmd", required=True)
     x = sub.add_parser("lectures-scan", help="a course's folder of lectures (under DAF_LECTURES) into the Library"); x.add_argument("folder"); x.set_defaults(f=cmd_lectures_scan)
+    x = sub.add_parser("index-other", help="search inside the other Calibre library's books: read the new and changed ones")
+    x.add_argument("--limit", type=int, default=0, help="at most this many books"); x.add_argument("--again", action="store_true", help="every book, changed or not")
+    x.add_argument("--workers", type=int, default=3, help="books read at once"); x.add_argument("--quiet", action="store_true", help="say nothing unless it fails")
+    x.set_defaults(f=cmd_index_other)
     x = sub.add_parser("doctor", help="check every source"); x.add_argument("--json", action="store_true"); x.set_defaults(f=cmd_doctor)
     x = sub.add_parser("backup", help="a consistent copy of daf.db into STATE/backups (cron, 03:00)"); x.set_defaults(f=cmd_backup)
     x = sub.add_parser("karakeep-import", help="Daf takes the Library over from Karakeep, once"); x.add_argument("--again", action="store_true"); x.set_defaults(f=cmd_karakeep_import)

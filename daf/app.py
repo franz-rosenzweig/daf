@@ -484,6 +484,11 @@ def get_today(d: str | None = None, c=Depends(conn)):
         out["edition"] = edition.summary(c, T.today(s))
     except Exception:  # noqa: BLE001 - the Edition must never cost Today its page
         out["edition"] = None
+    try:
+        from . import otherlibrary
+        out["other_library"] = otherlibrary.name()        # its shelf's name in the navigation (otherlib.js)
+    except Exception:  # noqa: BLE001
+        out["other_library"] = None
     out["year30"] = T.grid(c, config.YEAR30_START, s)
     out["shabbat"] = T.is_shabbat_window(s)
     out["settings"] = s
@@ -4194,15 +4199,69 @@ def get_otherlibrary(q: str = ""):
 
 
 @app.get("/api/otherlibrary/cover/{book_id}", dependencies=[Depends(user)])
-def get_otherlibrary_cover(book_id: int):
+def get_otherlibrary_cover(book_id: int, w: int = 0):
+    """The cover, or with ?w= a smaller copy (made once, kept in Daf's cache) for the shelf's rows."""
     from . import otherlibrary
     try:
-        p = otherlibrary.cover(book_id)
+        p = otherlibrary.cover(book_id, w or None)
     except ValueError:
         p = None
     if not p:
         raise HTTPException(404, "No cover")
-    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=604800"})
+
+
+def _otherlib():
+    from . import otherlibrary
+    if not otherlibrary.name():
+        raise HTTPException(404, "There's no other library on this server")
+    return otherlibrary
+
+
+@app.get("/api/otherlibrary/shelf", dependencies=[Depends(user)])
+def get_otherlibrary_shelf():
+    """Its shelf (web/otherlib.js): {name, total, groups, tags, inside: how far search inside has read}."""
+    from . import booktext
+    return dict(_otherlib().shelf(), inside=booktext.status())
+
+
+@app.get("/api/otherlibrary/books", dependencies=[Depends(user)])
+def get_otherlibrary_books(tag: str = "", q: str = "", sort: str = "author", offset: int = 0, n: int = 60):
+    """The books under a tag (or all of them), with `q` the ones whose title, authors or tags have the words."""
+    return _otherlib().books(tag, q, sort, offset, n)
+
+
+@app.get("/api/otherlibrary/book/{book_id}", dependencies=[Depends(user)])
+def get_otherlibrary_book(book_id: int):
+    try:
+        return _otherlib().book(book_id)
+    except KeyError:
+        raise HTTPException(404, "That book isn't in the library")
+
+
+@app.get("/api/otherlibrary/inside", dependencies=[Depends(user)])
+def get_otherlibrary_inside(q: str = "", book: int | None = None, offset: int = 0):
+    """Search inside its books (booktext.py): the books whose passages answer best, a few passages each;
+    with `book`, every passage in that one, in order."""
+    from . import booktext
+    _otherlib()
+    try:
+        r = booktext.search(q, book=book, offset=max(0, offset))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    r["inside"] = booktext.status()
+    return r
+
+
+@app.get("/api/otherlibrary/passage/{part}", dependencies=[Depends(user)])
+def get_otherlibrary_passage(part: int, q: str = "", before: int = 1, after: int = 1):
+    """A passage and the ones around it (`before`, `after`: how many), the words of `q` marked."""
+    from . import booktext
+    _otherlib()
+    try:
+        return booktext.passage(part, q, max(0, min(5, before)), max(0, min(5, after)))
+    except KeyError:
+        raise HTTPException(404, "That passage isn't in the index any more")
 
 
 @app.post("/api/otherlibrary/add", dependencies=[Depends(user)])
