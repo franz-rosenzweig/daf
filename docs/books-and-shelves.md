@@ -19,7 +19,7 @@ Putting a fourth book on asks "Which one steps off?", which is the whole point: 
 
 **Public domain**, another side of Add a book, searches Standard Ebooks and Project Gutenberg together, for the classics and anything old enough to be free. Standard Ebooks comes first, since its editions are proofread and typeset; a Gutenberg result that's the same book is left out. **Add** puts the book's EPUB straight into Calibre, the way a dropped EPUB goes, and it shows up in Books once Calibre has filed it, ready to read in Daf or send to the Kindle. A book Calibre has already says **Open** instead; one that looks like a book I have asks before adding another edition.
 
-**Another Calibre library** on the same server can be one more side of Add a book, for a big collection I don't want mixed in with my own shelves. I put its folder in `DAF_OTHER_LIBRARY` (in Daf's environment or its `daf.env`), and it shows up under the folder's name. It searches titles, authors and tags, and **Add** copies the book's EPUB, or its PDF when that's all there is, into my own library. Daf only reads the other one.
+**Another Calibre library** on the same server can be one more side of Add a book, for a big collection I don't want mixed in with my own shelves. I put its folder in `DAF_OTHER_LIBRARY` (in Daf's environment or its `daf.env`), and it shows up under the folder's name. It searches titles, authors and tags, and **Add** copies the book's EPUB, or its PDF when that's all there is, into my own library. Daf only reads the other one. It also gets a page of its own under Books, which is further down, in [The other library](#the-other-library).
 
 **Shelfmark** is there too. In Universal mode it searches the book metadata I've set up in Shelfmark, and picking a book shows the releases Shelfmark can get. In Direct mode the results are releases already, with **Download** right beside them. Format, language, size and source show either way. **Download** puts the one I pick in Shelfmark's queue. It lands in the same Calibre import folder as a dropped EPUB, so it comes into Books ready to read, with Shelfmark still handling the sources and the download itself. A book Calibre has already says **Open**.
 
@@ -57,6 +57,18 @@ In All books, dragging a row that's one of the chosen ones carries every chosen 
 ## Searching my books
 
 The magnifying glass at the top of **Books** opens a search right in the bar. It finds a book by its title, its author, its series in Calibre or the name of a shelf it's on, so "craft" brings up everything on my Craft shelf. Each result says its series and its shelves, with **Read** when Daf has the file. A shelf's own page has the same search for the books on it. × clears it, and Esc, the arrow or the phone's Back closes it.
+
+## The other library
+
+When `DAF_OTHER_LIBRARY` names another Calibre library, that library gets a page of its own under Books, next to All Books, called by its folder's name. Its books never mix into my shelves or into All Books, and Daf never changes anything in it. A book from it only becomes mine when I press **Add to my books**.
+
+The page starts with the library's tags. A tag written as a path, like "The Industrial Age / Britain / The Victorians", turns into a group, so I can go from an age to a country to a period and see the covers on each. The tags that aren't paths, like a publisher's series, sit together at the end, and **All** shows every book. A list sorts by author, by title or by when the book came into the library.
+
+The search at the top looks inside the books, not just at their titles. Daf reads every EPUB in the library, and every PDF that has words in it, and keeps their text in an index of its own, so a search through thousands of books comes back in a moment. It brings up the books where the words come up most, with a few passages from each and the words marked. Quotes keep words together as a phrase, a star finds every word that starts that way ("chivalr*"), and a minus leaves a word out ("love -god"). Accents don't matter, so "corazon" finds "corazón". **Titles** turns the same box into a search of titles, authors and tags.
+
+Pressing a passage opens it with the text around it, and **Earlier** and **Later** keep reading in the book. If I already have the book, **Open at this passage** opens my copy right there, an EPUB at the words and a PDF at the page. If I don't, **Add to my books** puts it into my library the same way Add a book does, and once Calibre has filed it, a few seconds later, the button becomes **Open at this passage**. Pressing a book opens its details, its tags and its description, with a search inside just that book.
+
+Reading the whole library takes a few hours the first time, most of it the PDFs, and until it's done the page says how far it has got. After that Daf only reads the books that are new or changed. A scanned PDF with no words in it can't be searched, and its sheet says so.
 
 ## Shelves and Hardcover lists
 

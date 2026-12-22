@@ -31,7 +31,7 @@ L.frame = () => {
 
 // The tabs and each one's pages: [label, [[hash, label], …]]. A page that can be pinned shows only while
 // it is (Preferences → Sidebar's list, settings nav_pins).
-const OWNS = { today: ['today'], recents: ['recents'], books: ['books', 'book', 'shelf'], catalog: ['catalog'], onpaper: ['onpaper'], manga: ['manga', 'mread'], torah: ['torah'],
+const OWNS = { today: ['today'], recents: ['recents'], books: ['books', 'book', 'shelf'], catalog: ['catalog'], otherlibrary: ['otherlibrary'], onpaper: ['onpaper'], manga: ['manga', 'mread'], torah: ['torah'],
   library: ['library', 'view'], 'library/starred': [], edition: ['edition'], feed: ['feed', 'feeds'],
   highlights: ['highlights'], review: ['review'], paper: ['paper'], learn: ['learn'], podcasts: ['podcasts'], recovery: ['recovery'] };
 // Listen's pages are the Podcasts screen's own (podcasts.js CATS): a show is under Shows, one of
@@ -53,7 +53,7 @@ function tabs(){
   const ed = d && d.edition && (d.edition.on || d.edition.total);
   return [
     ['Today', [['today', 'Today'], ed && ['edition', 'Edition'], ['recents', 'Recents'], pin('recovery') && ['recovery', 'Recovery']]],
-    ['Books', [['books', 'Books'], ['catalog', 'All Books'], pin('onpaper') && ['onpaper', 'On paper'], pin('manga') && ['manga', 'Manga'], pin('torah') && ['torah', 'Torah']]],
+    ['Books', [['books', 'Books'], ['catalog', 'All Books'], d && d.other_library && ['otherlibrary', d.other_library], pin('onpaper') && ['onpaper', 'On paper'], pin('manga') && ['manga', 'Manga'], pin('torah') && ['torah', 'Torah']]],
     ['Library', [['library', 'Library'], pin('shortlist') && ['library/starred', 'Shortlist']]],
     ['Feed', [['feed', 'Feed']]],
     ['Learn', [['learn', 'Areas'], C.Learn && C.Learn.courses && ['learn/courses', 'Courses'], ['highlights', 'Highlights'], ['review', 'Review'], pin('paper') && ['paper', 'Paper pages']]],

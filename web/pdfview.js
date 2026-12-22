@@ -47,9 +47,10 @@ const IC = {
 C.views.pdf = async args => {
   const book = args[0] === 'book' && args.length > 1; if (book) args = args.slice(1);
   const last = args[args.length - 1] || '', hl = last.startsWith('hl:') && args.length > 1 ? decodeURIComponent(last.slice(3)) : null;
-  const id = decodeURIComponent((hl ? args.slice(0, -1) : args).join('/'));
+  const pg = /^pg:(\d{1,5})$/.exec(args.length > 1 ? last : '');      // pg:<n>: open at that page (the other library's search, otherlib.js)
+  const id = decodeURIComponent((hl || pg ? args.slice(0, -1) : args).join('/'));
   H.active = ACT;
-  if (P.id === id && P.pdf && $('#pdfpages')) { if (hl) goToHl(hl); return; }
+  if (P.id === id && P.pdf && $('#pdfpages')) { if (hl) goToHl(hl); else if (pg) scrollToPage(Math.min(+pg[1], P.pdf.numPages)); return; }
   close();
   P.id = id; P.src = (book ? SRC.book : SRC.doc)(id);
   V.grid = false;
@@ -67,6 +68,7 @@ C.views.pdf = async args => {
   look();
   try { P.d = await api(P.src.meta); } catch(e){ $('#pdfpages').innerHTML = '<p class="mute" style="padding:24px">' + esc(e.message) + '</p>'; return; }
   if (P.id !== id) return;
+  if (book && P.d.format && P.d.format !== 'PDF') { location.replace('#ebook/' + encodeURIComponent(id)); return; }     // my copy is an EPUB after all
   $('#ptitle').textContent = P.d.title || 'PDF';
   try {
     P.pdf = await pdfjs.getDocument({ url: P.src.file, withCredentials: true,
@@ -79,7 +81,7 @@ C.views.pdf = async args => {
   if (P.labels && P.labels.every((l, i) => !l || l === String(i + 1))) P.labels = null;     // the same as the page numbers: nothing to show
   // a book's place is kept in Daf for every device ("pdf:<page>"); a document's page on this one
   const kept = book && P.d.position && /^pdf:(\d+)/.exec(P.d.position.cfi || '');
-  const at = hl ? null : kept ? +kept[1] : store.get('pdfPage.' + id, 0);
+  const at = hl ? null : pg ? +pg[1] : kept ? +kept[1] : store.get('pdfPage.' + id, 0);
   if (at > 1) P.page = Math.min(at, P.pdf.numPages);
   if (V.side && wide()) place(true);                 // the side panel beside the pages from the start, where there's room
   await layout();

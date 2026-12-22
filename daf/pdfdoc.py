@@ -90,6 +90,34 @@ def _paragraphs(text):
     return [p for p in paras if len(p) > 1]
 
 
+def _norm(t):
+    return re.sub(r"\d+", "#", t.lower()).strip()
+
+
+def _furniture(raw):
+    """Running heads and feet: the same first or last lines (numbers aside) on many pages."""
+    counts = {}
+    for lines in raw:
+        ne = [l for l in lines if l.strip()]
+        for t in {_norm(l) for l in ne[:2] + ne[-2:]}:
+            counts[t] = counts.get(t, 0) + 1
+    return {t for t, n in counts.items() if t and n >= max(3, len(raw) * 0.4) and len(t) < 160}
+
+
+def page_paragraphs(raw):
+    """Each page's lines (pypdf's) → [(page number, [paragraphs])] for the pages with any, without
+    the running heads and feet. Also what booktext.py indexes a PDF by."""
+    furniture = _furniture(raw)
+    out = []
+    for i, lines in enumerate(raw, 1):
+        ne = [j for j, l in enumerate(lines) if l.strip()]
+        edge = set(ne[:2] + ne[-2:])
+        paras = _paragraphs("\n".join(l for j, l in enumerate(lines) if not (j in edge and _norm(l) in furniture)))
+        if paras:
+            out.append((i, paras))
+    return out
+
+
 def build(conn, doc_id):
     from pypdf import PdfReader
     p = download(conn, doc_id)
@@ -100,21 +128,9 @@ def build(conn, doc_id):
             raw.append([l for l in (page.extract_text() or "").splitlines()])
         except Exception:  # noqa: BLE001 - one bad page shouldn't lose the rest
             raw.append([])
-    # Running heads and feet: the same first or last lines (numbers aside) on many pages.
-    norm = lambda t: re.sub(r"\d+", "#", t.lower()).strip()
-    counts = {}
-    for lines in raw:
-        ne = [l for l in lines if l.strip()]
-        for t in {norm(l) for l in ne[:2] + ne[-2:]}:
-            counts[t] = counts.get(t, 0) + 1
-    furniture = {t for t, n in counts.items() if t and n >= max(3, len(raw) * 0.4) and len(t) < 160}
+    furniture, norm = _furniture(raw), _norm
     blocks = []
-    for i, lines in enumerate(raw, 1):
-        ne = [j for j, l in enumerate(lines) if l.strip()]
-        edge = set(ne[:2] + ne[-2:])
-        paras = _paragraphs("\n".join(l for j, l in enumerate(lines) if not (j in edge and norm(l) in furniture)))
-        if not paras:
-            continue
+    for i, paras in page_paragraphs(raw):
         blocks.append({"t": "pg", "h": str(i), "x": "", "pg": i})
         for para in paras:
             blocks.append({"t": "p", "h": html.escape(para, quote=False), "x": para, "pg": i})

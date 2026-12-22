@@ -1,0 +1,70 @@
+/* The other library's shelf and its search inside (otherlib.js). */
+.page.ol{gap:18px}
+.olsearch{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.olsearch .olq{flex:1 1 260px;min-width:0;font-size:16px;padding:11px 14px;border-radius:12px}
+.olsearch .olmode{flex:0 0 auto;grid-auto-columns:auto}
+.olsearch .olmode button{padding:9px 14px;white-space:nowrap}
+#olstate:empty,.olsum:empty{display:none}
+#olstate{margin-top:-8px}
+.olsum{margin:0 0 10px}
+
+.olgroup .cardh h2{font-size:17px}
+.olkids{display:flex;flex-wrap:wrap;gap:7px}
+.olkids[hidden]{display:none}
+.olchip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;min-height:32px;border-radius:999px;border:1px solid var(--line-2);background:var(--bg);color:var(--fg);font-size:13.5px;text-decoration:none}
+.olchip:hover{border-color:var(--accent)}
+.olchip .mute{font-size:12px}
+.olcrumbs{color:var(--fg-2)}
+.olcrumbs a{color:inherit}
+.olsort{width:auto;padding:6px 10px;font-size:13.5px}
+
+.olcard{background:none;border:0;padding:0;font:inherit;text-align:left;cursor:pointer}
+.olhave{color:var(--accent-2,var(--accent))}
+
+/* the passages found */
+.olbooks{display:flex;flex-direction:column;gap:14px}
+.olbook{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+html[data-look="2"] .olbook{background:var(--l2-card);border-color:rgba(0,0,0,.05);border-radius:18px;box-shadow:var(--l2-lift)}
+.olbhead{display:flex;gap:12px;align-items:center;background:none;border:0;padding:0 0 6px;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0}
+.olbhead .cv{flex:0 0 auto}
+.olbt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.olbt b{font-size:15px;line-height:1.25}
+.olhit{display:flex;flex-direction:column;gap:3px;background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+.olhit:hover .olsnip{color:var(--fg)}
+.olsnip{font-family:var(--read,var(--serif));font-size:15px;line-height:1.5;color:var(--fg-2)}
+.olwhere{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+mark.olm{background:var(--hl-yellow,#fde68a);color:inherit;border-radius:2px;padding:0 1px;box-shadow:inset 0 -2px 0 var(--hl-yellow-line,transparent)}
+.olall{align-self:flex-start;margin-top:4px}
+#olres > .btn{margin-top:12px}
+
+/* the sheets: a book, a passage */
+.modal.olsh{width:min(660px,calc(100vw - 32px));top:7vh;max-height:86vh;overflow:auto;gap:12px}
+.olbk{display:flex;gap:16px;align-items:flex-start}
+.olbk .cv.lg{flex:0 0 auto;width:104px;height:auto;aspect-ratio:2/3;object-fit:cover}
+.olbkt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.olbkt h2{margin:0;font-size:20px;line-height:1.2}
+.olacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.oldesc{font-size:14.5px;line-height:1.55;color:var(--fg-2);max-height:13em;overflow:auto}
+.oldesc p{margin:0 0 .6em}
+.olin{display:flex;flex-direction:column;gap:6px}
+.olin .olhit{border-top-color:var(--line)}
+.olph .olbhead{padding:0}
+.oltext{overflow:auto;max-height:58vh;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 4px}
+.olpart{font-family:var(--read,var(--serif));font-size:16.5px;line-height:1.6;color:var(--fg-2)}
+.olpart.hit{color:var(--fg)}
+.olpart p{margin:0 0 .55em}
+.olpart .olwhere{font-family:var(--ui);margin:6px 0 8px}
+.olnear{display:block;margin:4px auto 10px}
+.modal.olsh .pacts{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+
+@media (hover:none) and (pointer:coarse){
+  .olchip{min-height:38px;padding:0 14px}
+  .olsearch .olmode button{min-height:44px}
+  .olnear{min-height:40px}
+}
+@media (max-width:600px){
+  .olsearch .olmode{flex:1 1 100%}
+  .modal.olsh{left:0;right:0;top:auto;bottom:0;transform:none;width:100%;max-height:88vh;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom,0px))}
+  .oltext{max-height:56vh}
+  .olbk .cv.lg{width:84px}
+}
