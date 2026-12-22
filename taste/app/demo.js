@@ -105,6 +105,11 @@ function fresh(){
     d.reviewDays[day] = { ids: [id], done: { [id]: 'keep' } };
     d.rs[id] = Object.assign(d.rs[id] || { user_note: null, tags: null, fav: null }, { status: 'kept', interval: 4, due: addDays(day, 4), reviews: 1, last: day });
   });
+  d.paper = {};                                                            // a paper copy being read, with last night's sitting (onpaper.js)
+  for (const b of SEED.books.filter(b => b.paper)) {
+    const x = b.paper; d.paper[b.id] = { added: back(x.days + 9, 20, 0), reading: true, total: x.total || null, finished: null };
+    d.sessions.push({ source: 'paper', item: b.id, title: b.title, start: back(x.days, 20, 40), seconds: x.minutes * 60, note: null, pages: x.page - x.from, page_from: x.from, page_to: x.page });
+  }
   d.shelves['read-again'] = { id: 'read-again', name: 'Read again', created: back(20, 12), books: [{ book_id: 'cal:1', added: back(20, 12) }, { book_id: 'cal:2', added: back(19, 12) }] };
   return d;
 }
@@ -811,11 +816,19 @@ on('GET', '/api/books', () => {
   const reading = Object.values(db.books).filter(b => b.status === 'reading' || lastRead(b) || b.audio_pct != null).sort((a, b) => (lastRead(b) || 0) - (lastRead(a) || 0));
   return { nightstand: standBooks().map(b => Object.assign(bookCard(b), { highlights: hl(b.id), readable: readable(b.id) })), suggested: [],
     others: reading.filter(b => !stand.has(b.id)).map(b => Object.assign(bookCard(b), { highlights: hl(b.id), readable: readable(b.id) })),
-    marked_reading: reading.filter(b => b.status === 'reading').length, manga: 0 };
+    marked_reading: reading.filter(b => b.status === 'reading').length, manga: 0,
+    paper: paperCards().filter(c => c.paper.reading), paper_count: Object.keys(paperAll()).length };
 });
 on('PUT', '/api/nightstand', (p, q, b) => {
   const ids = (b.ids || []).filter(i => typeof i === 'string'); if (ids.length > 3) throw err(400, 'Three books at most. Take one off first.');
   db.settings.nightstand = ids.filter(i => db.books[i]); save(); return { nightstand: db.settings.nightstand };
+});
+// (before /api/books/:id, which would take 'search' for a book's id)
+on('GET', '/api/books/search', (p, q) => {
+  const words = String(q.get('q') || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 12);
+  if (!words.length) return { books: [] };
+  return { books: Object.values(db.books).filter(b => words.every(w => (b.title + ' ' + (b.author || '')).toLowerCase().includes(w)))
+    .map(b => Object.assign(bookCard(b), { readable: readable(b.id), highlights: hlCount(b.id), shelves: [], series: null })) };
 });
 on('GET', '/api/books/:id', p => {
   const b = db.books[p[0]]; if (!b) throw err(404, 'No such book');
@@ -823,7 +836,7 @@ on('GET', '/api/books/:id', p => {
   return Object.assign(bookCard(b), { private: false, minutes_kindle: Math.round(sessionsOnBook(b.id, 'kindle') / 60),
     highlights: liveHls().filter(h => h.book_id === b.id).map(row).sort((a, c) => c.created - a.created), notes: db.notes.filter(n => n.book_id === b.id).sort((a, c) => c.created - a.created),
     bookmarks: [], on_nightstand: (db.settings.nightstand || []).includes(b.id), readable: readable(b.id), daf_position: pos ? { fraction: pos.fraction, chapter: pos.chapter, updated: pos.updated } : null,
-    stats: bookStats(b.id, b.progress, pos ? pos.fraction : null), review_freq: db.freq[b.id] || 'normal', shelves: Object.values(db.shelves).filter(s => s.books.some(x => x.book_id === b.id)).map(s => s.id) });
+    stats: bookStats(b.id, b.progress, pos ? pos.fraction : null), review_freq: db.freq[b.id] || 'normal', paper: paperInfo(b.id), shelves: Object.values(db.shelves).filter(s => s.books.some(x => x.book_id === b.id)).map(s => s.id) });
 });
 function sessionsOnBook(id, src){ let n = 0; const t = todayIso(); for (let i = 0; i < 400; i++) for (const s of sessionsOn(addDays(t, -i))) if (s.item === id && (!src || s.source === src)) n += s.seconds; return n; }
 on('PUT', '/api/books/:id/review', (p, q, b) => { if (!['more', 'normal', 'less', 'never'].includes(b.freq)) throw err(400, 'more, normal, less or never'); if (b.freq === 'normal') delete db.freq[p[0]]; else db.freq[p[0]] = b.freq; save(); return { freq: b.freq }; });
@@ -916,12 +929,54 @@ on('POST', '/api/docs/:id/ask', () => { throw err(503, 'Ask is Claude on Daf’s
 on('POST', '/api/ebooks/:id/ask', () => { throw err(503, 'Ask is Claude on Daf’s server, so it isn’t in this demo.'); });
 on('GET', '/api/search', (p, q) => search(q.get('q')));
 on('POST', '/api/paper', (p, q, b) => {
-  const minutes = parseInt(b.minutes, 10), pages = parseInt(b.pages || 0, 10) || 0;
+  const num = v => (v === '' || v == null) ? null : parseInt(v, 10);
+  const a = num(b.from), z = num(b.to), book = String(b.book || '').trim() || null;
+  if ((a == null) !== (z == null)) throw err(400, 'Both pages, from and to');
+  if (a != null && !(a >= 0 && a <= z && z <= 9999)) throw err(400, 'The last page should come after the first');
+  if (book && !db.books[book]) throw err(404, 'No such book');
+  const pages = a != null ? z - a : (parseInt(b.pages || 0, 10) || 0);
+  let minutes = parseInt(b.minutes, 10);
+  if (!minutes && pages) minutes = Math.max(1, Math.round(pages * paperPace()));
   if (!(minutes >= 1 && minutes <= 720)) throw err(400, 'Minutes should be between 1 and 720');
   const t = todayIso(), day = b.shabbat ? addDays(t, -((pyWeekday(t) - 5 + 7) % 7)) : (/^\d{4}-\d\d-\d\d$/.test(b.date || '') ? b.date : t);
   const start = day === t ? nowSec() - minutes * 60 : at(day, 20, 30);
-  db.sessions.push({ source: 'paper', item: null, title: 'Paper', start: Math.max(at(day, 0), start), seconds: minutes * 60, note: String(b.note || '').trim() || null, pages }); save();
-  return { ok: true, date: day, note: 'this browser' };
+  db.sessions.push({ source: 'paper', item: book, title: book ? db.books[book].title : 'Paper', start: Math.max(at(day, 0), start), seconds: minutes * 60,
+    note: String(b.note || '').trim() || null, pages, page_from: a, page_to: z });
+  if (book) { const c = paperCopy(book); c.reading = true; c.finished = null; if (z != null && c.total && z > c.total) c.total = z; }
+  save();
+  return { ok: true, date: day, note: 'this browser', minutes, pages, paper: book ? paperInfo(book) : null };
+});
+/* ---------- books on paper (onpaper.js): this browser's copies, and their sittings among the sessions ---------- */
+const paperAll = () => db.paper || (db.paper = {});
+const paperCopy = id => paperAll()[id] || (paperAll()[id] = { added: nowSec(), reading: false, total: null, finished: null });
+function paperInfo(id){
+  const c = paperAll()[id]; if (!c) return null;
+  let page = null, last = null, minutes = 0;
+  for (const x of db.sessions.filter(x => x.source === 'paper' && x.item === id).sort((u, v) => u.start - v.start)) {
+    minutes += Math.round(x.seconds / 60); if (x.page_to != null) page = x.page_to; last = dayOf(x.start);
+  }
+  return { reading: !!c.reading, total: c.total || null, finished: c.finished || null, added: c.added, page, last_day: last, minutes };
+}
+function paperPace(){
+  const xs = db.sessions.filter(x => x.source === 'paper' && x.pages > 0).slice(-40), pages = xs.reduce((n, x) => n + x.pages, 0);
+  return pages >= 10 ? Math.min(10, Math.max(0.3, Math.round(xs.reduce((n, x) => n + x.seconds / 60, 0) / pages * 100) / 100)) : 2;
+}
+function paperCards(){
+  return Object.keys(paperAll()).filter(id => db.books[id]).map(id => Object.assign(bookCard(db.books[id]), { paper: paperInfo(id), private: false, readable: readable(id) }));
+}
+on('GET', '/api/onpaper', () => {
+  const cards = paperCards();
+  return { reading: cards.filter(c => c.paper.reading).sort((u, v) => (v.paper.last_day || '').localeCompare(u.paper.last_day || '') || v.paper.added - u.paper.added),
+    shelf: cards.filter(c => !c.paper.reading).sort((u, v) => u.title.localeCompare(v.title)), pace: paperPace() };
+});
+on('PUT', '/api/books/:id/paper', (p, q, b) => {
+  if (!db.books[p[0]]) throw err(404, 'No such book');
+  if (b.on === false) { delete paperAll()[p[0]]; save(); return { paper: null }; }
+  const c = paperCopy(p[0]);
+  if (b.total != null) { const n = parseInt(b.total, 10); if (!(n >= 0 && n <= 9999)) throw err(400, 'Pages should be between 0 and 9999'); c.total = n || null; }
+  if (typeof b.reading === 'boolean') { c.reading = b.reading; if (b.reading) c.finished = null; }
+  if (b.finished === true) { c.finished = nowSec(); c.reading = false; }
+  save(); return { paper: paperInfo(p[0]) };
 });
 on('GET', '/api/hardcover', () => ({ connected: false }));
 on('GET', '/api/phone', () => ({ devices: [], nudges: { shown: 0, followed: 0 }, inbox: [] }));

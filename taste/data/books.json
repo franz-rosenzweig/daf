@@ -51,6 +51,7 @@
       "year": "1900", "gutenberg": 1727,
       "description": "Ten years getting home from a war: the Cyclops, Circe, the Sirens, and a wife holding a houseful of suitors off with a loom. Samuel Butler's prose translation, made for people who can't read the Greek.",
       "kindle": null, "audio": { "pct": 26, "note": "3h 10m of 12h 5m" },
+      "paper": {"from": 88, "page": 112, "total": 374, "days": 1, "minutes": 35},
       "nightstand": false,
       "highlights": []
     }

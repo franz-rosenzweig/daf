@@ -130,7 +130,7 @@ DEFAULT_SETTINGS = {
     "instagram": {"from_browser": False},
     "podcasts": {"transcribe": True},                 # transcribe an episode you play or open (episodes.py)
     # the sidebar's Pinned places (web/app.js renderSide), below Today, Review, Library, Books, Feed and Highlights
-    "nav_pins": ["podcasts", "manga", "torah", "recovery", "shortlist"],
+    "nav_pins": ["podcasts", "manga", "torah", "recovery", "shortlist", "onpaper"],
     # Books whose titles contain any of these never appear by name outside Daf's own pages:
     # not in review, the morning message, the nightstand or the Kindle. More live in settings.json.
     "private_titles": ["alcoholics anonymous", "big book", "twelve steps", "twelve and twelve"],
