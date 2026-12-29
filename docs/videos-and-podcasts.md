@@ -98,13 +98,13 @@ They play in Daf's player the same way an episode does, and an audiobook's files
 
 ![An audiobook's page](images/listen-audiobook.webp)
 
-Every audiobook opens to its own page now, which is where I wanted the things Audiobookshelf can do without having to go to Audiobookshelf. On top it has the cover, who wrote it and who reads it, the series and which book it is, and a bar for how far I am with how much is left. Under that are **Play**, **Read along** (when the audiobook is matched to a book in Daf, it starts playing and opens the book, which follows the narrator if it's prepared), **Bookmark**, **Shortlist**, and **⋯** for **Mark as finished** and the book's own page.
+Every audiobook opens to its own page now, which is where I wanted the things Audiobookshelf can do without having to go to Audiobookshelf. On top it has the cover, who wrote it and who reads it, the series and which book it is, and a bar for how far I am with how much is left. Under that are **Play**, **Read along** (when the audiobook is matched to a book in Daf, it starts playing and opens the book, which follows the narrator if it's prepared), **Bookmark**, **Shortlist**, and **⋯** for **Mark as finished**, the book's own page, **The same book as…** and **Not the same book**, for when Daf has paired the audiobook with the wrong book or missed its book (more in [Which audiobook is which book](books-and-shelves.md#which-audiobook-is-which-book)).
 
 Under those are four tabs:
 
 - **Chapters**, each with its length, the ones I've finished marked **Done** and the one I'm in highlighted with how far into it I am. Tapping a chapter plays from its start.
 - **Bookmarks**. **Bookmark** marks where I am right now (the player's place if it's playing, otherwise where Audiobookshelf has me), named after the chapter, and the pencil renames it and the bin deletes it. These are Audiobookshelf's own bookmarks, so they're the same ones its app shows, and they still turn into highlights the way the next section says.
-- **Details**: what Audiobookshelf knows about the book, and **Find details**, which asks one of Audiobookshelf's own match providers (Audible, Google Books, Open Library, iTunes and the rest) and lists what it finds. **Use** on one of them, after asking, writes its details and its cover into Audiobookshelf, the same as Match does there.
+- **Details**: which book in Daf it is (a link to that book's page), what Audiobookshelf knows about the book, and **Find details**, which asks one of Audiobookshelf's own match providers (Audible, Google Books, Open Library, iTunes and the rest) and lists what it finds. **Use** on one of them, after asking, writes its details and its cover into Audiobookshelf, the same as Match does there.
 - **Files**: every file in the book's folder, with its size.
 
 On the side (under everything on the phone) are three small cards. **Player** has the speed with − and +, a **Sleep timer** (Off, 15 min, 30 min or End of chapter, and if nothing's playing yet it starts with the next thing I play), and **Skip**, 10, 15 or 30 seconds, which sets both skip buttons in the player for everything. **This week** is a little bar chart of how long I listened to this book on each of the last seven days. **Collections** has my Audiobookshelf collections as chips, with a check on the ones the book is in; tapping one puts it in or takes it out, and **+ New** makes a new collection with this book in it.
@@ -146,7 +146,7 @@ I send these to my Signal bot, which recognizes a link with `#t=750`, AntennaPod
 
 ## Audiobook bookmarks
 
-Bookmarks in Audiobookshelf work the same way. For each one, Daf transcribes the minute of the audiobook before the bookmark and keeps it as a highlight, shown as "Audiobook" with the time. If you title a bookmark with a sentence instead, that sentence becomes the highlight. Either way, it lands in the book's Notebook in reading order, next to the Kindle's highlights from the same book, and in the daily review.
+Bookmarks in Audiobookshelf work the same way. For each one, Daf transcribes the minute of the audiobook before the bookmark and keeps it as a highlight, shown as "Audiobook" with the time. If you title a bookmark with a sentence instead, that sentence becomes the highlight. Either way, it lands in the book's Notebook in reading order, next to the Kindle's highlights from the same book, and in the daily review. An audiobook that has no book file gets its own book note in the vault once one of its bookmarks has a quote or a name I gave it, the same as a note on it does ([Which audiobook is which book](books-and-shelves.md#which-audiobook-is-which-book)).
 
 Basically, if you hear something worth keeping, mark the spot and keep listening, and the words are waiting for you in Daf afterwards.
 

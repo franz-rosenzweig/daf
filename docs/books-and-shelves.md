@@ -105,6 +105,18 @@ The **Highlights** card lists the book's highlights in reading order, under chap
 
 Some of my books are in Audiobookshelf too, and Daf knows which audiobook is which book. Then the two keep each other's place.
 
+### Which audiobook is which book
+
+Daf pairs them up by itself every time it builds the library. First it goes by the title, the same way it matches the Kindle's copies, with the subtitle, "The" and the punctuation left out, so "Daring Greatly" finds "Daring Greatly: How the Courage to Be Vulnerable…". When that finds nothing, it takes a second look: the same ISBN or ASIN, or the title written another way. That covers a series in front of the title (my Calibre has "The Lord of the Rings, Vol. 2 - The Two Towers", and the audiobook is just "The Two Towers"), "Book 1" or "Unabridged" on the end, "Frankenstein; or, The Modern Prometheus", "&" for "and", and a short list of books that have a different title in the UK and the US, like Harry Potter and the Philosopher's Stone and the Sorcerer's Stone. The second look only counts when the author's name agrees too, because a wrong pair is worse than none.
+
+When it still gets one wrong, or misses one, I set it myself. On the audiobook's page, **⋯** has **The same book as…**, which opens a search of my books (it starts with the audiobook's title already typed in), and picking one pairs them. **Not the same book** takes it apart again, and then the audiobook is a book of its own. The book's page has the same thing in its **Audiobook** card: an audiobook that's a book of its own has **The same book as…** there, and a book with its audiobook has **Not the same book**. Whatever I pick is kept, Daf builds the library again with it right away, and it wins over the automatic pairing from then on. If the book later gets its file in Calibre or its note in the vault, the pairing follows it there.
+
+When an audiobook joins a book, everything it had as a book of its own goes with it: its notes, its bookmarks and the highlights they made. When I take it apart, its bookmarks and their highlights come back with it on the next sync.
+
+An audiobook with no book file still gets a book note in the vault, the same way a highlight in an EPUB makes one. It happens the first time there's something of mine in it: a note on the book, a note on one of its highlights, a bookmark titled with a quote, or a bookmark I named myself. A bookmark that only has its chapter's name, which is what **Bookmark** gives it, isn't enough on its own. The note says `format: audiobook` and has the title without "(Unabridged)", and from then on the audiobook is that note's book. If I pair it with a book that has no note of its own, that book takes the audiobook's note.
+
+### Listening and reading
+
 - **Listen** on the book's page plays the audiobook in Daf's player from where I am in it, and it says how far that is.
 - **Listen from here** starts it where I'm reading instead: in Daf or on the Kindle, whichever I read last. In the book itself, the **…** menu has **The audiobook from here**, for the page I'm on.
 - When I open the book after listening, Daf says "In the audiobook you're at" and the chapter, with **Go there** and **Stay here**, the same way it offers the Kindle's page. The Kindle asks the same when I open the book there ([The Kindle](kindle.md#your-place-both-ways)).

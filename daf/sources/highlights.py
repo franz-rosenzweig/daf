@@ -232,7 +232,16 @@ def import_all(conn, settings):
                  f"({','.join('?' * len(seen_epubs))}))", (now, *seen_epubs))
     on_docs.finish()
 
-    # Audiobookshelf bookmarks.
+    audiobook_bookmarks(conn, now)
+    return len(rows)
+
+
+def audiobook_bookmarks(conn, now=None):
+    """Audiobookshelf's bookmarks: audio_bookmarks, and the highlights they are (a title that's a sentence
+    is a quote typed while listening; the others become one when media.py transcribes their minute). They
+    belong to the book the audiobook is now (book_keys), so when it's paired with another book, or
+    unpaired, by hand or by a new match, its bookmarks and their highlights go with it."""
+    now = now or int(time.time())
     try:
         a = read_only(config.ABS_DB)
         try:
@@ -251,19 +260,26 @@ def import_all(conn, settings):
             conn.execute("INSERT INTO audio_bookmarks (id, book_id, title, at, created) VALUES (?, ?, ?, ?, ?) "
                          "ON CONFLICT(id) DO UPDATE SET book_id = excluded.book_id, title = excluded.title, at = excluded.at",
                          (bmid, bid, title, bm.get("time"), created))
-            # A bookmark whose title is a sentence is a quote typed while listening: a highlight.
+            if bid:                                    # its transcribed minute goes where the audiobook went
+                conn.execute("UPDATE highlights SET book_id = ? WHERE id = ? AND book_id IS NOT ?",
+                             (bid, "abm" + hashlib.sha1(bmid.encode()).hexdigest()[:16], bid))
+            # A bookmark whose title is a sentence is a quote typed while listening: a highlight. The one it
+            # was under the audiobook's earlier book (its id has that book in it) moves rather than doubles.
             if bid and len(title) >= 25 and " " in title:
                 hid = _hid("a", bid, title)
+                was = conn.execute("SELECT id FROM highlights WHERE source = 'audiobookshelf' AND id NOT LIKE 'abm%' AND id != ? "
+                                   "AND text = ? AND json_valid(pos) AND json_extract(pos, '$.t') = ?", (hid, title, bm.get("time"))).fetchone()
+                if was and not conn.execute("SELECT 1 FROM highlights WHERE id = ?", (hid,)).fetchone():
+                    hid = was[0]
                 conn.execute(
                     "INSERT INTO highlights (id, book_id, source, text, note, chapter, page, created, pos, seen, deleted) "
                     "VALUES (?, ?, 'audiobookshelf', ?, NULL, NULL, NULL, ?, ?, ?, 0) "
-                    "ON CONFLICT(id) DO UPDATE SET seen = excluded.seen, deleted = 0, pos = excluded.pos",
+                    "ON CONFLICT(id) DO UPDATE SET book_id = excluded.book_id, seen = excluded.seen, deleted = 0, pos = excluded.pos",
                     (hid, bid, title, created, json.dumps({"t": bm.get("time")}), now))
         if row is not None:
             if present:
                 conn.execute(f"DELETE FROM audio_bookmarks WHERE id NOT IN ({','.join('?' * len(present))})", present)
             else:
                 conn.execute("DELETE FROM audio_bookmarks")
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - no Audiobookshelf here, or its database away: next time
         pass
-    return len(rows)

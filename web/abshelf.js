@@ -5,9 +5,11 @@
                                           with their covers fanned
    #podcasts/audiobooks/in/<by>/<name>    one series (in its order), author, narrator or collection
    #podcasts/audiobooks/<item>            an audiobook: Play, Read along (its book in Daf), Bookmark;
-                                          its Chapters, Bookmarks, Details (Find details from ABS's own
-                                          match providers, and Use) and Files; the player's speed, sleep
-                                          timer and skip; the last seven days' listening; its collections
+                                          its Chapters, Bookmarks, Details (the book it is, Find details
+                                          from ABS's own match providers, and Use) and Files; the player's
+                                          speed, sleep timer and skip; the last seven days' listening; its
+                                          collections; ⋯ The same book as… / Not the same book (which
+                                          book in Daf it is: audiobooks.js A.pair, bookpairs.py)
 
    What you keep is kept in Audiobookshelf itself, through the API its own apps use (bookmarks,
    collections, finished, details), so they see it too. The speed, the sleep timer and the skip are the
@@ -168,7 +170,8 @@ function rows(b){
     ['Series', (b.series || []).map(s => s.name + (s.seq ? ' #' + s.seq : '')).join(', ')], ['Year', b.year], ['Publisher', b.publisher],
     ['Genres', (b.genres || []).join(', ')], ['Language', b.language], ['ISBN', b.isbn], ['ASIN', b.asin]].filter(r => r[1]);
   const provs = X.providers || [{ value: pref('absProvider', 'audible'), text: '…' }];
-  return '<dl class="abdl">' + d.map(r => '<div><dt>' + r[0] + '</dt><dd dir="auto">' + esc(r[1]) + '</dd></div>').join('') + '</dl>' +
+  return '<dl class="abdl">' + (b.paired ? '<div><dt>Book</dt><dd dir="auto"><a href="#book/' + esc(enc(b.paired.id)) + '">' + esc(b.paired.title) + '</a></dd></div>' : '') +
+    d.map(r => '<div><dt>' + r[0] + '</dt><dd dir="auto">' + esc(r[1]) + '</dd></div>').join('') + '</dl>' +
     (b.description ? '<p class="pcdesc abdesc" dir="auto">' + esc(b.description) + '</p>' : '') +
     '<div class="abfind"><select class="field" id="abprov" aria-label="Where to look">' + provs.map(p => '<option value="' + esc(p.value) + '"' + (p.value === pref('absProvider', 'audible') ? ' selected' : '') + '>' + esc(p.text) + '</option>').join('') + '</select>' +
     '<button class="btn" data-ab="find">Find details</button></div>' +
@@ -216,7 +219,8 @@ const shelfChanged = () => { X.x = null; window.dispatchEvent(new CustomEvent('d
 function more(btn){
   const b = X.page, p = $('#pop'), r = btn.getBoundingClientRect();
   p.innerHTML = '<div class="menu"><button data-ab="finished">' + (b.done ? 'Mark as not finished' : 'Mark as finished') + '</button>' +
-    (b.book ? '<a href="#book/' + enc(b.book) + '" data-ab="close">The book’s page</a>' : '') + '</div>';
+    (b.book ? '<a href="#book/' + enc(b.book) + '" data-ab="close">The book’s page</a>' : '') +
+    '<button data-ab="pairpick">The same book as…</button>' + (b.paired ? '<button data-ab="unpair">Not the same book</button>' : '') + '</div>';
   p.hidden = false; p.style.right = 'auto'; p.style.bottom = 'auto';
   p.style.left = Math.max(8, Math.min(r.left, innerWidth - p.offsetWidth - 8)) + 'px';
   p.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - p.offsetHeight - 8)) + 'px';
@@ -258,6 +262,14 @@ document.addEventListener('click', async e => {
       $('#pop').hidden = true;
       await post('finished', { on: !b.done }); shelfChanged();
       toast(b.done ? 'Not finished' : 'Finished'); await book(b.item);
+    }
+    else if (a === 'pairpick') {
+      $('#pop').hidden = true;
+      A.pairSheet(b.item, b.title, b.paired ? b.paired.id : null, async () => { shelfChanged(); if (X.item === b.item) await book(b.item); });
+    }
+    else if (a === 'unpair') {
+      $('#pop').hidden = true;
+      await A.pair(b.item, null); shelfChanged(); if (X.item === b.item) await book(b.item);
     }
     else if (a === 'slower' || a === 'faster') { const r = Pl.setRate(Pl.rate() + (a === 'faster' ? 0.1 : -0.1)); $('#abrate').textContent = (Math.round(r * 10) / 10).toFixed(1) + '×'; }
     else if (a === 'sleep') { X.sleepPick = +t.dataset.v; Pl.setSleep(+t.dataset.v); $('#abside').innerHTML = side(b); }

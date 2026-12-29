@@ -99,21 +99,79 @@ def _existing_entries(region_text):
 
 
 def new_book_note(conn, b):
-    """A minimal book note, for a paper book that had none (the Hardcover import fills the rest)."""
-    name = _clip_name(f"📚 {b['title'].split(':')[0]}" + (f" ({b['author']})" if b["author"] else ""))
+    """A minimal book note, for a paper book or an audiobook that had none (the Hardcover import fills
+    the rest). An audiobook's says `format: audiobook`, under its title without "(Unabridged)", so the
+    next library rebuild finds the audiobook's note by that title."""
+    from .library import clean_title
+    audio = str(b["id"]).startswith("abs:")
+    title = clean_title(b["title"]) if audio else b["title"]
+    name = _clip_name(f"📚 {title.split(':')[0]}" + (f" ({b['author']})" if b["author"] else ""))
     rel = f"Reference/books/{name}.md"
     if (config.VAULT / rel).exists():
         conn.execute("UPDATE books SET vault_path = ? WHERE id = ?", (rel, b["id"]))
         return rel
     now = datetime.now().strftime("%Y-%m-%dT%H:%M")
+    status = "read" if audio and (b["audio_pct"] or 0) >= 100 else "reading"
     (config.VAULT / "Reference" / "books").mkdir(parents=True, exist_ok=True)
     (config.VAULT / rel).write_text(
-        "---\ntype: book\n" f"title: {_yaml(b['title'])}\nauthor: {_yaml(b['author'])}\n"
+        "---\ntype: book\n" f"title: {_yaml(title)}\nauthor: {_yaml(b['author'])}\n"
         'categories: "[[Books]]"\ntags:\n  - books\n  - references\n'
-        f"created: {now}\nstatus: reading\nformat: paper\ndatasource: daf\n---\n"
-        f"# {' '.join(b['title'].split())}\n\n", encoding="utf-8")
+        f"created: {now}\nstatus: {status}\nformat: {'audiobook' if audio else 'paper'}\ndatasource: daf\n---\n"
+        f"# {' '.join(title.split())}\n\n", encoding="utf-8")
     conn.execute("UPDATE books SET vault_path = ? WHERE id = ?", (rel, b["id"]))
     return rel
+
+
+# An audiobook bookmark's own name that isn't words of mine: the default ones, and a chapter's name
+# (Daf's Bookmark names it after the chapter it's in).
+_PLAIN_MARK = re.compile(r"^(?:pause|bookmark|audiobookmark|chapter\s*\w*|part\s*\w*|track\s*\w*|\d+)$", re.I)
+
+
+def _audiobook_has_words(conn, book_id):
+    """Whether an audiobook that is a book of its own (abs:<item>) has something of mine in it worth a
+    vault note: a reading note, a note on one of its highlights, a quote typed as a bookmark's title, or
+    a bookmark I named (not after its chapter)."""
+    if conn.execute("SELECT 1 FROM reading_notes WHERE book_id = ? LIMIT 1", (book_id,)).fetchone():
+        return True
+    if conn.execute("SELECT 1 FROM highlights h JOIN review_state s ON s.hl_id = h.id WHERE h.book_id = ? AND h.deleted = 0 "
+                    "AND s.user_note IS NOT NULL AND trim(s.user_note) != '' LIMIT 1", (book_id,)).fetchone():
+        return True
+    chapters = _abs_chapters(book_id[4:])
+    for r in conn.execute("SELECT id, note, pos FROM highlights WHERE book_id = ? AND source = 'audiobookshelf' AND deleted = 0", (book_id,)):
+        if not r["id"].startswith("abm"):
+            return True                       # the bookmark's title was the quote
+        note = (r["note"] or "").strip()
+        if not note or _PLAIN_MARK.match(note):
+            continue
+        try:
+            t = float(json.loads(r["pos"]).get("t"))
+        except (TypeError, ValueError, AttributeError):
+            t = None
+        if t is None or note.lower() != _chapter_at(chapters, t).lower():
+            return True
+    return False
+
+
+def _abs_chapters(item):
+    """An audiobook's chapters from Audiobookshelf's database: [(start, title)]."""
+    from .db import read_only
+    try:
+        a = read_only(config.ABS_DB)
+        try:
+            r = a.execute("SELECT b.chapters FROM libraryItems li JOIN books b ON b.id = li.mediaId WHERE li.id = ?", (item,)).fetchone()
+        finally:
+            a.close()
+        return sorted((float(c.get("start") or 0), c.get("title") or "") for c in json.loads(r[0] or "[]")) if r else []
+    except Exception:  # noqa: BLE001 - no chapters: only a default name is plain
+        return []
+
+
+def _chapter_at(chapters, t):
+    name = ""
+    for start, title in chapters:
+        if start <= t + 0.5:
+            name = title
+    return name
 
 
 def write_book(conn, settings, book_id, create=False):
@@ -123,6 +181,10 @@ def write_book(conn, settings, book_id, create=False):
     if not b:
         return "no such book"
     if not b["vault_path"] or not (config.VAULT / b["vault_path"]).exists():
+        # An audiobook with no book file: its note comes with the first thing of mine in it, the way a
+        # highlight in an EPUB makes one (ebooks.py).
+        if not create and book_id.startswith("abs:") and b["kind"] == "book" and not b["private"]:
+            create = _audiobook_has_words(conn, book_id)
         if not create or b["kind"] != "book" or b["private"]:
             return "no vault note"
         new_book_note(conn, b)

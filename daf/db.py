@@ -230,6 +230,8 @@ CREATE TABLE IF NOT EXISTS cards (           -- flashcards made from highlights 
 CREATE TABLE IF NOT EXISTS book_adds (       -- books added from Daf's Add a book (Hardcover), shown until a note or Calibre has them
   hc_id INTEGER PRIMARY KEY, title TEXT NOT NULL, author TEXT, cover TEXT, isbn TEXT, year INTEGER,
   status INTEGER, created INTEGER NOT NULL, kindle_shelf TEXT);
+CREATE TABLE IF NOT EXISTS book_pairs (      -- an audiobook paired with a book by hand (bookpairs.py); book_id NULL: a book of its own
+  key TEXT PRIMARY KEY, book_id TEXT, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS book_files (      -- a book file sent from Daf for one of its books, until Calibre has it (importer.py)
   name TEXT PRIMARY KEY, hc_id INTEGER, book_id TEXT, title TEXT, author TEXT, created INTEGER NOT NULL,
   cal_id INTEGER, kindle_shelf TEXT, error TEXT);
