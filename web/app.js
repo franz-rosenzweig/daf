@@ -814,7 +814,15 @@ async function renderBook(id, hl){
   if (b.kind === 'book' && !b.private) h += '<section class="card hcsec" id="hcsec"><div class="cardh"><h2>Hardcover</h2></div><span class="mute tiny">Asking Hardcover…</span></section>';
   h += '<section class="card"><div class="cardh"><h2>A note on this book</h2></div><div style="display:flex;gap:8px;flex-wrap:wrap"><input class="field" id="bnote" placeholder="Note" style="flex:1 1 260px"><button class="btn primary" data-act="booknote" data-id="' + esc(b.id) + '">Save</button></div>' +
     (b.notes.length ? '<div class="sess">' + b.notes.map(n => '<div class="nrow"><span class="mute tiny">' + epochDate(n.created) + (n.page ? ' · page ' + n.page : '') + ' · ' + (n.source === 'voice' ? 'voice note' : 'note') + '</span><span>' + esc(n.text) + '</span></div>').join('') + '</div>' : '') + '</section>';
-  if (b.bookmarks.length) h += '<section class="card"><div class="cardh"><h2>Audiobook bookmarks</h2></div>' + b.bookmarks.map(m => '<div class="nrow"><span class="mute tiny num">' + Math.floor(m.at / 3600) + ':' + String(Math.floor(m.at % 3600 / 60)).padStart(2, '0') + ':' + String(Math.floor(m.at % 60)).padStart(2, '0') + '</span><span>' + esc(m.title) + '</span></div>').join('') + '</section>';
+  // The audiobooks that are this book (abs: a book of its own: the audiobook itself), which one it is
+  // (The same book as… / Not the same book: audiobooks.js), and their bookmarks.
+  const abks = b.audiobooks || [], abOwn = /^abs:/.test(b.id);
+  if (abks.length || b.bookmarks.length) h += '<section class="card" id="babook"><div class="cardh"><h2>' + (b.bookmarks.length && !abks.length ? 'Audiobook bookmarks' : 'Audiobook') + '</h2></div>' +
+    abks.map(a => '<div class="abpair"><a class="abpaira" href="#podcasts/audiobooks/' + encodeURIComponent(a.item) + '"><img src="/api/abs/cover/' + encodeURIComponent(a.item) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' +
+      '<span><b dir="auto">' + esc(a.title || 'Audiobook') + '</b><span class="mute tiny" dir="auto">' + esc(a.author || '') + '</span></span></a>' +
+      (abOwn ? '<button class="btn sm" data-abk="pairpick" data-item="' + esc(a.item) + '" data-title="' + esc(a.title) + '" data-book="' + esc(b.id) + '">The same book as…</button>'
+        : '<button class="btn sm" data-abk="unpair" data-item="' + esc(a.item) + '" data-book="' + esc(b.id) + '">Not the same book</button>') + '</div>').join('') +
+    b.bookmarks.map(m => '<div class="nrow"><span class="mute tiny num">' + Math.floor(m.at / 3600) + ':' + String(Math.floor(m.at % 3600 / 60)).padStart(2, '0') + ':' + String(Math.floor(m.at % 60)).padStart(2, '0') + '</span><span>' + esc(m.title) + '</span></div>').join('') + '</section>';
   const H = window.DafCore.HL, hls = b.highlights.slice().sort((a, c) => a.order - c.order);
   let ch = null; H.rowOpts = { chapter: false };
   h += '<section class="card"><div class="cardh"><h2>Highlights</h2><span class="mute tiny">' + hls.length + (hls.length ? ', in reading order' : '') + '</span>' +

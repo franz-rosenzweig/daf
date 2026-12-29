@@ -396,6 +396,29 @@ def for_book(conn, book_id):
     return r[0][4:] if r else None
 
 
+def book_of(conn, item_id):
+    """The Daf book an audiobook is (book_keys "abs:<item>"): another book's id when it's paired with one,
+    "abs:<item>" when it's a book of its own, None before the library has seen it."""
+    r = conn.execute("SELECT book_id FROM book_keys WHERE key = ?", (f"abs:{item_id}",)).fetchone()
+    return r[0] if r else None
+
+
+def audiobooks_of(conn, book_id):
+    """The audiobooks that are this Daf book: [{item, title, author}], from Audiobookshelf's own database
+    (what library.rebuild reads), and whether each was paired by hand."""
+    items = [r[0][4:] for r in conn.execute("SELECT key FROM book_keys WHERE book_id = ? AND key LIKE 'abs:%' ORDER BY key", (book_id,))]
+    if not items:
+        return []
+    from . import bookpairs, library
+    try:
+        known = {a["item"]: a for a in library.abs_books()}
+    except Exception:  # noqa: BLE001 - its database away: the items alone
+        known = {}
+    pins = bookpairs.overrides(conn)
+    return [{"item": i, "title": (known.get(i) or {}).get("title") or "", "author": (known.get(i) or {}).get("author") or "",
+             "by_hand": f"abs:{i}" in pins} for i in items]
+
+
 # ---- where you are, back to ABS ----------------------------------------------------------
 
 _open = {}                        # (item, episode) → the ABS playback session Daf has open for it
@@ -447,8 +470,9 @@ def book_page(conn, item_id):
     files = [{"ino": f.get("ino"), "name": (f.get("metadata") or {}).get("filename") or "", "size": (f.get("metadata") or {}).get("size") or 0,
               "kind": f.get("fileType") or ""} for f in it.get("libraryFiles") or []]
     cols = [{"id": c["id"], "name": c["name"], "on": item_id in c["books"]} for c in collections() if c["library"] == it.get("libraryId")]
-    bid = for_book(conn, item_id)
-    from . import ebooks, shortlist
+    bid = book_of(conn, item_id)
+    from . import bookpairs, ebooks, shortlist
+    b = conn.execute("SELECT title, author FROM books WHERE id = ?", (bid,)).fetchone() if bid else None
     return {"item": item_id, "library": it.get("libraryId"), "starred": shortlist.is_on(conn, "audiobook", item_id),
             "title": md.get("title") or "", "subtitle": md.get("subtitle") or "",
             "authors": [a.get("name") for a in md.get("authors") or [] if a.get("name")] or _names(md.get("authorName")),
@@ -460,7 +484,10 @@ def book_page(conn, item_id):
             "chapters": [{"t": float(c.get("start") or 0), "end": float(c.get("end") or 0), "title": c.get("title") or ""} for c in chs],
             "at": (p or {}).get("currentTime") or 0, "done": bool(p and p.get("isFinished")), "pct": _pct(p, med.get("duration")),
             "bookmarks": marks, "files": files, "collections": cols, "week": week(item_id),
-            "book": bid, "readable": bool(bid and bid in ebooks.readable_ids(conn))}
+            "book": bid, "readable": bool(bid and bid in ebooks.readable_ids(conn)),
+            # the book it's paired with ("abs:<item>" is itself), and whether that was set by hand
+            "paired": {"id": bid, "title": b["title"], "author": b["author"], "by_hand": bookpairs.get(conn, item_id)[0]}
+            if b and bid != f"abs:{item_id}" else None, "own_by_hand": bid == f"abs:{item_id}" and bookpairs.get(conn, item_id)[0]}
 
 
 def book_page_marks(item_id):

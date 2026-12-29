@@ -14,7 +14,7 @@
    the sentence being read and turns the page with it (book.js), and none of the above needs hearing. */
 (() => {
 'use strict';
-const C = window.DafCore, { api, esc, toast, $ } = C;
+const C = window.DafCore, { api, esc, toast, $, $$ } = C;
 const Pl = C.Player;
 const hm = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + 'h ' + m + 'm' : m + 'm'; };
 const A = C.Audiobooks = { book: {} };
@@ -130,6 +130,45 @@ window.addEventListener('daf-book-open', async e => {
 // The book's … menu (book.js openMore): Listen from here, when the book has its audiobook.
 A.menu = bookId => A.book[bookId] && A.book[bookId].item ? '<button data-abk="herebook">The audiobook from here</button>' : '';
 
+/* ---------- which book an audiobook is (bookpairs.py) ----------
+   The same book as… (the audiobook's page, and the page of an audiobook that's a book of its own) picks
+   a book from the library; Not the same book makes it a book of its own again. Either is kept, and the
+   library is built again with it at once. */
+A.pair = async (item, book) => {
+  const r = await api('/api/abs/book/' + encodeURIComponent(item) + '/pair', { method: 'POST', body: JSON.stringify({ book: book || null }) });
+  window.dispatchEvent(new CustomEvent('daf-abs-place'));          // the Audiobooks shelf asks again
+  return r;
+};
+A.pairSheet = (item, title, now, done) => {
+  $('#scrim').hidden = false; const m = $('#modal'); m.hidden = false; m.classList.add('padd');
+  m.innerHTML = '<h2>The same book as…</h2><input class="field" id="abpq" type="search" placeholder="Search your books" autocomplete="off" aria-label="Search your books">' +
+    '<div class="pfound" id="abpfound"></div><div class="pacts"><button class="btn" data-act="close">Cancel</button></div>';
+  const q = $('#abpq');
+  let timer = 0;
+  const find = async () => {
+    const s = q.value, box = $('#abpfound'); if (!box) return;
+    if (!s.trim()) { box.innerHTML = ''; return; }
+    let r; try { r = await api('/api/books/search?q=' + encodeURIComponent(s)); } catch(e){ return; }
+    if (q.value !== s || !$('#abpfound')) return;
+    const list = r.books.filter(b => !/^abs:/.test(b.id)).slice(0, 10);
+    box.innerHTML = list.length ? list.map(b => '<button type="button" class="pfrow" data-abpick="' + esc(b.id) + '"' + (b.id === now ? ' disabled' : '') + '>' + C.cover(b, 'cv xs') +
+      '<span><b dir="auto">' + esc(C.shortTitle(b.title)) + '</b><span class="tiny mute" dir="auto">' + esc([b.author || '', b.readable ? 'EPUB' : ''].filter(Boolean).join(' · ')) + '</span></span></button>').join('')
+      : '<span class="mute tiny">Nothing by that name</span>';
+  };
+  q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(find, 200); });
+  m.onclick = async e => {
+    const p = e.target.closest('[data-abpick]'); if (!p) return;
+    $$('#abpfound [data-abpick]').forEach(x => { x.disabled = true; });
+    try { const r = await A.pair(item, p.dataset.abpick); C.closeModal(); if (done) done(r); }
+    catch(err){ toast(err.message); $$('#abpfound [data-abpick]').forEach(x => { x.disabled = x.dataset.abpick === now; }); }
+  };
+  q.value = C.shortTitle(title || ''); find();
+  if (!matchMedia('(pointer: coarse)').matches) q.focus();         // a finger: no keyboard over the list before it's wanted
+};
+// The book's page: an audiobook that's a book of its own opens its book once it's paired; one taken off
+// a book leaves the book's page as it is.
+const afterBookPage = r => { if (r && r.book && C.S.route[0] === 'book') { if ('#book/' + encodeURIComponent(r.book) !== location.hash) location.hash = 'book/' + encodeURIComponent(r.book); else window.dispatchEvent(new HashChangeEvent('hashchange')); } };
+
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-abk]'); if (!b) return;
   const a = b.dataset.abk;
@@ -151,6 +190,10 @@ document.addEventListener('click', async e => {
     const id = C.curBook && C.curBook(), x = id && A.book[id], here = C.BookPlace && C.BookPlace.here();
     if (x && x.along && x.along.state === 'ready' && C.BookAlong && await C.BookAlong.start()) return;   // prepared: the page follows it
     if (x && here) listenFrom(id, x.item, here);
+  } else if (a === 'pairpick') A.pairSheet(b.dataset.item, b.dataset.title, b.dataset.book, afterBookPage);
+  else if (a === 'unpair') {
+    b.disabled = true;
+    try { await A.pair(b.dataset.item, null); afterBookPage({ book: b.dataset.book }); } catch(err){ b.disabled = false; toast(err.message); }
   } else if (a === 'go') {
     const n = b.closest('.abnotice'); n.remove();
     if (C.BookPlace) await C.BookPlace.go(n.dataset.words, +n.dataset.fraction);

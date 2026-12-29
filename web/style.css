@@ -3639,6 +3639,15 @@ body.playing .jbfloat{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .pacts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
 .modal.padd{gap:10px}
 .modal.padd .pfound{max-height:50vh;overflow:auto}
+/* A book's audiobook, and which book it is (audiobooks.js A.pair) */
+.abpair{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.abpaira{display:flex;align-items:center;gap:12px;flex:1 1 220px;min-width:0;min-height:48px;color:var(--fg);text-decoration:none}
+.abpaira img{width:44px;height:44px;flex:none;border-radius:8px;object-fit:cover;background:var(--active)}
+.abpaira > span{display:flex;flex-direction:column;min-width:0}
+.abpaira b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.abpair .btn{flex:none}
+@media (pointer:coarse){ .abpair .btn.sm{min-height:44px;padding:0 14px} }
+.abdl dd a{color:inherit}
 .pcards .pcard{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
 .pcards .pcard .brow{flex:1 1 auto;border-bottom:0;min-width:0}
 .pcards .pcard .rowacts{flex:none}

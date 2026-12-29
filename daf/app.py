@@ -3085,6 +3085,8 @@ def get_book(book_id: str, c=Depends(conn)):
     card["highlights"] = _hl_rows(c, " AND h.book_id = ?", (book_id,))
     card["notes"] = [dict(r) for r in c.execute("SELECT * FROM reading_notes WHERE book_id = ? ORDER BY created DESC", (book_id,))]
     card["bookmarks"] = [dict(r) for r in c.execute("SELECT * FROM audio_bookmarks WHERE book_id = ? ORDER BY at", (book_id,))]
+    from . import absapi
+    card["audiobooks"] = absapi.audiobooks_of(c, book_id)      # the audiobooks that are this book (an abs: book: itself)
     card["on_nightstand"] = book_id in (config.load_settings().get("nightstand") or [])
     card["readable"] = ebooks.book_file(c, book_id)[0] is not None
     pos = c.execute("SELECT fraction, chapter, updated FROM book_positions WHERE book_id = ?", (book_id,)).fetchone()
@@ -5285,6 +5287,39 @@ def post_abs_use(item_id: str, b=Depends(json_body), c=Depends(conn)):
         raise HTTPException(400, "A candidate")
     used = _abs_write(absapi.use_details, item_id, b["candidate"])
     return {"used": used, "page": _abs(absapi.book_page, c, item_id)}
+
+
+@app.post("/api/abs/book/{item_id}/pair", dependencies=[Depends(user)])
+def post_abs_pair(item_id: str, b=Depends(json_body), c=Depends(conn)):
+    """{book}: The same book as…: this audiobook is that Daf book (bookpairs.py); {book: null}: Not the same
+    book, a book of its own; {auto: true}: back to the automatic match. The library is built again at once,
+    and the audiobook's bookmarks go with it → {book: the Daf book it is now}."""
+    from . import absapi, bookpairs
+    from .sources import highlights as hl_source
+    item_id = _abs_id(item_id)
+    before = absapi.book_of(c, item_id)
+    if not before:
+        raise HTTPException(404, "Not in Audiobookshelf")
+    try:
+        if b.get("auto"):
+            bookpairs.forget(c, item_id)
+        else:
+            target = b.get("book")
+            bookpairs.pair(c, item_id, str(target) if target else None)
+    except KeyError:
+        raise HTTPException(404, "No such book")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    s = config.load_settings()
+    library.rebuild(c, s)
+    hl_source.audiobook_bookmarks(c)
+    now = absapi.book_of(c, item_id)
+    for bid in {before, now} - {None}:          # its bookmarks leave the one note and come into the other
+        try:
+            vaultnotes.write_for(c, s, bid)
+        except Exception:  # noqa: BLE001 - the pairing stands; the next sync writes the notes
+            log.exception("vault notes after pairing %s", item_id)
+    return {"book": now}
 
 
 @app.get("/api/abs/play/{item_id}", dependencies=[Depends(user)])
