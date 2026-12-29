@@ -43,7 +43,7 @@ struct TodayView: View {
         .toolbar {
             ToolbarItem {
                 Button { model.sheet = .paper } label: { Label("Log Paper", systemImage: "book.pages") }
-                    .help("Minutes read on paper")
+                    .help("Log Paper")
             }
             ToolbarItem {
                 Button { model.reload() } label: { Label("Refresh", systemImage: "arrow.clockwise") }

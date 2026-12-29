@@ -160,6 +160,12 @@ final class Catalog {
         return same ? view : nil
     }
 
+    /// The toolbar's Want to Read and Paper, as the page's buttons (web/catalog.js WANT, PAPER): a term
+    /// of the search, on or off.
+    static let want = "status:\"=Want to read\"", paper = "paper:true"
+    func has(_ term: String) -> Bool { q.localizedCaseInsensitiveContains(term) }
+    func flip(_ term: String) { setQ(has(term) ? q.replacingOccurrences(of: term, with: " ", options: .caseInsensitive) : q + " " + term) }
+
     func setQ(_ s: String) {
         let t = s.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard t != q else { return }
@@ -464,6 +470,14 @@ struct CatalogPage: View {
         }
         .toolbar {
             ToolbarItemGroup {
+                Toggle(isOn: Binding(get: { cat.has(Catalog.want) }, set: { _ in cat.flip(Catalog.want) })) {
+                    Label("Want to Read", systemImage: "flag")
+                }
+                .help("Want to Read")
+                Toggle(isOn: Binding(get: { cat.has(Catalog.paper) }, set: { _ in cat.flip(Catalog.paper) })) {
+                    Label("Paper", systemImage: "book.closed")
+                }
+                .help("Paper")
                 Toggle(isOn: Binding(get: { cat.side }, set: { on in cat.side = on; if on && cat.facets == nil { cat.reload() } })) {
                     Label("Filter", systemImage: "line.3.horizontal.decrease")
                 }

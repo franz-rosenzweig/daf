@@ -30,6 +30,7 @@ enum Place: Hashable {
     case view(String)                 // a saved view, by its id
     case shelf(String)                // a shelf of books
     case paper                        // photos of paper pages
+    case onPaper                      // books on paper: the ones being read, then the shelf (Paper.swift)
     case recovery
     case books
     case catalog                      // All Books: the Calibre library as a spreadsheet (Catalog.swift)
@@ -94,6 +95,7 @@ enum Place: Hashable {
         case .view: return "View"
         case .shelf: return "Shelf"
         case .paper: return "Paper Pages"
+        case .onPaper: return "On Paper"
         case .recovery: return "Recovery"
         case .books: return "Books"
         case .catalog: return "All Books"
@@ -191,6 +193,7 @@ final class AppModel {
         case .manga: return "Search manga"
         case .shelf: return "Search this shelf"
         case .paper: return "Search paper pages"
+        case .onPaper: return "Search paper books"
         case .torah: return "Search Torah"
         case .feed(nil): return "Search the Feed"
         case .view(let id): return "Search " + (view(id)?.s("name") ?? "this view")
@@ -214,7 +217,8 @@ final class AppModel {
         get { findQ }
         set { findQ = newValue }
     }
-    /// Books by section, in the page's order: the nightstand, Want to Read, opened lately, the library.
+    /// Books by section, in the page's order: the nightstand, on paper, Want to Read, opened lately, the library
+    /// (and On Paper's: Reading, then the shelf).
     var bookSections: [(String, [Item])] {
         var out: [(String, [Item])] = []
         for item in shown {
@@ -382,7 +386,7 @@ final class AppModel {
     var showSettings = false
 
     enum Sheet: Identifiable, Hashable {
-        case addLink, paper, follow, renameFeed(String), saveView, newShelf(String?), renameShelf(String), feedback, palette, shortcuts
+        case addLink, paper, paperBook(String), addPaper, follow, renameFeed(String), saveView, newShelf(String?), renameShelf(String), feedback, palette, shortcuts
         case editBooks([Int])                // Calibre ids: one book's details, or several at once (BookEdit.swift)
         case mergeBooks([Int]), calibreTrash
         case fillBooks([Int]), calibreNames    // Find details for many; tags, authors and series (CalibreNames.swift)
@@ -393,6 +397,8 @@ final class AppModel {
             case .shortcuts: return "shortcuts"
             case .feedback: return "feedback"
             case .paper: return "paper"
+            case .paperBook(let id): return "paper " + id
+            case .addPaper: return "addPaper"
             case .follow: return "follow"
             case .renameFeed(let f): return "rename " + f
             case .saveView: return "saveView"
@@ -513,6 +519,18 @@ final class AppModel {
                 items = try await docs(w, tab: v.s("tab") ?? (w == "feed" ? "unseen" : "inbox"), arg: v.s("arg") ?? "", sort: viewSort, filter: viewFilter.dict)
             case .paper:
                 items = try await API.shared.json("/api/paper/pages").a("pages").map(PaperPages.item)
+            case .onPaper:
+                let j = try await API.shared.json("/api/onpaper")
+                items = [("Reading", j.a("reading")), ("On the Shelf", j.a("shelf"))].flatMap { section, list in
+                    list.map { b in
+                        var raw = b.raw
+                        raw["type"] = "book"
+                        raw["kind"] = "book"
+                        raw["source"] = Paper.line(b.o("paper")) ?? b.s("author")
+                        raw["section"] = section
+                        return Item(J(raw))
+                    }
+                }
             case .shelf(let id):
                 let j = try await API.shared.json("/api/shelves/" + API.enc(id))
                 items = j.a("books").map { b in
@@ -580,6 +598,7 @@ final class AppModel {
                 }
                 let stand = j.a("nightstand")
                 for b in stand.isEmpty ? j.a("suggested") : stand { add(b, stand.isEmpty ? "Suggested for the nightstand" : "Nightstand") }
+                for b in j.a("paper") { add(b, "On Paper") }              // being read on paper (paperbooks.py)
                 for b in await hc?.a("books") ?? [] { if let d = b.s("daf_id") { add(b, "Want to Read", id: d) } }
                 for b in j.a("others") { add(b, "Opened lately") }
                 for b in await lib?.a("books") ?? [] { add(b, "Your library") }

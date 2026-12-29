@@ -15,7 +15,7 @@ Only Daf loads in the window. Any other link opens in your browser, `obsidian://
 The sidebar is the page's map turned on its side (see [Getting around](new-look.md#getting-around)). The page's six tabs are its headings, in the same order, and each tab's pages are the rows under it:
 
 - **Today:** Today, the **Edition** (once it's on, with how many of its pieces I've read), **Recents**, and **Recovery** while it's pinned.
-- **Books:** Books with my shelves under it, **All Books**, and **Manga** and **Torah** while they're pinned.
+- **Books:** Books with my shelves under it, **All Books**, and **On Paper**, **Manga** and **Torah** while they're pinned.
 - **Library:** the Library with its kinds and my saved views under it, and the **Shortlist** while it's pinned.
 - **Feed:** the Feed with the folders and feeds I've pinned under it, and **Feeds**.
 - **Learn:** **Highlights** and **Review**, and **Paper Pages** while it's pinned.
@@ -31,7 +31,7 @@ Every screen has the same few things in its toolbar, around its own. Beside the 
 
 At the far end, after the screen's own buttons and before its search, are **+** (Add to Daf, ⌘L), the **⋯** menu, and today's minutes as a ring with the number beside it. A click on the ring opens Stats. All Books keeps its own **⋯**, with these at the bottom of it. Today, the Edition, Recents, Review and Recovery have no search of their own, so there a **Search** button opens ⌘K's.
 
-The **⋯** menu has what the screen can do that has no button of its own: Goals on Today, Log Paper Minutes and Goals on Stats, New Shelf on Books, Check for New Posts, Follow a Site and What Shows Where in the Feed, Review More on Review, Sync Now in the Library. Under those it has **Search Everything**, **Stats**, **Sources** and **Preferences**, as the page's does (see [The corner's ⋯ menu](new-look.md#the-corners--menu)).
+The **⋯** menu has what the screen can do that has no button of its own: Goals on Today, Log Paper and Goals on Stats, New Shelf on Books, Check for New Posts, Follow a Site and What Shows Where in the Feed, Review More on Review, Sync Now in the Library. Under those it has **Search Everything**, **Stats**, **Sources** and **Preferences**, as the page's does (see [The corner's ⋯ menu](new-look.md#the-corners--menu)).
 
 ## The new look
 
@@ -53,9 +53,17 @@ When the Edition is on (see [The Edition](edition.md)), it sits under Today in t
 
 As on the page (see [What shows where](feed-and-library.md#what-shows-where)), only the folders and feeds I've pinned sit under Feed in the sidebar, in my order, and **Feeds** under them opens the Feeds page with all of them, the hidden ones too. It's a table: each folder opens on its feeds, with how many posts a week each one gives, **Show** (Everywhere, Its folder or Hidden), the pin, the **Edition** dial and a **…** menu. The chips at the top narrow it to what's Everywhere, in Its folder, Hidden, Quiet or giving Problems, the search in the toolbar finds a feed by its name, folder or site, and a double-click opens a folder's or a feed's posts. Picking several rows gives a bar to change their Show or Edition, move them to a folder (a new one too) or unfollow them. Right-clicking a pinned folder or feed in the sidebar, or a row on the Feeds page, gives the same choices in a menu, and **Settings → Sidebar → Under Feed** has the pins' order and **Hide pins with nothing new**.
 
+## Paper books
+
+**On Paper**, under **Books** in the sidebar, lists the paper books I'm reading now under **Reading**, each with the page I got to and the day I last read it, and the rest of my paper books under **On the Shelf**. Clicking one opens its page beside the list. **Log Paper** and **Add a Paper Book** are in the toolbar. Add a Paper Book searches the books Daf already knows; a book Daf doesn't know yet I add on the page first. Books has the same Reading list as a section of its own, after the nightstand.
+
+On a book's page, the **Paper** menu has **Paper Copy** and **Reading on Paper**, ticked when they're so, **Page Count…** and **Finished**, and when the book has a paper copy, **Log Paper…** sits beside it. Under the book's title, a line says where I am on paper: "On paper · p. 136 · 48 min on paper · last Dec 21".
+
+**Log Paper…** (⇧⌘P, also on Today and in the menu bar) asks for the book, with the paper books I'm reading in the menu and **Another Book** to search the rest, then **From Page** and **To Page**, the minutes, which day and a note. From Page starts where I stopped last time, and the minutes fill in from the pages at my own pace until I change them. It all goes into the reading log in the vault, the same as on the page (see [Paper books](paper-books.md)).
+
 ## All Books
 
-**All Books**, under **Books** in the sidebar (⇧⌘6), is the whole Calibre library as a spreadsheet, the same one as on the page (see [Calibre in Daf](calibre.md)). On the Mac it's a real Mac table. Clicking a column's name sorts by it and clicking again turns the order around, dragging a column's name moves the column, and dragging its edge makes it wider or narrower. Right-clicking the column names lists every column there is, to tick on or off, and so does **Columns** in the toolbar, where I can also drag the ones showing into a new order. The search in the toolbar is Calibre's search, just like on the page, and when Daf can't read it, a red line over the table says what it didn't understand. The window's title says how many books there are, or how many of them the search found.
+**All Books**, under **Books** in the sidebar (⇧⌘6), is the whole Calibre library as a spreadsheet, the same one as on the page (see [Calibre in Daf](calibre.md)). On the Mac it's a real Mac table. Clicking a column's name sorts by it and clicking again turns the order around, dragging a column's name moves the column, and dragging its edge makes it wider or narrower. Right-clicking the column names lists every column there is, to tick on or off, and so does **Columns** in the toolbar, where I can also drag the ones showing into a new order. The search in the toolbar is Calibre's search, just like on the page, and when Daf can't read it, a red line over the table says what it didn't understand. The window's title says how many books there are, or how many of them the search found. **Want to Read** and **Paper** in the toolbar narrow it to the books on my Want to Read list or the ones I have on paper, as their buttons do on the page.
 
 **Filter** opens the tag browser on the left: **Added** and **Missing**, then every status, tag, author, series and the rest, each with how many books have it. Clicking a value puts it into the search, a second click makes it "not that", and a third takes it out again, and **Clear** empties the search. **Views** keeps the search, the order and the columns under a name on the server, so the Mac, the tablet and the phone all have the same ones, and **…** has **Export as CSV…** (it's in the File menu too) and **Show Private Books**.
 
@@ -158,8 +166,8 @@ You can keep more for the road, like on the phone. An article's **⋯** menu and
 Every menu item calls the same command as the page's own buttons, and items that don't apply where you are are greyed out.
 
 - **Daf:** **Settings…** (⌘,), **Reading Goals…** and **Safari Extension…**.
-- **File:** **New Window** (⌘N), **Add to Daf…** (⌘O), **Save a Link…** (⇧⌘S), **Log Paper Minutes…** (⇧⌘P) and **Export Highlights…** (⇧⌘E).
-- **View:** Today ⌘1, Review ⌘2, Library ⌘3, Feed ⌘4, Highlights ⌘5, Books ⌘6 and Stats ⌘7, then **Shortlist**, **Torah**, **Paper Pages**, **Hide Sidebar** (⌃⌘S), **Contents**, **Side Panel**, **Typography**, zoom, **Reload Page** (⌘R), full screen and **Focus Mode** (⇧⌘F).
+- **File:** **New Window** (⌘N), **Add to Daf…** (⌘O), **Save a Link…** (⇧⌘S), **Log Paper…** (⇧⌘P) and **Export Highlights…** (⇧⌘E).
+- **View:** Today ⌘1, Review ⌘2, Library ⌘3, Feed ⌘4, Highlights ⌘5, Books ⌘6 and Stats ⌘7, then **Shortlist**, **Torah**, **On Paper**, **Paper Pages**, **Hide Sidebar** (⌃⌘S), **Contents**, **Side Panel**, **Typography**, zoom, **Reload Page** (⌘R), full screen and **Focus Mode** (⇧⌘F).
 - **Go:** **Back** (⌘[), **Forward** (⌘]) and **Search** (⌘K).
 - **Reader:** **Highlight**, **Highlight with a Note**, **Bookmark This Page**, **Listen**, **Add to Shortlist**, **Tags…**, **Delete**, **Next** and **Previous**, and **Next in the List** and **Previous in the List**.
 - **Help:** **Keyboard Shortcuts** and **Send Feedback…**.
@@ -168,7 +176,7 @@ The page hears every key first, so Daf's single-letter keys (h, n, b, j and k, t
 
 ## Today in the menu bar
 
-The menu bar shows today's minutes, "38′", and "60′ ✓" once the hour is done. Click it for the ring with "38 of 60 minutes today · Year 30, day N", the day's highlight with its book, and **Open Daf**, **Review**, **Save a Link…**, **Log Paper Minutes…** and **Settings…**. It checks every five minutes while the Mac is awake, on wake, and when you open it, and with no connection it shows what it last knew, greyed after twenty minutes.
+The menu bar shows today's minutes, "38′", and "60′ ✓" once the hour is done. Click it for the ring with "38 of 60 minutes today · Year 30, day N", the day's highlight with its book, and **Open Daf**, **Review**, **Save a Link…**, **Log Paper…** and **Settings…**. It checks every five minutes while the Mac is awake, on wake, and when you open it, and with no connection it shows what it last knew, greyed after twenty minutes.
 
 ## Save to Daf
 

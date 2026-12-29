@@ -22,7 +22,7 @@ struct MenuBarPanel: View {
             Button { show(.today) } label: { Label("Open Daf", systemImage: "book") }
             Button { show(.review) } label: { Label("Review", systemImage: "rectangle.stack") }
             Button { show(nil); model.sheet = .addLink } label: { Label("Add to Daf…", systemImage: "plus") }
-            Button { show(nil); model.sheet = .paper } label: { Label("Log Paper Minutes…", systemImage: "book.closed") }
+            Button { show(nil); model.sheet = .paper } label: { Label("Log Paper…", systemImage: "book.closed") }
         }
         .buttonStyle(.plain)
         .padding(16)

@@ -26,7 +26,7 @@ struct PaletteSheet: View {
         ("Today", .today), ("Edition", .edition), ("Recents", .recents), ("Music", .music), ("Areas", .areas), ("Courses", .courses), ("Feeds", .feeds), ("All Books", .catalog), ("Daily Review", .review), ("Home", .home), ("Inbox", .library("inbox")), ("Later", .library("later")),
         ("Shortlist", .shortlist), ("Archive", .library("archive")), ("All Feeds", .feed(nil)), ("Books", .books), ("Manga", .manga),
         ("Highlights", .highlights), ("Stats", .stats), ("Torah", .torah), ("Recovery", .recovery), ("Podcasts", .podcasts),
-        ("Paper Pages", .paper), ("Sources", .sources), ("Manga Sources", .msrc),
+        ("On Paper", .onPaper), ("Paper Pages", .paper), ("Sources", .sources), ("Manga Sources", .msrc),
     ] + Place.kinds.map { ($0.1, .kind($0.0)) }
     /// Preferences and each of its pages.
     private static let settings: [(String, String)] = [("Preferences", "account")] + PrefPage.groups.flatMap(\.1).map { ($0.name, $0.rawValue) }
@@ -44,7 +44,7 @@ struct PaletteSheet: View {
             add(label, "Preferences") { model.openSettings(page) }
         }
         let acts: [(String, () -> Void)] = [
-            ("Add a Link, a Book or a PDF", { model.sheet = .addLink }), ("Log Paper Minutes", { model.sheet = .paper }),
+            ("Add a Link, a Book or a PDF", { model.sheet = .addLink }), ("Log Paper", { model.sheet = .paper }),
             ("Send Feedback", { model.sheet = .feedback }), ("Keyboard Shortcuts", { model.sheet = .shortcuts }),
             ("Undo", { model.undoLast() }), ("Sync Now", { Task { await model.syncNow() } }),
         ]

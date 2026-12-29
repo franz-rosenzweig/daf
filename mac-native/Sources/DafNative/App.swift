@@ -28,7 +28,7 @@ struct DafNativeApp: App {
             }
             CommandGroup(after: .newItem) {
                 Button("Add to Daf…") { model.sheet = .addLink }.keyboardShortcut("l", modifiers: .command)
-                Button("Log Paper Minutes…") { model.sheet = .paper }.keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("Log Paper…") { model.sheet = .paper }.keyboardShortcut("p", modifiers: [.command, .shift])
                 Button("Add a Photo of a Page…") { PaperPages.choose() }
             }
             ImportFromDevicesCommands()
@@ -63,6 +63,7 @@ struct DafNativeApp: App {
                 Divider()
                 Button("Highlights") { model.place = .highlights }.keyboardShortcut("5")
                 Button("Review") { model.place = .review }.keyboardShortcut("2")
+                Button("On Paper") { model.place = .onPaper }
                 Button("Paper Pages") { model.place = .paper }
                 Divider()
                 Menu("Listen") {
